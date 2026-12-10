@@ -1387,7 +1387,7 @@ canvas#mini-chart { height: 220px !important; }
 
 
 
-      <div id="price-status-disp" style="display:none;margin-bottom:8px;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700"></div>
+      <div id="price-status-disp" role="status" style="display:none;margin-bottom:8px;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700"></div>
       <!-- 実効平均単価 入力エリア（実効平均単価プラン選択時のみ表示） -->
       <div id="avg-rate-section" style="display:none;margin-bottom:10px;padding:12px 14px;background:var(--pg);border-radius:8px;border:1px solid var(--border)">
         <div style="font-size:12px;font-weight:700;color:var(--mg);margin-bottom:4px">📋 請求書から平均単価を算出</div>
@@ -3026,7 +3026,7 @@ function autoEstimateKwhFromBill(force) {
   const curKwh = parseFloat(mkwhEl.value) || 0;
   if (!force && mkwhManualEdited && curKwh > 0) return;
   const kp = document.getElementById('kyuden-plan').value;
-  if (kp.startsWith('master:')) return; // Use the confirmed usage, not a generic price inversion.
+  if (kp.startsWith('master:') || kp.startsWith('avg:')) return; // Keep usage entered for company or bill-based plans.
   const isJuuryo = kp === 'kyushu_juuryo_b' || kp === 'kyushu_juuryo_c';
   let est = 0;
   if (isJuuryo) {
@@ -3084,7 +3084,7 @@ function reEstimateJyuryoKwh() {
 function onMbInput() {
   billManuallyEntered = v('mb') > 0;
   autoEstimateKwhFromBill();
-  if (mkwhManualEdited) {
+  if (mkwhManualEdited && !document.getElementById('kyuden-plan').value.startsWith('avg:')) {
     const noteEl = document.getElementById('mkwh-est-note');
     if (noteEl) noteEl.style.display = '';
     const btnEl = document.getElementById('btn-reestimate');
@@ -3555,7 +3555,6 @@ function updateJuuryoPanel() {
   if (isJuuryoB || isJuuryoC) {
     _updateBeforePlanBreakdown(kp);
     _updateBeforeBreakdownToggleVisibility();
-    updatePriceStatus(activeTab === 'hypothesis' ? hypData : custData);
   }
 }
 
@@ -4711,7 +4710,6 @@ function loadDataToForm(data) {
   updateTepcoPanels();
   restoreTariffRatios(data);
   updateJuuryoPanel();
-  updatePriceStatus(data);
   calc();
   updateRealPptxBtnState();
 }
@@ -5004,7 +5002,6 @@ function onKyudenPlanChange() {
     onHearingChange(data);
   } else {
     updateJuuryoPanel();
-    updatePriceStatus(data);
     calc();
     autoEstimateJyuryoKwh();
   }
@@ -6193,7 +6190,6 @@ function onRatioChange(prefix) {
   } else {
     _applyRatioDc(effKp);
     updateRatioStyleStatus();
-    updatePriceStatus(data);
     renderPostPlanBreakdown();
     calc();
   }
@@ -6531,48 +6527,51 @@ function _styleKyudenSelect(kp) {
     sel.style.color       = '';
   }
 }
-function updatePriceStatus(data) {
+function updatePriceStatus(plan, before, mb, mkwh) {
   const el = document.getElementById('price-status-disp');
   if (!el) return;
-  const kp = document.getElementById('kyuden-plan').value;
-  _styleKyudenSelect(kp);
-  const hasBill = !!(data || {}).hasBill;
-  const isDenkaOrKiji = kp === 'kyushu_denka_night' || kp === 'kyushu_kiji' || kp === 'kyushu_ohisama';
-  const isJuuryo = kp === 'kyushu_juuryo_b' || kp === 'kyushu_juuryo_c';
+  _styleKyudenSelect(plan);
+  if (!before) { el.style.display = 'none'; return; }
+  const positive = n => Number.isFinite(Number(n)) && Number(n) > 0;
+  const hasCost = positive(mb), hasUsage = positive(mkwh);
+  const isMaster = plan.startsWith('master:');
+  const isTepco = hasTepco(plan);
+  const isTimeOfUse = ['kyushu_denka_night','kyushu_kiji','kyushu_ohisama'].includes(plan);
+  const isTier = plan === 'kyushu_juuryo_b' || plan === 'kyushu_juuryo_c';
+  const info = (title,note='') => ({tone:'info',title,note});
+  const error = (title,note='') => ({tone:'error',title,note});
   let status;
-  if (!kp && !hasBill)    { status = 'plan-required'; }
-  else if (hasBill)        { status = 'bill'; }
-  else if (isDenkaOrKiji)  { status = isCustomRatio ? 'custom' : 'auto'; }
-  else if (hasTepco(kp)) { status = 'juuryo-ok'; }
-  else if (isJuuryo) {
-    const mkwh = parseFloat(document.getElementById('mkwh').value) || 0;
-    status = mkwh > 0 ? 'juuryo-ok' : 'juuryo-required';
-  }
-  else { const up = numericPlanUp(kp)||0; status = up > 0 ? 'manual-ok' : 'manual-required'; }
-  const S = {
-    'plan-required':  { bg:'#fef2f2', bd:'#fca5a5', co:'#991b1b',
-      html:'🔴 電気料金プランを選択してください<br><span style="font-size:10px;font-weight:400">料金プランを選択すると、単価の自動反映・段階料金計算・手動入力案内が表示されます。</span>' },
-    'bill':            { bg:'#f0fdf4', bd:'#86efac', co:'#166534', html:'📄 実績単価を使用中' },
-    'auto':            { bg:'#eff6ff', bd:'#93c5fd', co:'#1e40af', html:'🟢 単価自動反映中' },
-    'custom':          { bg:'#f3e8ff', bd:'#d8b4fe', co:'#7e22ce', html:'🟣 カスタム割合単価を使用中' },
-    'juuryo-ok':       { bg:'#eff6ff', bd:'#93c5fd', co:'#1e40af', html:'🟢 公式段階料金から自動算出中' },
-    'juuryo-required': { bg:'#fef2f2', bd:'#fca5a5', co:'#991b1b',
-      html:'🔴 月間使用量の入力が必要です<br><span style="font-size:10px;font-weight:400">月間使用量を入力すると、九州電力公式の段階料金から実質単価を自動算出します。</span>' },
-    'manual-ok':       { bg:'#fff7ed', bd:'#fed7aa', co:'#9a3412', html:'🟠 入力値から算出した単価を使用中' },
-    'manual-required': { bg:'#fef2f2', bd:'#fca5a5', co:'#991b1b',
-      html:'🔴 月間電気代・月間使用量の入力が必要です<br><span style="font-size:10px;font-weight:400">この料金プランは単価を自動反映できないため、月間電気代と月間使用量を入力すると実質平均単価を算出できます。</span>' },
-  };
-  const showStatus = !kp || isDenkaOrKiji || isJuuryo || hasBill || status === 'manual-ok' || status === 'manual-required';
-  if (showStatus) {
-    const c = S[status];
-    el.style.display    = '';
-    el.style.background = c.bg;
-    el.style.border     = `1px solid ${c.bd}`;
-    el.style.color      = c.co;
-    el.innerHTML        = c.html;
+  if (positive(before.unit) && before.label.startsWith('請求実績')) {
+    status = {tone:'actual',title:'📄 実績単価を使用中'};
+  } else if (!plan) {
+    status = error('🔴 電気料金プランを選択してください');
+  } else if (isMaster || isTepco || isTimeOfUse || isTier) {
+    if (!hasUsage) status = error('🔴 月間使用量を入力してください');
+    else if (before.label === '契約条件を要確認') status = info('契約条件を確認してください');
+    else if (isMaster) status = info(trialProfile(plan) ? '会社別プランから概算を算出中（試験）' : '会社別プランから自動算出中');
+    else if (isTimeOfUse) status = info(isCustomRatio ? '🟣 カスタム割合単価を使用中' : '🟢 単価自動反映中');
+    else if (isTier) status = info('🟢 公式段階料金から自動算出中');
+  } else if (numericPlanUp(plan) > 0) {
+    status = hasUsage ? info('料金プランの参考単価で概算中') : error('🔴 月間使用量を入力してください');
+  } else if (!hasCost || !hasUsage) {
+    const missing = !hasCost && !hasUsage ? '月間電気代と月間使用量' : !hasCost ? '月間電気代' : '月間使用量';
+    status = error('🔴 '+missing+'を入力してください','このプランでは、同じ月の電気代と使用量から平均単価を求めます。');
   } else {
-    el.style.display = 'none';
+    status = info('入力値から平均単価を概算中','月間電気代 ÷ 月間使用量。料金プランからの自動計算ではありません。');
   }
+  if (!status) { el.style.display = 'none'; return; }
+  const colors = {
+    error: ['#fef2f2','#fca5a5','#991b1b'],
+    actual: ['#f0fdf4','#86efac','#166534'],
+    info: ['#eff6ff','#93c5fd','#1e40af'],
+  };
+  const [bg,bd,co] = colors[status.tone];
+  el.style.display = '';
+  el.style.background = bg;
+  el.style.border = '1px solid '+bd;
+  el.style.color = co;
+  const html = status.title+(status.note ? '<br><span style="font-size:10px;font-weight:400">'+status.note+'</span>' : '');
+  if (el.innerHTML !== html) el.innerHTML = html;
 }
 
 function onHearingChange(data) {
@@ -6588,7 +6587,6 @@ function onHearingChange(data) {
     updateRatioPanel();
     updateRatioStyleStatus();
     updateJuuryoPanel();
-    updatePriceStatus(data);
     const kpBill = document.getElementById('kyuden-plan').value;
     if (kpBill === 'kyushu_denka_night' || kpBill === 'kyushu_kiji' || kpBill === 'kyushu_ohisama') _applyRatioDc(kpBill);
     calc();
@@ -6604,7 +6602,6 @@ function onHearingChange(data) {
       updateRatioPanel();
       updateRatioStyleStatus();
       updateJuuryoPanel();
-      updatePriceStatus(data);
       calc();
     } else if (kp === 'kyushu_denka_night' || kp === 'kyushu_kiji' || kp === 'kyushu_ohisama') {
       // 時間帯別料金プラン：公式単価ベース自動計算
@@ -6631,20 +6628,26 @@ function onHearingChange(data) {
       } else {
         updateJuuryoPanel();
       }
-      updatePriceStatus(data);
       _applyRatioDc(kp);
       calc();
+    } else if (kp.startsWith('avg:')) {
+      guide.style.display='';
+      guide.textContent='同じ月の電気代と使用量を入力してください。入力値から平均単価を概算します。';
+      noteEl.textContent='';
+      document.getElementById('estimated-price-disp').style.display='none';
+      document.getElementById('mkwh-est-note').style.display='none';
+      updateJuuryoPanel();calc();
     } else if (kp.startsWith('master:')) {
       guide.style.display='';
       guide.textContent=trialProfile(kp)?'概算試験用です。月間使用量と契約条件を入力してください。':'検算済みの会社別プランです。電気明細の月間使用量を入力してください。契約期間・エリアも確認してください。';
       noteEl.textContent='';
       document.getElementById('estimated-price-disp').style.display='none';
-      updateJuuryoPanel();updatePriceStatus(data);calc();
+      updateJuuryoPanel();calc();
     } else if (hasTepco(kp)) {
       guide.textContent='東電EPの契約プランに合わせ、実績の月間使用量を入力してください。料金は指定単価による試算です。';
       noteEl.textContent='';
       document.getElementById('estimated-price-disp').style.display='none';
-      updateJuuryoPanel();updatePriceStatus(data);calc();
+      updateJuuryoPanel();calc();
     } else if (kp === 'kyushu_juuryo_b' || kp === 'kyushu_juuryo_c') {
       // 従量電灯B/C：公式段階料金から自動算出
       guide.style.cssText = 'display:;margin-bottom:8px;padding:8px 12px;border-radius:8px;border:1px solid #93c5fd;font-size:12px;background:#eff6ff;color:#1e40af';
@@ -6655,7 +6658,6 @@ function onHearingChange(data) {
       updateRatioPanel();
       updateRatioStyleStatus();
       updateJuuryoPanel();
-      updatePriceStatus(data);
       calc();
     } else {
       // その他プラン：概算単価から推定
@@ -6676,7 +6678,6 @@ function onHearingChange(data) {
       document.getElementById('mkwh').value = Math.round(mb / unitPrice);
       updateRatioPanel();
       updateRatioStyleStatus();
-      updatePriceStatus(data);
       calc();
     }
   }
@@ -7308,14 +7309,19 @@ function calc() {
   updatePowerRequiredWarning();
   updateBuyPlanMasterStatus();
   const trialBlocked=syncRetailerTrialCards();
-  if (trialBlocked || document.body.classList.contains('master-buy-blocked')) return;
+  if (trialBlocked || document.body.classList.contains('master-buy-blocked')) {
+    updatePriceStatus(document.getElementById('kyuden-plan').value, null);
+    return;
+  }
   refreshPostFitPurchaseUI();
   updateRateDefaultLabels();
   const _kpCalc = document.getElementById('kyuden-plan').value;
   const currentData = activeTab === 'hypothesis' ? hypData : custData;
-  const before = beforeBillBasis({mb:v('mb'),mkwh:v('mkwh'),monthly:_readMonthlyGrid(),
+  const mbInput = v('mb'), mkwhInput = v('mkwh');
+  const before = beforeBillBasis({mb:mbInput,mkwh:mkwhInput,monthly:_readMonthlyGrid(),
     actualEntry:currentData.hasBill && billManuallyEntered && mkwhManualEdited,
     plan:_kpCalc,savedTariff:hasTepco(_kpCalc) ? Object.fromEntries(tepcoFields.map(k=>[k,document.getElementById('tepco-'+k).value])) : null});
+  updatePriceStatus(_kpCalc, before, mbInput, mkwhInput);
   const {bill:mb,usage:mkwh,unit:up}=before;
   const ag=v('ag'),sk=v('sk'),wy=v('wy');
   const bk=v('bk'), er=v('er');
