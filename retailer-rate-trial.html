@@ -173,6 +173,7 @@ const pilotPlansByBrand = {
  K087: ['au_kyushu','au_tokyo'],
  K899: ['eneos_kyushu','eneos_tokyo'],
 };
+const referenceOnly=new URLSearchParams(location.search).get('referenceOnly')==='1';
 const normalizeName = value => String(value??'').normalize('NFKC').toLowerCase()
  .replace(/\s+/g,'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 
@@ -225,7 +226,8 @@ if(typeof document !== 'undefined'){
    const company=sourceByCode.get(official.value);
    el('officialChoice').hidden=!company;
    paintCompanyConfirmation();
-   const fallbackVisible=company?!officialSources[official.value]?.[2]:official.disabled;
+   const selectedTrialOnly=['K087','K899'].includes(official.value);
+   const fallbackVisible=company?(!officialSources[official.value]?.[2]||(referenceOnly&&selectedTrialOnly)):official.disabled;
    el('officialFallback').hidden=!fallbackVisible;
    showPilotForBrand(official.value);
    if(!company) return;
@@ -236,8 +238,8 @@ if(typeof document !== 'undefined'){
    if(url) rateLink.href=url;
    else rateLink.removeAttribute('href');
    rateLink.textContent=name+'の公式料金表 ↗';
-   el('officialMode').textContent=mode||(url?'公式参照のみ':'公式料金表は未確認');
-   el('officialHelp').textContent=help||(url
+   el('officialMode').textContent=referenceOnly&&selectedTrialOnly?'公式参照のみ':mode||(url?'公式参照のみ':'公式料金表は未確認');
+   el('officialHelp').textContent=referenceOnly&&selectedTrialOnly?'通常画面では公式料金表を参照できます。契約の個別料金が未対応の場合は請求実績から試算してください。':help||(url
      ?'この画面では自動計算しません。本体で「請求書から平均単価算出」を選び、同じ月の電気代と使用量から確認できます。'
      :'電力会社マスターには登録済みです。家庭向けプランや料金表の出典は未確認です。契約中の料金は請求書でご確認ください。');
    fuelLink.hidden=!fuel;
@@ -304,7 +306,7 @@ if(typeof document !== 'undefined'){
  const value=id=>{const i=el(id);return i.value!==''&&i.validity.valid?Number(i.value):null};
  const sen=id=>{const n=value(id);return n===null?null:Math.round(n*100)};
  function showPilotForBrand(brand){
-  const ids=Object.hasOwn(pilotPlansByBrand,brand)?pilotPlansByBrand[brand]:[];
+  const ids=!referenceOnly&&Object.hasOwn(pilotPlansByBrand,brand)?pilotPlansByBrand[brand]:[];
   const shown=ids.length>0;
   el('officialTrialJump').hidden=!shown;
   el('trialCalculator').hidden=!shown;
