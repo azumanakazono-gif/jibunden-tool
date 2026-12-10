@@ -20,11 +20,13 @@
 <input id="officialSearch" type="search" autocomplete="off" placeholder="例：九電、東京電力、やめのでんき">
 <label for="officialCompany">電力会社マスターの登録先</label><select id="officialCompany"></select>
 <small id="officialCount" role="status"></small>
+<small id="officialAutoApplyHint" hidden>候補から会社を選ぶと、本体の「契約電力会社（買電先）」にも反映します。供給エリア・料金プランは変えません。</small>
+<small id="officialApplyStatus" role="status"></small>
 <div class="source-choice" id="officialChoice">
 <span id="officialMode" class="source-badge"></span>
 <div class="source-links"><a id="officialRate" target="_blank" rel="noopener noreferrer"></a><a id="officialFuel" target="_blank" rel="noopener noreferrer" hidden>燃料費調整単価（公式）</a></div>
 <small id="officialHelp" aria-live="polite"></small>
-<button type="button" id="officialApplyCompany" hidden style="margin-top:8px">この会社を買電先に反映</button>
+<button type="button" id="officialApplyCompany" hidden style="margin-top:8px">表示中の会社を買電先に使う</button>
 </div>
 <div id="officialFallback" hidden>
 <p>見つからなくても、会社名の手入力と請求実績で試算を続けられます。</p>
@@ -202,7 +204,7 @@ if(typeof document !== 'undefined'){
    const company=sourceByCode.get(official.value);
    el('officialChoice').hidden=!company;
    el('officialApplyCompany').hidden=window.parent===window||!registered.some(row=>row[0]===official.value);
-   const fallbackVisible=!company||!officialSources[official.value]?.[2];
+   const fallbackVisible=company?!officialSources[official.value]?.[2]:official.disabled;
    el('officialFallback').hidden=!fallbackVisible;
    showPilotForBrand(official.value);
    if(!company) return;
@@ -238,29 +240,41 @@ if(typeof document !== 'undefined'){
      }
      if(group.childElementCount) next.push(group);
    }
-   official.replaceChildren(...next);
+   if(term&&count){
+     const prompt=new Option('候補から電力会社を選んでください','');
+     prompt.disabled=true;
+     official.replaceChildren(prompt,...next);
+     official.value='';
+   } else {
+     official.replaceChildren(...next);
+     if([...official.options].some(o=>o.value===current)) official.value=current;
+   }
    official.disabled=count===0;
-   if([...official.options].some(o=>o.value===current)) official.value=current;
+   el('officialApplyStatus').textContent='';
    el('officialCount').textContent=(count ? count.toLocaleString('ja-JP')+'件を表示' : '該当する会社がありません')
      +(registered.length?'':'（電力会社マスターを読み込めないため、確認済みの主要会社のみ）');
    showOfficialSource();
  }
  if(window.parent!==window){
    el('officialFallbackActions').hidden=false;
-   el('officialApplyCompany').addEventListener('click',()=>{
-     if(!registered.some(row=>row[0]===official.value)) return;
-     window.parent.postMessage({type:'jibunden-retailer-select-company',code:official.value},location.origin);
-   });
+   el('officialAutoApplyHint').hidden=false;
+   el('officialApplyCompany').addEventListener('click',applyOfficialCompany);
    el('officialFallbackActions').addEventListener('click',event=>{
      const action=event.target.closest('button[data-fallback]')?.dataset.fallback;
      if(action==='company'||action==='bill')
        window.parent.postMessage({type:'jibunden-retailer-fallback',action},location.origin);
    });
  } else el('officialFallbackMain').hidden=false;
+ function applyOfficialCompany(){
+   if(window.parent===window||!registered.some(row=>row[0]===official.value)) return;
+   window.parent.postMessage({type:'jibunden-retailer-select-company',code:official.value},location.origin);
+ }
  official.addEventListener('change',()=>{
    const row=sourceByCode.get(official.value);
    if(row) search.value=officialSources[official.value]?.[0]||row.display||row.name;
+   el('officialApplyStatus').textContent='';
    showOfficialSource();
+   applyOfficialCompany();
  });
  search.addEventListener('input',setOfficialChoices);
  let pilotBrand='';
@@ -333,7 +347,12 @@ if(typeof document !== 'undefined'){
   }
  });
  window.addEventListener('message',e=>{
-  if(e.source!==window.parent||e.origin!==location.origin||e.data?.type!=='jibunden-retailer-result') return;
+  if(e.source!==window.parent||e.origin!==location.origin) return;
+  if(e.data?.type==='jibunden-retailer-company-result'){
+    if(e.data.code===official.value) el('officialApplyStatus').textContent=e.data.message||'';
+    return;
+  }
+  if(e.data?.type!=='jibunden-retailer-result') return;
   if(!pilotBrand) return;
   el('transfer').textContent=e.data.message||'条件を反映できません。入力内容を確認してください。';
  });
