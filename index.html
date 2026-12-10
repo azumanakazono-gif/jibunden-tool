@@ -2346,6 +2346,35 @@ function loadRetailerTrialTransfer() {
   history.replaceState(history.state,'',location.pathname+location.search);
   if (!applyRetailerTrialTransfer(data)) document.getElementById('trial-transfer-status').textContent='引き継ぎ条件を確認できませんでした。試算ページからやり直してください。';
 }
+const KYUSHU_CHECK_SAMPLE=Object.freeze({region:'kyushu',company:'九州電力',plan:'kyushu_juuryo_b',kwh:670});
+function loadKyushuCheckSample() {
+  if(!RETAILER_TRIAL) return;
+  const el=id=>document.getElementById(id), detail=KYUSHU_CHECK_SAMPLE;
+  const status=el('trial-transfer-status'), area=el('grid-region').value;
+  const current=activeTab==='hypothesis'?hypData:custData;
+  if(area&&area!==detail.region) {
+    status.textContent='反映していません。九州以外の供給エリアが設定されています。';
+    return;
+  }
+  if(current.hasBill||monthlyInputActive||billManuallyEntered) {
+    status.textContent='反映していません。入力済みの請求実績・電気代は、サンプルで上書きしません。';
+    return;
+  }
+  el('grid-region').value=detail.region;
+  el('utility-company').value=detail.company;
+  closeRetailerSuggestions();
+  el('retailer-manual-choice').hidden=true;
+  el('kyuden-plan').value=detail.plan;
+  el('post-kyuden-plan').value=detail.plan;
+  el('mkwh').value=String(detail.kwh);
+  onKyudenPlanChange();
+  onPostKyudenPlanChange();
+  onMkwhInput();
+  el('btn-reestimate')?.classList.remove('reest-alert','blink-effect');
+  el('mb-changed-warn').style.display='none';
+  updateReestimateAlertBanner();
+  status.textContent='確認用サンプル：導入前・導入後に九州電力の従量電灯B（60A）、月間使用量670kWhを設定しました。導入後は自家消費を差し引いた買電量で試算します。';
+}
 function setupRetailerTrial() {
   if (!RETAILER_TRIAL) return;
   document.body.classList.add('retailer-trial');
@@ -2360,7 +2389,7 @@ function setupRetailerTrial() {
   const sample=document.createElement('button');
   sample.type='button';
   sample.className='trial-sample-button';
-  sample.textContent='確認用サンプルを読み込む（auでんき九州・30A・300kWh）';
+  sample.textContent='確認用サンプルを読み込む（九州電力 従量電灯B・60A・670kWh）';
   const applied=document.createElement('div');
   applied.id='trial-current-settings';
   applied.style.cssText='margin:8px 0;padding:8px 10px;border:1px solid #d5dfd9;border-radius:8px;background:#fff;color:var(--text)';
@@ -2421,9 +2450,7 @@ function setupRetailerTrial() {
     event.source.postMessage({type:'jibunden-retailer-result',message:message||status.textContent},event.origin);
   });
   intro.append(label,hint,sources,status,applied,sample);
-  sample.addEventListener('click',()=>applyRetailerTrialTransfer({
-    plan:'au_kyushu',side:'both',amps:30,kwh:300,fuel:null,levy:4.18,island:null
-  },'固定サンプル'));
+  sample.addEventListener('click',loadKyushuCheckSample);
   document.getElementById('utility-company-field').before(intro);
   for (const [side,caption] of [['pre','導入前'],['post','導入後']]) {
     const field=document.createElement('fieldset');
@@ -2449,16 +2476,23 @@ function renderRetailerTrialSettings() {
   const add=(tag,value)=>{ const node=document.createElement(tag);node.textContent=value;target.append(node); };
   const validUnit=(field,min)=>field && field.value!=='' && field.validity.valid && Number(field.value)>=min;
   const unit=val=>Number(val).toFixed(2)+'円/kWh';
-  const beforePlan=trialProfile(el('kyuden-plan').value), afterPlan=trialProfile(el('post-kyuden-plan').value);
+  const codes=[el('kyuden-plan').value,el('post-kyuden-plan').value];
+  const [beforePlan,afterPlan]=codes.map(trialProfile);
+  const hasKyushuB=codes.includes('kyushu_juuryo_b')&&el('grid-region').value==='kyushu';
   const current=activeTab==='hypothesis'?hypData:custData;
   target.replaceChildren();
   add('strong','いま設定されている料金条件');
-  if (!beforePlan&&!afterPlan) {add('div','新電力の試算プランは未設定です。');return;}
+  if (!beforePlan&&!afterPlan&&!hasKyushuB) {add('div','この欄に表示する試験条件はまだありません。');return;}
   const usage=Number(el('mkwh').value);
   add('div',monthlyInputActive?'月間使用量：入力済みの月別実績を優先'
     :'月間使用量：'+(usage>0?usage.toLocaleString('ja-JP')+' kWh':'未入力')+(current.hasBill?'（請求実績がある場合は優先）':''));
   for (const [side,caption,plan] of [['pre','導入前',beforePlan],['post','導入後',afterPlan]]) {
-    if (!plan) {add('div',caption+'：新電力の試算プランは未設定');continue;}
+    if (!plan) {
+      if(hasKyushuB&&codes[side==='pre'?0:1]==='kyushu_juuryo_b')
+        add('div',caption+'：九州電力 従量電灯B｜九州'+(usage>0?'｜'+_juuryoBAmpFromKwh(usage)+'A（試算上の契約電流）':''));
+      else add('div',caption+'：この欄に表示する試験条件なし');
+      continue;
+    }
     const get=id=>el('trial-'+side+'-'+id);
     const fuel=trialFuelBasis(plan,get('fuel')), levy=get('levy'), island=get('island');
     const area=plan.region==='kyushu'?'九州':'関東';
@@ -2468,7 +2502,7 @@ function renderRetailerTrialSettings() {
       +' ／ 賦課金 '+(validUnit(levy,0)?unit(levy.value):'要確認')
       +(plan.island===undefined?'':' ／ 離島調整 '+(island.value===''?unit(plan.island/100):validUnit(island,-100)?unit(island.value):'要確認')));
   }
-  if(afterPlan) add('small','導入後は自家消費を差し引いた買電量で試算します。');
+  if(afterPlan||(hasKyushuB&&codes[1]==='kyushu_juuryo_b')) add('small','導入後は自家消費を差し引いた買電量で試算します。');
 }
 function syncRetailerTrialCards() {
   if (!RETAILER_TRIAL) return false;
