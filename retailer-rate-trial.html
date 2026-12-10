@@ -2,15 +2,34 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>じぶん電気｜買電料金の試験計算</title>
+<title>じぶん電気｜公式料金表へのリンク・試算の前提</title>
 <style>
 [hidden]{display:none!important} *{box-sizing:border-box} body{background:#f1f7f4;color:#172b23;font:16px/1.6 system-ui,sans-serif;margin:0} main{max-width:740px;margin:32px auto;padding:0 16px} h1{font-size:1.55rem} h2{font-size:1.15rem} .trial{font-weight:bold;color:#27664e} form,section{background:white;border:1px solid #cbddd3;border-radius:14px;padding:20px;margin-block:14px} label{display:block;font-weight:bold;margin-block:10px} select,input{font:inherit;width:100%;margin-top:4px;padding:7px;border:1px solid #80968a;border-radius:5px;background:#fff;color:inherit} .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px} dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px} dd{margin:0;text-align:right} strong{font-size:1.3rem} .warn{color:#77460c} small{display:block} a{color:#135f84}
+.source-choice{background:#f7fbf8;border:1px solid #cbddd3;border-radius:10px;padding:12px;margin-top:10px}
+.source-badge{display:inline-block;border-radius:5px;background:#e9f3ed;color:#245442;padding:2px 8px;font-size:.8rem;font-weight:700}
+.source-links{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0}.source-links a{font-weight:700}
+@media(max-width:480px){main{margin:12px auto;padding:0 10px}form,section{padding:13px}}
 </style></head>
 <body><main>
-<p class="trial">じぶん電気｜確認用</p><h1>auでんき・ENEOSでんきの月額試算</h1>
-<p>九州・関東の標準プラン4件を試せます。請求書の確定額ではなく、提案前に条件を確認するための試算です。保存・提案書出力は行いません。</p>
+<p class="trial">じぶん電気｜買電料金の確認</p><h1>公式料金表へのリンク・試算の前提</h1>
+<section aria-labelledby="officialHeading">
+<h2 id="officialHeading">電力会社別の公式料金表</h2>
+<p>請求書にある<strong style="font-size:inherit">契約電力会社（買電先）</strong>を選び、契約プランと対象月をご確認ください。公式リンクがあっても、自動計算の対象とは限りません。</p>
+<label for="officialSearch">会社名で検索</label>
+<input id="officialSearch" type="search" autocomplete="off" placeholder="例：九電、東京電力、やめのでんき">
+<label for="officialCompany">電力会社マスターの登録先</label><select id="officialCompany"></select>
+<small id="officialCount" role="status"></small>
+<div class="source-choice" id="officialChoice">
+<span id="officialMode" class="source-badge"></span>
+<div class="source-links"><a id="officialRate" target="_blank" rel="noopener noreferrer"></a><a id="officialFuel" target="_blank" rel="noopener noreferrer" hidden>燃料費調整単価（公式）</a></div>
+<small id="officialHelp" aria-live="polite"></small>
+</div>
+<p><a href="#trialCalculator">au・ENEOSの試験計算へ</a></p>
+</section>
+<h2 id="trialCalculator">新電力の試験計算（au・ENEOS）</h2>
+<p>九州・関東の対象4プランを試せます。請求書の確定額ではなく、提案前の確認用です。保存・提案書出力は行いません。</p>
 <form id="inputs">
-<label>電力会社・供給エリア<select id="plan"></select></label>
+<label>試算する新電力プラン・供給エリア<select id="plan"></select></label>
 <div class="cols"><label>契約アンペア<select id="amps"></select></label>
 <label>月間使用量（kWh）<input type="number" id="kwh" value="300" min="1" max="5000" step="1"></label></div>
 <div class="cols"><label>燃料費調整（税込 円/kWh）<input type="number" id="fuel" min="-100" max="100" step=".01"><small id="fuelNote"></small></label>
@@ -24,8 +43,10 @@
 <dl><dt>基本料金（税込参考）</dt><dd id="base">—</dd><dt>段階従量料金（税込参考）</dt><dd id="energy">—</dd><dt>燃料費調整額</dt><dd id="fuelTotal">—</dd><dt id="islandTitle" hidden>離島ユニバーサルサービス調整額</dt><dd id="islandTotal" hidden>—</dd><dt>再エネ賦課金</dt><dd id="levyTotal">—</dd><dt><strong>月額目安</strong></dt><dd><strong id="total">—</strong></dd><dt>平均買電単価</dt><dd id="unit">—</dd></dl>
 <p id="status" class="warn"></p><small id="tierNote"></small><small>税込参考単価による概算。auの税抜合算・各社の請求時の端数処理、ポイント、個別割引、日割りは含みません。0kWh・kVA契約・その他プランは対象外です。</small>
 </section>
-<p><a target="_blank" rel="noopener noreferrer" href="https://www.au.com/energy/denki/merit/plan/">au 公式料金表</a> ／ <a target="_blank" rel="noopener noreferrer" href="https://www.au.com/energy/denki/other/adjust/detail/">au 燃調</a> ／ <a target="_blank" rel="noopener noreferrer" href="https://www.eneos-power.co.jp/denki/contract/pdf/supply_20261101.pdf">ENEOS 公式料金表</a> ／ <a target="_blank" rel="noopener noreferrer" href="https://www.eneos-power.co.jp/fuelcost-denki/">ENEOS 燃調</a></p>
+<p><a href="#officialHeading">公式料金表の一覧に戻る</a></p>
 </main>
+<script src="data/retailer-master.js"></script>
+<script src="data/buy-plan-master.js"></script>
 <script type="module">
 const AU_TRIAL_FUEL_SOURCE='https://www.au.com/energy/denki/other/adjust/detail/';
 const ENEOS_TRIAL_FUEL_SOURCE='https://eneospower-co.wjopen.jp/cmsdata/filelib/denki_charge_fuelcost_2701.pdf';
@@ -49,8 +70,151 @@ export function calculate(id, amp, use, fuel, levy, islandOverride) {
   return {base,energy,adjustment,surcharge,island:p.island===undefined?null:island*use,total:sum!==null&&sum>=0?sum:null};
 }
 
+const officialSources = {
+ "K009": [
+  "九州電力",
+  "https://customer.kyuden.co.jp/ja/electricity/home-plan.html",
+  "本体で対象プランを試算",
+  "本体の「送配電事業者（供給エリア）」で九州を選び、「契約電力会社（買電先）」を九州電力に設定。導入前・導入後それぞれの買電プラン欄で、従量電灯B/C、電化でナイト・セレクトなど契約に合うものを選んでください。",
+  "https://customer.kyuden.co.jp/ja/electricity/system/adjustment-past-etc.html"
+ ],
+ "K003": [
+  "東京電力エナジーパートナー",
+  "https://www.tepco.co.jp/ep/private/plan/",
+  "本体で対象プランを試算",
+  "本体で供給エリアと契約先を指定し、導入前・導入後の買電プラン欄から選択。関東の従量電灯B/C、スタンダード、夜トク8／12などの対応プランを試算できます。",
+  "https://www.tepco.co.jp/ep/private/fuelcost2/newlist/index-j.html"
+ ],
+ "K001": [
+  "北海道電力",
+  "https://www.hepco.co.jp/home/price/ratemenu/ratemenu.html"
+ ],
+ "K002": [
+  "東北電力",
+  "https://www.tohoku-epco.co.jp/dprivate/plan/home/"
+ ],
+ "K004": [
+  "中部電力ミライズ",
+  "https://miraiz.chuden.co.jp/home/electric/menu/"
+ ],
+ "K005": [
+  "北陸電力",
+  "https://www.rikuden.co.jp/ryokinmenu/"
+ ],
+ "K006": [
+  "関西電力",
+  "https://kepco.jp/ryokin/menu/"
+ ],
+ "K007": [
+  "中国電力",
+  "https://www.energia-support.com/pricemenu/household.html"
+ ],
+ "K008": [
+  "四国電力",
+  "https://www.yonden.co.jp/customer/price/plan/"
+ ],
+ "K010": [
+  "沖縄電力",
+  "https://www.okiden.co.jp/individual/price-menu/index.html"
+ ],
+ "K087": [
+  "auでんき",
+  "https://www.au.com/energy/denki/merit/plan/",
+  "この画面で一部試算",
+  "九州・東京Dの対象プランは、下の「新電力の試験計算」で設定できます。",
+  "https://www.au.com/energy/denki/other/adjust/detail/"
+ ],
+ "K899": [
+  "ENEOSでんき",
+  "https://www.eneos-power.co.jp/denki/plan/",
+  "この画面で一部試算",
+  "九州V・東京Vは、下の「新電力の試験計算」で設定できます。",
+  "https://www.eneos-power.co.jp/fuelcost-denki/"
+ ],
+ "K960": [
+  "楽天でんき",
+  "https://energy.rakuten.co.jp/electricity/fee/"
+ ],
+ "K031": [
+  "Looopでんき",
+  "https://looop-denki.com/home/menu/plan/"
+ ],
+ "K022": [
+  "idemitsuでんき",
+  "https://denki.idemitsu.com/plan/"
+ ],
+ "K405": [
+  "やめエネルギー（やめのでんき）",
+  "https://www.yame-e.co.jp/information/818/"
+ ]
+};
+const normalizeName = value => String(value??'').normalize('NFKC').toLowerCase()
+ .replace(/\s+/g,'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+
 if(typeof document !== 'undefined'){
  const el=id=>document.getElementById(id);
+ const official=el('officialCompany'), search=el('officialSearch');
+ const registered=globalThis.JibundenRetailerMaster?.rows||[];
+ const profiles=globalThis.JibundenBuyPlanMaster?.providers||{};
+ const sourceByCode=new Map();
+ for(const [code,name,display,aliases] of registered){
+   sourceByCode.set(code,{name,display,aliases:Array.isArray(aliases)?aliases:[]});
+ }
+ // Keep the verified official links usable even if the public master file is unavailable.
+ for(const [code,[name]] of Object.entries(officialSources)){
+   if(!sourceByCode.has(code)) sourceByCode.set(code,{name,display:name,aliases:[]});
+ }
+ const groups=[
+   ['地域の大手電力会社',["K009","K003","K001","K002","K004","K005","K006","K007","K008","K010"]],
+   ['主な新電力・地域新電力',["K087","K899","K960","K031","K022","K405"]],
+   ['その他の登録事業者',[...sourceByCode.keys()].filter(code=>!Object.hasOwn(officialSources,code))],
+ ];
+ function showOfficialSource(){
+   const company=sourceByCode.get(official.value);
+   el('officialChoice').hidden=!company;
+   if(!company) return;
+   const row=officialSources[official.value],profile=profiles[official.value];
+   const [name,url,mode,help,fuel]=row||[company.display||company.name,profile?.source];
+   const rateLink=el('officialRate'),fuelLink=el('officialFuel');
+   rateLink.hidden=!url;
+   if(url) rateLink.href=url;
+   else rateLink.removeAttribute('href');
+   rateLink.textContent=name+'の公式料金表 ↗';
+   el('officialMode').textContent=mode||(url?'公式参照のみ':'公式料金表は未確認');
+   el('officialHelp').textContent=help||(url
+     ?'この画面では自動計算しません。本体で「請求書から平均単価算出」を選び、同じ月の電気代と使用量から確認できます。'
+     :'電力会社マスターには登録済みです。家庭向けプランや料金表の出典は未確認です。契約中の料金は請求書でご確認ください。');
+   fuelLink.hidden=!fuel;
+   if(fuel) fuelLink.href=fuel;
+   else fuelLink.removeAttribute('href');
+ }
+ function setOfficialChoices(){
+   const current=official.value, term=normalizeName(search.value);
+   const next=[];
+   let count=0;
+   for(const [label,codes] of groups){
+     const group=document.createElement('optgroup');
+     group.label=label;
+     for(const code of codes){
+       const company=sourceByCode.get(code);
+       if(!company) continue;
+       const known=officialSources[code]?.[0], name=known||company.display||company.name;
+       if(term&&![code,name,company.name,company.display,...company.aliases].some(x=>normalizeName(x).includes(term))) continue;
+       group.append(new Option(name,code));
+       count++;
+     }
+     if(group.childElementCount) next.push(group);
+   }
+   official.replaceChildren(...next);
+   official.disabled=count===0;
+   if([...official.options].some(o=>o.value===current)) official.value=current;
+   el('officialCount').textContent=(count ? count.toLocaleString('ja-JP')+'件を表示' : '該当する会社がありません')
+     +(registered.length?'':'（電力会社マスターを読み込めないため、確認済みの主要会社のみ）');
+   showOfficialSource();
+ }
+ official.addEventListener('change',showOfficialSource);
+ search.addEventListener('input',setOfficialChoices);
+ setOfficialChoices();
  const yen=new Intl.NumberFormat('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2});
  const text=(id,n)=>{el(id).textContent=n==null?'—':yen.format(n/100)+' 円'};
  const value=id=>{const i=el(id);return i.value!==''&&i.validity.valid?Number(i.value):null};
