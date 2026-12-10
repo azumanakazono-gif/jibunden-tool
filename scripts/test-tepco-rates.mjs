@@ -40,6 +40,7 @@ function makeContext(source) {
   const dom={};
   let c=vm.createContext({
     hasTepco:globalThis.JibundenTepco.has, JibundenTepco:globalThis.JibundenTepco,
+    proposalMode:'pv_battery',monthlyInputActive:true,OFFICIAL_PLAN_NAMES:{},
     document:{getElementById:id=>dom[id]??={value:'',hidden:false}},
     SAIENE_LEVY:master.kyushu.saieneLevy,FUEL_ADJUST:master.kyushu.fuelAdjust,KYUSHU_FREE_FUEL:master.kyushu.fuel.denka.adjust,RATE_DEFAULTS:snapshot,JUURYO_B_KOZA_DISCOUNT:55,
     _juuryoBasicCharge:()=>900,numericPlanUp:parseFloat,
@@ -50,7 +51,8 @@ function makeContext(source) {
     KYUSHU_DENKA_NIGHT:{tariff:{weekdaySummerWinter:30,weekdaySpringFall:25,weekendSummerWinter:29,weekendSpringFall:24,night:18}},
     KYUSHU_KIJI:{tariff:{daytimeSummer:29,daytimeOther:30,living:23,night:18}}
   });
-  for(const n of [...names,...(source===html?['tepcoQuote','syncTepcoSelection','updateTepcoPanels','tepcoDescription','getOfficialPlanName','fuelForPlan','tepcoDefaultFuel']:[])])vm.runInContext(extract(source,n),c);
+  if(source===html) vm.runInContext(html.match(/const C = \{[\s\S]*?\n\};/)[0],c);
+  for(const n of [...names,...(source===html?['tepcoQuote','syncTepcoSelection','updateTepcoPanels','tepcoDescription','getOfficialPlanName','fuelForPlan','tepcoDefaultFuel','buildCfg','pptxPlanCardData','validTepcoForExport','renderPptxPlanCards']:[])])vm.runInContext(extract(source,n),c);
   if(source===html)Object.assign(c.document.getElementById('tepco-pre-amp'),{value:'30'}),Object.assign(c.document.getElementById('tepco-post-amp'),{value:'30'});
   return c;
 }
@@ -164,4 +166,25 @@ test('Yorutoku time guide follows the selected tariff revision and hides for non
  assert.equal(g('tepco-post-time-guide').hidden,true);
  g('tepco-version').value='nov2026';c.updateTepcoPanels();
  assert.equal(g('tepco-pre-time-night').textContent,'夜間 23:00〜翌7:00　31.69 円/kWh');
+});
+
+test('PPTX shows saved Yorutoku periods on both cards, independent of the visible tab',()=>{
+ const c=makeContext(html),g=c.document.getElementById;
+ g('kyuden-plan').value='kyushu_juuryo_b'; g('post-kyuden-plan').value='kyushu_denka_night';
+ const data={mkwh:300,mb:9900,ag:4500,dc:0,bc:0,kyudenPlan:'tepco_yorutoku_8',postKyudenPlan:'tepco_yorutoku_12',
+   tepcoSettings:{version:'nov2026','pre-kw':'3','pre-night':'40','post-kw':'4','post-night':'60'}};
+ const cfg=c.buildCfg(data,0,20,true), m=c.calcMetrics(cfg);
+ assert.equal(cfg.monthlyElectricBill,quote(data.kyudenPlan,300,{kw:3,nightShare:0.4,fuel:snapshot.tepcoFree,levy:master.kyushu.saieneLevy}).total);
+ assert.equal(m.remainBill,quote(data.postKyudenPlan,300,{kw:4,nightShare:0.6,fuel:snapshot.tepcoFree,levy:master.kyushu.saieneLevy}).total);
+ const contents=[];
+ const slide={addShape:()=>{},addText:t=>contents.push(String(t))},pres={ShapeType:{rect:'rect'}};
+ assert.equal(c.renderPptxPlanCards(slide,pres,data,[]),true);
+ for (const t of ['導入前','導入後','昼間','夜間','7:00〜23:00','23:00〜翌7:00','9:00〜21:00','21:00〜翌9:00','42.65 円/kWh','33.38 円/kWh','契約電力 3 kW ／ 夜間買電割合 40%（試算条件）']) assert.ok(contents.includes(t),t);
+ assert.ok(contents.some(t=>t.includes('直近12か月')));
+ assert.equal(c.validTepcoForExport(data),true);
+ assert.equal(c.validTepcoForExport({...data,tepcoSettings:{...data.tepcoSettings,'pre-kw':''}}),false);
+ assert.equal(c.validTepcoForExport({...data,tepcoSettings:{...data.tepcoSettings,'post-night':'101'}}),false);
+ const mixed=c.pptxPlanCardData({...data,postKyudenPlan:'tepco_standard_s'});
+ assert.equal(mixed[1].period.length,0);
+ assert.equal(c.pptxPlanCardData({...data,kyudenPlan:'tepco_standard_s',postKyudenPlan:'tepco_standard_s'}),null);
 });

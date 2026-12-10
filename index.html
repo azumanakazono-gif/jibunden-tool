@@ -3183,24 +3183,28 @@ let pkgBaseCost = 300;
 let pkgBaseCostPv = 131;
 let loanAmountEdited = false;
 
-function buildCfg(data, lp, ly) {
+function buildCfg(data, lp, ly, useSavedTariffs = false) {
   // 太陽光のみモードでは system-design-card-so（sk-so/ag-so/ck-so/sub-so/wy-so/dc-so）専用値を使用し、
   // 太陽光＋蓄電池カードの値・蓄電池関連データが混入しないようにする
   const isPvOnly = proposalMode === 'pv_only';
   const so = data.systemDesignSolarOnly || {};
+  const prePlan = useSavedTariffs ? (data.kyudenPlan ?? '') : document.getElementById('kyuden-plan').value;
+  const postPlan = useSavedTariffs ? (data.postKyudenPlan ?? '') : document.getElementById('post-kyuden-plan').value;
+  const saved = useSavedTariffs ? (data.tepcoSettings ?? {}) : null;
+  const preBill = hasTepco(prePlan) ? tepcoQuote('pre',prePlan,data.mkwh||0,saved)?.total
+    : (!monthlyInputActive ? _calcBeforeGrand(prePlan,data.mkwh||0) : null);
   return {
     customerName: data.cn || '○○様○○システム',
     familyComposition: data.fm || '',
     lifestyleNote: data.ls || '',
-    monthlyElectricBill: ((hasTepco(document.getElementById('kyuden-plan').value) || !monthlyInputActive) && _calcBeforeGrand(document.getElementById('kyuden-plan').value, data.mkwh||0) > 0)
-      ? _calcBeforeGrand(document.getElementById('kyuden-plan').value, data.mkwh||0) : (data.mb || 0),
-    currentUnitPrice: data.mkwh > 0 ? Math.round(data.mb / data.mkwh * 10) / 10 : 0,
-    postPlan: document.getElementById('post-kyuden-plan').value,
+    monthlyElectricBill: hasTepco(prePlan) ? (preBill ?? 0) : preBill > 0 ? preBill : (data.mb || 0),
+    currentUnitPrice: data.mkwh > 0 ? Math.round((hasTepco(prePlan)?(preBill??0):(data.mb||0)) / data.mkwh * 10) / 10 : 0,
+    postPlan,
+    tepcoSettings: saved,
     postUnitPrice: (() => {
-      const kp = document.getElementById('post-kyuden-plan').value;
-      if (kp === 'kyushu_juuryo_b' || kp === 'kyushu_juuryo_c') return calcJuuryoSteps(data.mkwh||0).eff;
-      if (['kyushu_ohisama','kyushu_denka_night','kyushu_kiji'].includes(kp)) return calcEffectiveUnitPrice(kp);
-      return parseFloat(kp) || (data.mkwh > 0 ? data.mb/data.mkwh : 0);
+      if (postPlan === 'kyushu_juuryo_b' || postPlan === 'kyushu_juuryo_c') return calcJuuryoSteps(data.mkwh||0).eff;
+      if (['kyushu_ohisama','kyushu_denka_night','kyushu_kiji'].includes(postPlan)) return calcEffectiveUnitPrice(postPlan);
+      return parseFloat(postPlan) || (data.mkwh > 0 ? data.mb/data.mkwh : 0);
     })(),
     annualGenerationKWh: isPvOnly ? (so.ag || 0) : (data.ag || 0),
     solarCapacityKW: isPvOnly ? (so.sk || 0) : (data.sk || 0),
@@ -4048,11 +4052,17 @@ function showSection(s) {
 // ══════════════════════════════════════════
 const hasTepco = code => JibundenTepco.has(code);
 const tepcoFields = ['version', ...['pre','post'].flatMap(s => ['amp','kva','kw','night','fuel','levy'].map(k => s+'-'+k))];
-function tepcoQuote(side, plan, kwh) {
-  const read = key => document.getElementById('tepco-'+side+'-'+key).value;
-  return JibundenTepco.quote(plan,kwh,{version:document.getElementById('tepco-version').value,
-    amp:read('amp'),kva:Math.max(6,Number(read('kva'))||6),kw:read('kw'),
-    nightShare:Math.max(0,Math.min(100,Number(read('night'))||0))/100,
+function tepcoQuote(side, plan, kwh, saved = null) {
+  const defaults = {amp:'30',kva:'6',kw:'3',night:'25',fuel:'',levy:''};
+  const read = key => saved ? String(saved[side+'-'+key] ?? defaults[key]) : document.getElementById('tepco-'+side+'-'+key).value;
+  const version = saved ? saved.version : document.getElementById('tepco-version').value;
+  const kw=read('kw'), night=read('night'), kva=read('kva');
+  const unit=JibundenTepco.plans[plan]?.[1];
+  if (saved && ((unit==='kW' && kw==='') || (unit==='kVA' && (kva==='' || Number(kva)<6))
+    || (JibundenTepco.plans[plan]?.[2] && (night==='' || Number(night)<0 || Number(night)>100)))) return null;
+  return JibundenTepco.quote(plan,kwh,{version,
+    amp:read('amp'),kva:Math.max(6,Number(kva)||6),kw,
+    nightShare:Math.max(0,Math.min(100,Number(night)||0))/100,
     fuel:read('fuel')===''?tepcoDefaultFuel(plan):Number(read('fuel')),
     levy:read('levy')===''?SAIENE_LEVY:Math.max(0,Number(read('levy'))||0)});
 }
@@ -4189,9 +4199,9 @@ function renderPostPlanBreakdown() {
  * 売電収入・設備購入費・ローン返済額は含めない。
  * 戻り値 null は料金プラン未指定を意味する。
  */
-function _calcPostMonthlyBill(postKp, postUnitPrice, annualRemainKwh) {
+function _calcPostMonthlyBill(postKp, postUnitPrice, annualRemainKwh, saved = null) {
   if (!postKp) return null;
-  if (hasTepco(postKp)) return tepcoQuote('post',postKp,Math.max(0,Number(annualRemainKwh)||0)/12)?.total ?? null;
+  if (hasTepco(postKp)) return tepcoQuote('post',postKp,Math.max(0,Number(annualRemainKwh)||0)/12,saved)?.total ?? null;
   const annual = Math.max(0, Number(annualRemainKwh) || 0);
   const monthly = Math.round(annual / 12);
   if (numericPlanUp(postKp) > 0) return Math.round(monthly * numericPlanUp(postKp));
@@ -6349,7 +6359,7 @@ function calcMetrics(c) {
   const annualConsumptionKWh = hasTepco(c.postPlan) ? Math.max(0, Number(c.annualConsumptionKWh)||0)
     : c.annualConsumptionKWh || (c.monthlyElectricBill / c.currentUnitPrice * 12);
   const remainKWh  = Math.max(0, annualConsumptionKWh - selfKWh);
-  const planBill = _calcPostMonthlyBill(c.postPlan || '', c.postUnitPrice, remainKWh);
+  const planBill = _calcPostMonthlyBill(c.postPlan || '', c.postUnitPrice, remainKWh, c.tepcoSettings);
   const remainBill = planBill != null ? planBill
     : Math.round(remainKWh * (c.postUnitPrice || c.currentUnitPrice) / 12) + (c.postBasicCharge || 0);
   const monthlySaving = c.monthlyElectricBill - remainBill;
@@ -7914,14 +7924,78 @@ function numberedSummaryItems(items) {
   return items.filter(it => !it.hide).map((it, i) => ({ ...it, num: String(i + 1).padStart(2, '0') }));
 }
 
+function validTepcoForExport(data) {
+  return [['pre','kyudenPlan'],['post','postKyudenPlan']].every(([side,key])=>{
+    const plan=data[key];
+    return !hasTepco(plan) || (Number(data.mkwh)>0 && !!tepcoQuote(side,plan,Number(data.mkwh),data.tepcoSettings??{}));
+  });
+}
+
+function pptxPlanCardData(data) {
+  const settings=data.tepcoSettings??{};
+  const timed=code=>!!JibundenTepco.plans[code]?.[2];
+  if (![data.kyudenPlan,data.postKyudenPlan].some(timed)) return null;
+  return [['導入前','pre',data.kyudenPlan],['導入後','post',data.postKyudenPlan]].map(([label,side,code])=>{
+    const heading=getOfficialPlanName(code,data.utilityCompany)||'未選択';
+    if (!timed(code)) return {label,heading,period:[],assumption:'この比較では時間帯別単価を使用しません。'};
+    const [start,end]=JibundenTepco.nightWindow(code);
+    const [day,night]=JibundenTepco.energyRates(code,settings.version);
+    const time=(from,to)=>from+':00〜'+(from>to?'翌':'')+to+':00';
+    const q=tepcoQuote(side,code,1,settings);
+    const unit=JibundenTepco.plans[code][1];
+    const period=[['昼間',time(end,start),day.toFixed(2)+' 円/kWh'],['夜間',time(start,end),night.toFixed(2)+' 円/kWh']];
+    const contractLabel=unit==='kW'?'契約電力':unit==='A'?'契約電流':'契約容量';
+    const assumption=q ? contractLabel+' '+q.contract+' '+unit+' ／ 夜間買電割合 '+Math.round(q.share*10000)/100+'%（試算条件）' : '契約条件・夜間買電割合：要確認';
+    return {label,heading,period,assumption};
+  });
+}
+
+function renderPptxPlanCards(sl,pres,data,items) {
+  const cards=pptxPlanCardData(data);
+  if (!cards) return false;
+  const text=(s,x,y,w,h,opt={})=>sl.addText(s,{x,y,w,h,fontFace:'Meiryo',color:C.charcoal,margin:0,valign:'middle',...opt});
+  const rect=(x,y,w,h,fill,line=fill)=>sl.addShape(pres.ShapeType.rect,{x,y,w,h,fill:{color:fill},line:{color:line}});
+  items.forEach((it,i)=>{
+    const col=i%3,row=Math.floor(i/3),x=0.4+col*3.12,y=1.05+row*0.66;
+    rect(x,y,2.96,0.61,C.white,C.lightGray);
+    text(it.label,x+0.1,y+0.03,2.76,0.18,{fontSize:9,bold:true,color:C.midGreen});
+    text(String(it.value||'－'),x+0.1,y+0.23,2.76,0.32,{fontSize:11,fit:'shrink'});
+  });
+  cards.forEach(({label,heading,period,assumption},i)=>{
+    const x=0.4+i*4.68;
+    rect(x,2.48,4.52,2.03,C.white,C.lightGray);
+    rect(x,2.48,4.52,0.37,i?'DBEAFE':C.paleGreen);
+    text(label,x+0.14,2.48,4.2,0.37,{fontSize:12,bold:true,color:i?'1E40AF':C.midGreen});
+    text(heading,x+0.14,2.92,4.23,0.31,{fontSize:13,bold:true,fit:'shrink'});
+    period.forEach(([bucket,window,rate],j)=>{
+      const y=3.30+j*0.35;
+      if (j===1) rect(x+0.10,y,4.32,0.30,'EFF6FF');
+      text(bucket,x+0.14,y,0.66,0.30,{fontSize:11,bold:j===1});
+      text(window,x+0.82,y,1.86,0.30,{fontSize:11});
+      text(rate,x+2.78,y,1.57,0.30,{fontSize:11,bold:true,align:'right'});
+    });
+    text(assumption,x+0.14,4.06,4.23,0.34,{fontSize:9,fit:'shrink'});
+  });
+  const date=data.tepcoSettings?.version==='oct2026'?'2026年10月時点':'2026年11月1日改定';
+  text('東電EP・関東｜'+date+'の税込電力量単価。燃料費調整・再エネ賦課金は上記単価に含みません。',0.43,4.61,9.20,0.25,{fontSize:9,color:C.gray});
+  if ([data.kyudenPlan,data.postKyudenPlan].some(x=>x?.startsWith('tepco_yorutoku_')))
+    text('夜トクの契約kWは直近12か月の最大需要電力に基づきます。蓄電池導入で自動的に下がる前提ではありません。',0.43,4.91,9.20,0.25,{fontSize:9,color:C.gray});
+  return true;
+}
+
 async function generatePPTX(mode) {
   const outModel = mode === 'model';
   const outReal  = mode === 'real';
   saveFormToData(activeTab === 'hypothesis' ? hypData : custData);
-  const cfg = buildCfg(custData, custData.lp, custData.ly);
+  const cfg = buildCfg(custData, custData.lp, custData.ly,true);
   const cn = (cfg.customerName || 'ご提案').replace(/様$/, '');
+  const exportData = outModel ? hypData : custData;
+  if (!validTepcoForExport(exportData)) {
+    alert('東京電力EPの契約条件と月間使用量を確認してください。確認できるまで提案書は作成しません。');
+    return;
+  }
   const m = calcMetrics(cfg);
-  const hCfg = buildCfg(hypData, 0, 20);
+  const hCfg = buildCfg(hypData, 0, 20,true);
   const hM = calcMetrics(hCfg);
 
   // 売電収入（20年分）を costDiff に加算
@@ -8249,6 +8323,15 @@ async function generatePPTX(mode) {
       sl.addShape(presR.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:C.midGreen},line:{color:C.midGreen}});
       sl.addText("実データ",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:11,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
       addBrand(sl,presR);
+      const hearingItems=[
+        {label:'ご提案名',value:cn+'様'},
+        {label:'家族構成',value:cfg.familyComposition},
+        {label:'月間電気代',value:`¥${fmt(cfg.monthlyElectricBill)}`},
+        {label:'現在の平均単価',value:`${cfg.currentUnitPrice} 円/kWh`},
+        {label:'年間消費量',value:`${fmt(cfg.annualConsumptionKWh)} kWh`},
+        {label:'生活スタイル・備考',value:cfg.lifestyleNote},
+      ];
+      if (!renderPptxPlanCards(sl,presR,custData,hearingItems)) {
       const companyName = custData.utilityCompany ? custData.utilityCompany : '電力会社';
       const isTokyo = [custData.kyudenPlan,custData.postKyudenPlan].some(hasTepco);
       const planLabel = `現在：${getOfficialPlanName(custData.kyudenPlan, custData.utilityCompany)}\n導入後：${getOfficialPlanName(custData.postKyudenPlan, custData.utilityCompany)}` +
@@ -8277,6 +8360,7 @@ async function generatePPTX(mode) {
       sl.addText(cfg.lifestyleNote||'－',{x:0.5,y:lsY+0.28,w:9.0,h:0.57,fontSize:12,color:C.charcoal,valign:"middle",fontFace:"Meiryo"});
       sl.addShape(presR.ShapeType.rect,{x:0.4,y:4.95,w:9.2,h:0.35,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
       sl.addText("以降のスライドでは上記ヒアリング情報をもとに個別シミュレーションを行います",{x:0.5,y:4.95,w:9.1,h:0.35,fontSize:11,bold:true,color:C.accent,align:"center",valign:"middle",fontFace:"Meiryo"});
+      }
     }
 
     setProgress("実データシミュレーションスライドを作成中...");
