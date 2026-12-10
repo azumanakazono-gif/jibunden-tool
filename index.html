@@ -2171,6 +2171,53 @@ function trialBreakdown(quote,kwh) {
   return '概算 '+money(quote.total)+'／月（'+Number(kwh.toFixed(1))+'kWh）｜基本 '+money(quote.base)
     +'・電力量 '+money(quote.usage)+'・燃調 '+money(quote.adjustment)+(quote.island===null?'':'・離島調整 '+money(quote.island))+'・賦課金 '+money(quote.surcharge);
 }
+function validateRetailerTrialTransfer(data) {
+  if (!data || !Object.hasOwn(TRIAL_RATES,data.plan) || !['pre','both'].includes(data.side)) return null;
+  if (!TRIAL_AMPS.includes(data.amps) || !Number.isInteger(data.kwh) || data.kwh<1 || data.kwh>5000) return null;
+  const valid=(n,min)=>typeof n==='number' && Number.isFinite(n) && n>=min && n<=100 && Math.abs(n*100-Math.round(n*100))<1e-7;
+  if ((data.fuel!==null && !valid(data.fuel,-100)) || !valid(data.levy,0)
+      || (data.island!==null && (!valid(data.island,-100) || TRIAL_RATES[data.plan].island===undefined))) return null;
+  const plan=TRIAL_RATES[data.plan], fuel=data.fuel??plan.fuel.unit/100, island=data.island??(plan.island??0)/100;
+  if (plan.rates.some(rate=>rate/100+fuel+data.levy+island<0)) return null;
+  return data;
+}
+function applyRetailerTrialTransfer(payload) {
+  const data=validateRetailerTrialTransfer(payload);
+  if (!RETAILER_TRIAL || !data) return '';
+  const byId=id=>document.getElementById(id);
+  const plan=TRIAL_RATES[data.plan], code=TRIAL_PREFIX+data.plan;
+  const both=data.side==='both';
+  const current=activeTab==='hypothesis'?hypData:custData;
+  const keepUsage=current.hasBill||monthlyInputActive;
+  byId('grid-region').value=plan.region;
+  byId('utility-company').value=data.plan.startsWith('au_')?'auでんき':'ENEOSでんき';
+  closeRetailerSuggestions();
+  fillMasterBuyOptions({kyudenPlan:code,postKyudenPlan:both?code:undefined});
+  byId('kyuden-plan').value=code;
+  if (both) byId('post-kyuden-plan').value=code;
+  onKyudenPlanChange();
+  if (both) onPostKyudenPlanChange();
+  for (const side of both?['pre','post']:['pre']) {
+    byId('trial-'+side+'-amps').value=String(data.amps);
+    byId('trial-'+side+'-fuel').value=data.fuel??'';
+    byId('trial-'+side+'-levy').value=String(data.levy);
+    byId('trial-'+side+'-island').value=data.island??'';
+  }
+  if (!keepUsage) { byId('mkwh').value=String(data.kwh); onMkwhInput(); }
+  calc();
+  const message=(both?'導入前・導入後':'導入前')+'に「'+plan.name+'」の条件を反映しました。'
+    +(keepUsage?'入力済みの電気料金・使用量の実績は変更していません。':'月間使用量 '+data.kwh+' kWh。')
+    +(both?'導入後は自家消費を差し引いた買電量で再計算します。':'導入後のプランと単価は変更していません。供給エリアを変更した場合は、導入後プランも確認してください。');
+  byId('trial-transfer-status').textContent=message;
+  return message;
+}
+function loadRetailerTrialTransfer() {
+  if (!RETAILER_TRIAL || !location.hash.startsWith('#retailerInputs=')) return;
+  let data;
+  try { data=JSON.parse(decodeURIComponent(location.hash.slice('#retailerInputs='.length))); } catch {}
+  history.replaceState(history.state,'',location.pathname+location.search);
+  if (!applyRetailerTrialTransfer(data)) document.getElementById('trial-transfer-status').textContent='引き継ぎ条件を確認できませんでした。試算ページからやり直してください。';
+}
 function setupRetailerTrial() {
   if (!RETAILER_TRIAL) return;
   document.body.classList.add('retailer-trial');
@@ -2185,12 +2232,26 @@ function setupRetailerTrial() {
   const sample=document.createElement('button');
   sample.type='button';
   sample.textContent='九州30A・300kWhの例をセット';
-  const sources=document.createElement('a');
-  sources.href='retailer-rate-trial.html';
-  sources.target='_blank';
-  sources.rel='noopener';
-  sources.textContent='公式料金表へのリンク・試算の前提';
-  intro.append(label,hint,sample,document.createTextNode('　'),sources);
+  const sources=document.createElement('details');
+  const title=document.createElement('summary');
+  title.textContent='公式料金表へのリンク・試算の前提';
+  const iframe=document.createElement('iframe');
+  iframe.title='新電力の料金試算と公式出典';
+  iframe.style.cssText='display:block;width:100%;height:min(75vh,740px);border:0;margin-top:8px';
+  const status=document.createElement('div');
+  status.id='trial-transfer-status';
+  status.setAttribute('role','status');
+  sources.append(title,iframe);
+  sources.addEventListener('toggle',()=>{
+    if(sources.open&&!iframe.hasAttribute('src')) iframe.src='retailer-rate-trial.html';
+  });
+  window.addEventListener('message',event=>{
+    if(event.origin!==location.origin||event.source!==iframe.contentWindow||event.data?.type!=='jibunden-retailer-apply') return;
+    const message=applyRetailerTrialTransfer(event.data.values);
+    if(message) { sources.open=false; title.focus(); }
+    event.source.postMessage({type:'jibunden-retailer-result',message},event.origin);
+  });
+  intro.append(label,hint,sample,sources,status);
   sample.addEventListener('click',()=>{
     const byId=id=>document.getElementById(id);
     const code=TRIAL_PREFIX+'au_kyushu';
@@ -9637,6 +9698,7 @@ setupRetailerTrial();
 onPkgChange();       // 7+7パッケージのデフォルト値を適用
 initSaleSetting();   // 売電設定UIを初期化
 applyProposalMode(); // 提案モードUIを初期化（内部でcalc()を呼ぶ）
+loadRetailerTrialTransfer();
 renderSidebarHistory();
 setTimeout(() => fetchCloudHistory(true), 0); // クラウド履歴を非同期取得（定数定義後に実行）
 
