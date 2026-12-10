@@ -752,7 +752,7 @@ canvas#mini-chart { height: 220px !important; }
             aria-controls="utility-company-suggestions" aria-expanded="false" aria-describedby="utility-company-help"
             autocomplete="off" placeholder="例：エネオス、Looop、西部ガス"
             oninput="renderRetailerSuggestions()" onfocus="renderRetailerSuggestions()"
-            onkeydown="onRetailerSearchKey(event)" onblur="closeRetailerSuggestions()" onchange="calc()">
+            onkeydown="onRetailerSearchKey(event)" onchange="calc()">
           <div id="utility-company-help" style="font-size:11px;color:var(--muted)">広域機関の事業者リストとサービス名から検索。候補にない会社名も直接入力できます。</div>
           <div id="utility-company-suggestions" role="listbox" aria-label="契約電力会社の候補" hidden
             style="border:1px solid var(--border);border-radius:8px;background:white;max-height:200px;overflow:auto"></div>
@@ -2058,7 +2058,6 @@ function renderRetailerSuggestions() {
     option.setAttribute('aria-selected','false');
     option.textContent=name;
     option.style.cssText='padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--border)';
-    option.addEventListener('pointerdown',event=>event.preventDefault());
     option.addEventListener('click',()=>chooseRetailer(name));
     list.append(option);
   });
@@ -2096,6 +2095,16 @@ function onRetailerSearchKey(event) {
   document.getElementById('utility-company').setAttribute('aria-activedescendant',active.id);
   active.scrollIntoView?.({block:'nearest'});
 }
+
+// A tap can blur the input before iOS delivers click. Keep the list mounted
+// until the selection is committed or the user actually interacts outside it.
+function dismissRetailerSuggestionsOutside(event) {
+  const input=document.getElementById('utility-company');
+  const list=document.getElementById('utility-company-suggestions');
+  if (event.target!==input && !list.contains(event.target)) closeRetailerSuggestions();
+}
+document.addEventListener('pointerdown',dismissRetailerSuggestionsOutside,true);
+document.addEventListener('focusin',dismissRetailerSuggestionsOutside);
 
 // Opt-in trial. Never published as a verified master profile or saved to history.
 const RETAILER_TRIAL = new URLSearchParams(location.search).get('retailerTrial')==='1';
