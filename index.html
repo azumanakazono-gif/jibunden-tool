@@ -507,6 +507,20 @@ canvas#mini-chart { height: 220px !important; }
   .retailer-trial-blocked #unit-price-compare-card { display:none!important }
   .retailer-trial-box { margin:6px 0 10px;padding:9px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#713f12;font-size:12px }
   .retailer-trial-box input { width:6em }
+  .trial-source-panel { margin:10px 0 8px; }
+  .trial-source-panel > summary {
+    display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px;
+    padding:10px 12px; border:2px solid #14532d; border-radius:9px;
+    background:#166534; color:#fff; cursor:pointer; list-style:none; line-height:1.35;
+  }
+  .trial-source-panel > summary::-webkit-details-marker { display:none; }
+  .trial-source-panel > summary::after { content:'＋'; font-size:19px; font-weight:800; }
+  .trial-source-panel[open] > summary::after { content:'−'; }
+  .trial-source-panel > summary:hover { background:#14532d; }
+  .trial-source-panel > summary:focus-visible { outline:3px solid #1d4ed8; outline-offset:3px; }
+  .trial-source-panel .trial-source-title { display:block; font-size:15px; font-weight:800; }
+  .trial-source-panel .trial-source-help { display:block; margin-top:3px; font-size:12px; color:#fff; }
+  .trial-sample-button { min-height:40px; background:#fff; color:#374151; border:1px solid #9ca3af; border-radius:6px; padding:5px 9px; font-size:11px; cursor:pointer; }
   #power-required-warning { margin:6px 0 12px; padding:8px 11px; color:#991b1b; background:#fef2f2; border:1px solid #f87171; border-radius:8px; font-size:13px; font-weight:700; }
   #grid-region[aria-invalid="true"],#utility-company[aria-invalid="true"] { border:2px solid #dc2626 !important; }
   .master-buy-blocked #dual-breakdown-section,
@@ -2239,13 +2253,15 @@ function setupRetailerTrial() {
   hint.textContent='供給エリアを「九州」か「東京（関東）」にし、導入前・導入後の料金欄で「試算用」を選択。顧客履歴との連携、提出用PPTXは無効です。';
   const sample=document.createElement('button');
   sample.type='button';
+  sample.className='trial-sample-button';
   sample.textContent='確認用サンプルを読み込む（auでんき九州・30A・300kWh）';
   const applied=document.createElement('div');
   applied.id='trial-current-settings';
   applied.style.cssText='margin:8px 0;padding:8px 10px;border:1px solid #d5dfd9;border-radius:8px;background:#fff;color:var(--text)';
   const sources=document.createElement('details');
+  sources.className='trial-source-panel';
   const title=document.createElement('summary');
-  title.textContent='公式料金表へのリンク・試算の前提';
+  title.innerHTML='<span><span class="trial-source-title">公式料金表へのリンク・試算の前提</span><span class="trial-source-help">料金条件を設定し、導入前・導入後の試算に反映</span></span>';
   const iframe=document.createElement('iframe');
   iframe.title='新電力の料金試算と公式出典';
   iframe.style.cssText='display:block;width:100%;height:min(75vh,740px);border:0;margin-top:8px';
@@ -2263,7 +2279,7 @@ function setupRetailerTrial() {
     if(message) { sources.open=false; title.focus(); }
     event.source.postMessage({type:'jibunden-retailer-result',message:message||status.textContent},event.origin);
   });
-  intro.append(label,hint,applied,sample,sources,status);
+  intro.append(label,hint,sources,status,applied,sample);
   sample.addEventListener('click',()=>applyRetailerTrialTransfer({
     plan:'au_kyushu',side:'both',amps:30,kwh:300,fuel:null,levy:4.18,island:null
   },'固定サンプル'));
