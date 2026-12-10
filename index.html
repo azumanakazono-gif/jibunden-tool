@@ -2347,6 +2347,50 @@ function loadRetailerTrialTransfer() {
   if (!applyRetailerTrialTransfer(data)) document.getElementById('trial-transfer-status').textContent='引き継ぎ条件を確認できませんでした。試算ページからやり直してください。';
 }
 const KYUSHU_CHECK_SAMPLE=Object.freeze({region:'kyushu',company:'九州電力',plan:'kyushu_juuryo_b',kwh:670});
+const sampleChangesByTab=new Map();
+const sampleInputIds=['grid-region','utility-company','kyuden-plan','post-kyuden-plan','mb','mkwh'];
+const sampleRateIds=['pre','post'].flatMap(side=>['amps','fuel','levy','island'].map(field=>'trial-'+side+'-'+field));
+function readSampleInputs(ids=sampleInputIds) {
+  return Object.fromEntries(ids.map(id=>[id,document.getElementById(id)?.value??'']));
+}
+function focusSampleArea() {
+  const area=document.getElementById('grid-region');
+  area.focus();area.scrollIntoView?.({block:'center'});
+}
+function syncSampleUndo() {
+  const button=document.getElementById('trial-sample-undo');
+  if(button) button.hidden=!sampleChangesByTab.has(activeTab);
+}
+function undoKyushuCheckSample() {
+  const el=id=>document.getElementById(id), status=el('trial-transfer-status');
+  const snapshot=sampleChangesByTab.get(activeTab);
+  if(!snapshot) return;
+  const now=readSampleInputs();
+  const data=activeTab==='hypothesis'?hypData:custData;
+  if(data.hasBill||monthlyInputActive||billManuallyEntered||!sampleInputIds.every(id=>now[id]===snapshot.applied[id])) {
+    sampleChangesByTab.delete(activeTab);
+    syncSampleUndo();
+    status.textContent='サンプル読込後に変更した入力は上書きしません。供給エリア・会社名・料金プランは直接選び直せます。';
+    return;
+  }
+  const prior=snapshot.prior;
+  el('grid-region').value=prior['grid-region'];
+  fillMasterBuyOptions({kyudenPlan:prior['kyuden-plan'],postKyudenPlan:prior['post-kyuden-plan']});
+  for(const id of sampleInputIds) el(id).value=prior[id];
+  closeRetailerSuggestions();
+  el('retailer-manual-choice').hidden=true;
+  syncTepcoSelection('pre');
+  for(const id of sampleInputIds) el(id).value=prior[id];
+  onHearingChange(data);
+  for(const id of sampleInputIds) el(id).value=prior[id];
+  for(const id of sampleRateIds) if(el(id)&&snapshot.rates[id]!=='') el(id).value=snapshot.rates[id];
+  mkwhManualEdited=snapshot.mkwhManual;
+  billManuallyEntered=snapshot.billManual;
+  sampleChangesByTab.delete(activeTab);
+  syncSampleUndo();
+  calc();
+  status.textContent='サンプルを読み込む前の買電条件に戻しました。';
+}
 function loadKyushuCheckSample() {
   if(!RETAILER_TRIAL) return;
   const el=id=>document.getElementById(id), detail=KYUSHU_CHECK_SAMPLE;
@@ -2360,6 +2404,13 @@ function loadKyushuCheckSample() {
     status.textContent='反映していません。入力済みの請求実績・電気代は、サンプルで上書きしません。';
     return;
   }
+  const before=readSampleInputs();
+  const existing=sampleChangesByTab.get(activeTab);
+  if(existing&&sampleInputIds.every(id=>before[id]===existing.applied[id])) {
+    status.textContent='このサンプルは読み込み済みです。下の「サンプルを解除」で元の買電条件に戻せます。';
+    return;
+  }
+  const snapshot={prior:before,rates:readSampleInputs(sampleRateIds),mkwhManual:mkwhManualEdited,billManual:billManuallyEntered};
   el('grid-region').value=detail.region;
   el('utility-company').value=detail.company;
   closeRetailerSuggestions();
@@ -2373,7 +2424,10 @@ function loadKyushuCheckSample() {
   el('btn-reestimate')?.classList.remove('reest-alert','blink-effect');
   el('mb-changed-warn').style.display='none';
   updateReestimateAlertBanner();
-  status.textContent='確認用サンプル：導入前・導入後に九州電力の従量電灯B（60A）、月間使用量670kWhを設定しました。導入後は自家消費を差し引いた買電量で試算します。';
+  snapshot.applied=readSampleInputs();
+  sampleChangesByTab.set(activeTab,snapshot);
+  syncSampleUndo();
+  status.textContent='確認用サンプル：九州電力・従量電灯B（60A）、月670kWh。供給エリア・会社名・料金プランはあとから変更できます。';
 }
 function setupRetailerTrial() {
   if (!RETAILER_TRIAL) return;
@@ -2449,8 +2503,20 @@ function setupRetailerTrial() {
     if(message) { sources.open=false; title.focus(); }
     event.source.postMessage({type:'jibunden-retailer-result',message:message||status.textContent},event.origin);
   });
-  intro.append(label,hint,sources,status,applied,sample);
+  const undo=document.createElement('button');
+  undo.type='button';
+  undo.id='trial-sample-undo';
+  undo.hidden=true;
+  undo.className='trial-sample-button';
+  undo.textContent='サンプルを解除（元の買電条件に戻す）';
+  const change=document.createElement('button');
+  change.type='button';
+  change.className='trial-sample-button';
+  change.textContent='供給エリアを選び直す';
+  intro.append(label,hint,sources,status,applied,sample,undo,change);
   sample.addEventListener('click',loadKyushuCheckSample);
+  undo.addEventListener('click',undoKyushuCheckSample);
+  change.addEventListener('click',focusSampleArea);
   document.getElementById('utility-company-field').before(intro);
   for (const [side,caption] of [['pre','導入前'],['post','導入後']]) {
     const field=document.createElement('fieldset');
@@ -2472,6 +2538,7 @@ function setupRetailerTrial() {
 function renderRetailerTrialSettings() {
   const target=document.getElementById('trial-current-settings');
   if (!target) return;
+  syncSampleUndo();
   const el=id=>document.getElementById(id);
   const add=(tag,value)=>{ const node=document.createElement(tag);node.textContent=value;target.append(node); };
   const validUnit=(field,min)=>field && field.value!=='' && field.validity.valid && Number(field.value)>=min;
