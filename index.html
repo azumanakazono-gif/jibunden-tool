@@ -2459,11 +2459,25 @@ function setupRetailerTrial() {
   status.id='trial-transfer-status';
   status.setAttribute('role','status');
   sources.append(title,iframe);
+  const contextCompany=()=>{
+    const name=document.getElementById('utility-company').value, rows=globalThis.JibundenRetailerMaster?.rows||[];
+    // au's residential brand can be shown instead of the roster's legal entity.
+    const known=exactRetailerCode(name,rows);
+    return known||(normalizeRetailer(name)===normalizeRetailer('auでんき')&&rows.some(row=>row[0]==='K087')?'K087':'');
+  };
+  const sendCompanyContext=()=>{
+    if(sources.open&&iframe.hasAttribute('src')) iframe.contentWindow?.postMessage({type:'jibunden-retailer-company-context',code:contextCompany()},location.origin);
+  };
   sources.addEventListener('toggle',()=>{
     if(sources.open&&!iframe.hasAttribute('src')) iframe.src='retailer-rate-trial.html';
+    else sendCompanyContext();
   });
+  const buyerInput=document.getElementById('utility-company');
+  buyerInput.addEventListener('input',sendCompanyContext);
+  buyerInput.addEventListener('change',sendCompanyContext);
   window.addEventListener('message',event=>{
     if(event.origin!==location.origin||event.source!==iframe.contentWindow) return;
+    if(event.data?.type==='jibunden-retailer-request-company-context') { sendCompanyContext(); return; }
     if(event.data?.type==='jibunden-retailer-frame-height') {
       const h=event.data.height;
       if(sources.open&&Number.isInteger(h)&&h>=140&&h<=3600) iframe.style.height=h+'px';
@@ -2474,17 +2488,17 @@ function setupRetailerTrial() {
       const code=event.data.code;
       if(typeof code!=='string'||!/^K\d{3,}$/.test(code)) return;
       const row=(globalThis.JibundenRetailerMaster?.rows||[]).find(r=>r[0]===code);
-      const name=row&&(row[2]||row[1]);
-      const result=message=>event.source.postMessage({type:'jibunden-retailer-company-result',code,message},event.origin);
+      const name=row&&(code==='K087'?'auでんき':row[2]||row[1]);
+      const result=(message,ok)=>event.source.postMessage({type:'jibunden-retailer-company-result',code,message,ok},event.origin);
       if(!name) {
         status.textContent='買電先を反映できませんでした。会社名を直接入力してください。';
-        result(status.textContent);
+        result(status.textContent,false);
         return;
       }
       chooseRetailer(name);
       document.getElementById('retailer-manual-choice').hidden=true;
       status.textContent='買電先に「'+name+'」を反映しました。供給エリアと料金プランは変更していません。';
-      result(status.textContent);
+      result(status.textContent,true);
       return;
     }
     if(event.data?.type==='jibunden-retailer-fallback') {
@@ -2499,6 +2513,15 @@ function setupRetailerTrial() {
       return;
     }
     if(event.data?.type!=='jibunden-retailer-apply') return;
+    const plans=event.data.values;
+    const expected=typeof plans?.plan==='string'&&Object.hasOwn(TRIAL_RATES,plans.plan)
+      ? (plans.plan.startsWith('au_')?'K087':'K899') : '';
+    if(!sources.open||!expected) return;
+    if(contextCompany()!==expected) {
+      event.source.postMessage({type:'jibunden-retailer-result',message:'先に表示中の会社を買電先に反映してください。'},event.origin);
+      sendCompanyContext();
+      return;
+    }
     status.textContent='';
     const message=applyRetailerTrialTransfer(event.data.values);
     if(message) { sources.open=false; title.focus(); }
