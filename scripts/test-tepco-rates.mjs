@@ -41,7 +41,12 @@ function makeContext(source) {
   let c=vm.createContext({
     hasTepco:globalThis.JibundenTepco.has, JibundenTepco:globalThis.JibundenTepco,
     proposalMode:'pv_battery',monthlyInputActive:true,OFFICIAL_PLAN_NAMES:{},
-    document:{getElementById:id=>dom[id]??={value:'',hidden:false}},
+    document:{
+      getElementById:id=>dom[id]??={value:'',hidden:false,validity:{valid:true},dataset:{},
+        classList:{toggle(){}},setAttribute(){},removeAttribute(){},
+        replaceChildren(...kids){this.textContent=kids.map(x=>x.textContent).join(' ');}},
+      createElement:()=>({textContent:''}),createTextNode:textContent=>({textContent})
+    },
     SAIENE_LEVY:master.kyushu.saieneLevy,FUEL_ADJUST:master.kyushu.fuelAdjust,KYUSHU_FREE_FUEL:master.kyushu.fuel.denka.adjust,RATE_DEFAULTS:snapshot,JUURYO_B_KOZA_DISCOUNT:55,
     _juuryoBasicCharge:()=>900,numericPlanUp:parseFloat,
     _juuryoGrandTotal:(k,q)=>987+q,
@@ -51,6 +56,7 @@ function makeContext(source) {
     KYUSHU_DENKA_NIGHT:{tariff:{weekdaySummerWinter:30,weekdaySpringFall:25,weekendSummerWinter:29,weekendSpringFall:24,night:18}},
     KYUSHU_KIJI:{tariff:{daytimeSummer:29,daytimeOther:30,living:23,night:18}}
   });
+  if(source===html) vm.runInContext(html.slice(html.indexOf('let tepcoAdjustmentReviews'),html.indexOf('function updateTepcoPanels')),c);
   if(source===html) vm.runInContext(html.match(/const C = \{[\s\S]*?\n\};/)[0],c);
   for(const n of [...names,...(source===html?['tepcoQuote','syncTepcoSelection','updateTepcoPanels','tepcoDescription','getOfficialPlanName','fuelForPlan','tepcoDefaultFuel','buildCfg','pptxPlanCardData','validTepcoForExport','renderPptxPlanCards']:[])])vm.runInContext(extract(source,n),c);
   if(source===html)Object.assign(c.document.getElementById('tepco-pre-amp'),{value:'30'}),Object.assign(c.document.getElementById('tepco-post-amp'),{value:'30'});
@@ -187,4 +193,30 @@ test('PPTX shows saved Yorutoku periods on both cards, independent of the visibl
  const mixed=c.pptxPlanCardData({...data,postKyudenPlan:'tepco_standard_s'});
  assert.equal(mixed[1].period.length,0);
  assert.equal(c.pptxPlanCardData({...data,kyudenPlan:'tepco_standard_s',postKyudenPlan:'tepco_standard_s'}),null);
+});
+
+
+test('unchecked defaults stand out; manual and confirmed values only clear the applicable side',()=>{
+ const c=makeContext(html), g=c.document.getElementById;
+ g('kyuden-plan').value='tepco_yorutoku_8';g('post-kyuden-plan').value='tepco_yorutoku_12';
+ c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-review').hidden,false);
+ assert.equal(g('tepco-post-review').hidden,false);
+ assert.match(g('tepco-pre-review-status').textContent,/燃料費調整・再エネ賦課金/);
+ g('tepco-pre-fuel').value='0';c.onTepcoAdjustmentInput('pre','fuel');
+ assert.doesNotMatch(g('tepco-pre-review-status').textContent,/燃料費調整/);
+ c.confirmTepcoAdjustments('pre');
+ assert.equal(g('tepco-pre-levy').value,'');
+ assert.equal(g('tepco-pre-review').hidden,true);
+ assert.equal(g('tepco-pre-review-done').hidden,false);
+ assert.equal(g('tepco-post-review').hidden,false);
+ g('kyuden-plan').value='tepco_smartlife_s';c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-review').hidden,false);
+ c.confirmTepcoAdjustments('pre');c.RATE_DEFAULTS={...snapshot,levyYear:snapshot.levyYear+1};c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-review').hidden,false);
+ g('tepco-pre-levy').validity.valid=false;c.onTepcoAdjustmentInput('pre','levy');
+ c.confirmTepcoAdjustments('pre');
+ assert.match(g('tepco-pre-review-status').textContent,/入力値を確認/);
+ g('kyuden-plan').value='avg:complex';c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-review').hidden,true);
 });

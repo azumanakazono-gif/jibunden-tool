@@ -458,6 +458,14 @@ canvas#mini-chart { height: 220px !important; }
     font-size: 20px !important;
   }
 }
+
+  .rate-review-warning{background:#fff7e6;border:1px solid #dc8a21;border-left:5px solid #af4e00;border-radius:8px;padding:9px 11px;margin:8px 0;color:#733309;font-size:13px;line-height:1.5}
+  .rate-review-warning strong{display:block;font-size:14px;margin-bottom:3px}
+  .rate-review-warning button{margin-top:7px;padding:5px 10px;background:#fff;color:#733309;border:1px solid #af4e00;border-radius:6px;font:inherit;font-weight:700;cursor:pointer}
+  .rate-review-warning button:focus-visible{outline:2px solid #733309;outline-offset:2px}
+  .rate-review-warning button:disabled{opacity:.6;cursor:not-allowed}
+  input.rate-review-needed{border:2px solid #af4e00!important;background:#fff7e6!important}
+  .rate-review-done{font-weight:700;color:#166534;margin:4px 0}
 </style>
 </head>
 <body>
@@ -820,8 +828,13 @@ canvas#mini-chart { height: 220px !important; }
               <div style="font-size:11px">税込。燃料費調整・再エネ賦課金は別途反映します。</div>
             </div>
             <label id="tepco-pre-night-label"><br><span id="tepco-pre-night-hours">夜間（1:00〜6:00）</span>の買電割合（仮定） <input id="tepco-pre-night" type="number" value="25" min="0" max="100" step="any" style="width:5em">%</label>
-            <br><label>燃料費調整 <input id="tepco-pre-fuel" type="number" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
-            <label>再エネ賦課金 <input id="tepco-pre-levy" type="number" min="0" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
+            <br><label>燃料費調整 <input id="tepco-pre-fuel" oninput="onTepcoAdjustmentInput('pre','fuel')" type="number" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
+            <label>再エネ賦課金 <input id="tepco-pre-levy" oninput="onTepcoAdjustmentInput('pre','levy')" type="number" min="0" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
+            <div id="tepco-pre-review" class="rate-review-warning" hidden>
+              <div id="tepco-pre-review-status" aria-live="polite"></div>
+              <button id="tepco-pre-review-button" type="button" onclick="confirmTepcoAdjustments('pre')">初期値で問題ないことを確認</button>
+            </div>
+            <div id="tepco-pre-review-done" class="rate-review-done" hidden>✓ 初期値を確認済み</div>
             <div id="tepco-pre-summary" aria-live="polite"></div>
           </div>
           <div id="rate-defaults-pre" hidden style="font-size:11px;color:#475569;margin:4px 0 8px" aria-live="polite"></div>
@@ -909,8 +922,13 @@ canvas#mini-chart { height: 220px !important; }
               <div style="font-size:11px">税込。燃料費調整・再エネ賦課金は別途反映します。</div>
             </div>
             <label id="tepco-post-night-label"><br><span id="tepco-post-night-hours">夜間（1:00〜6:00）</span>の買電割合（仮定） <input id="tepco-post-night" type="number" value="25" min="0" max="100" step="any" style="width:5em">%</label>
-            <br><label>燃料費調整 <input id="tepco-post-fuel" type="number" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
-            <label>再エネ賦課金 <input id="tepco-post-levy" type="number" min="0" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
+            <br><label>燃料費調整 <input id="tepco-post-fuel" oninput="onTepcoAdjustmentInput('post','fuel')" type="number" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
+            <label>再エネ賦課金 <input id="tepco-post-levy" oninput="onTepcoAdjustmentInput('post','levy')" type="number" min="0" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
+            <div id="tepco-post-review" class="rate-review-warning" hidden>
+              <div id="tepco-post-review-status" aria-live="polite"></div>
+              <button id="tepco-post-review-button" type="button" onclick="confirmTepcoAdjustments('post')">初期値で問題ないことを確認</button>
+            </div>
+            <div id="tepco-post-review-done" class="rate-review-done" hidden>✓ 初期値を確認済み</div>
             <div id="tepco-post-summary" aria-live="polite"></div>
           </div>
           <!-- 時間帯別使用比率パネル（導入後TOUプラン選択時のみ表示） -->
@@ -3669,6 +3687,7 @@ function saveFormToData(data) {
   data.kyudenPlan     = document.getElementById('kyuden-plan').value;
   data.postKyudenPlan = document.getElementById('post-kyuden-plan').value;
   data.tepcoSettings = Object.fromEntries(tepcoFields.map(key=>[key,document.getElementById('tepco-'+key).value]));
+  data.tepcoSettings.adjustmentReviews = {...tepcoAdjustmentReviews};
   data.utilityCompany = document.getElementById('utility-company').value;
   data.lp = parseFloat(document.getElementById('lp').value)||0;
   data.ly = parseFloat(document.getElementById('ly').value)||15;
@@ -3752,6 +3771,7 @@ function loadDataToForm(data) {
     const el=document.getElementById('tepco-'+key);
     el.value = data.tepcoSettings?.[key] ?? (key==='version'?'nov2026':key.endsWith('-amp')?'30':key.endsWith('-kva')?'6':key.endsWith('-night')?'25':key.endsWith('-kw')?'3':'');
   }
+  tepcoAdjustmentReviews = {...data.tepcoSettings?.adjustmentReviews};
   updateTepcoPanels();
   document.getElementById('utility-company').value = data.utilityCompany || '';
   const kp = data.kyudenPlan || '';
@@ -4073,15 +4093,75 @@ function syncTepcoSelection(side) {
   if (pair[0].value.startsWith('kyushu_') && hasTepco(pair[1].value)) pair[1].value=pair[0].value;
   updateTepcoPanels();
 }
+// Confirmation applies only to the chosen side, plan and current official default.
+let tepcoAdjustmentReviews = {};
+const tepcoAdjustmentNames = {fuel:'燃料費調整', levy:'再エネ賦課金'};
+function tepcoAdjustmentDefaultKey(side, field) {
+  const plan = document.getElementById(side==='pre'?'kyuden-plan':'post-kyuden-plan').value;
+  return field==='fuel' ? [plan,RATE_DEFAULTS.tepcoMonth,tepcoDefaultFuel(plan)].join('|')
+    : [plan,RATE_DEFAULTS.levyYear,SAIENE_LEVY].join('|');
+}
+function onTepcoAdjustmentInput(side, field) {
+  delete tepcoAdjustmentReviews[side+'-'+field];
+  updateTepcoAdjustmentReview(side);
+}
+function confirmTepcoAdjustments(side) {
+  if (document.getElementById('tepco-'+side+'-settings').hidden) return;
+  const fields = ['fuel','levy'];
+  const input = field => document.getElementById('tepco-'+side+'-'+field);
+  if (fields.some(field=>!input(field).validity.valid)) return;
+  for (const field of fields) {
+    if (input(field).value==='') tepcoAdjustmentReviews[side+'-'+field]=tepcoAdjustmentDefaultKey(side,field);
+  }
+  updateTepcoAdjustmentReview(side);
+}
+function updateTepcoAdjustmentReview(side) {
+  const byId = suffix => document.getElementById('tepco-'+side+'-'+suffix);
+  const active = !byId('settings').hidden;
+  const fields = ['fuel','levy'];
+  const needsReview = [], invalid = [];
+  let hasConfirmed = false;
+  for (const field of fields) {
+    const el = byId(field);
+    const isInvalid = active && !el.validity.valid;
+    const isDefault = active && el.value==='' && !isInvalid;
+    const isConfirmed = isDefault && tepcoAdjustmentReviews[side+'-'+field]===tepcoAdjustmentDefaultKey(side,field);
+    if (isInvalid) invalid.push(tepcoAdjustmentNames[field]);
+    if (isDefault && !isConfirmed) needsReview.push(tepcoAdjustmentNames[field]);
+    if (isConfirmed) hasConfirmed = true;
+    const highlight = isInvalid || (isDefault && !isConfirmed);
+    el.classList.toggle('rate-review-needed',highlight);
+    if (highlight) el.setAttribute('aria-describedby','tepco-'+side+'-review-status');
+    else el.removeAttribute('aria-describedby');
+    if (isInvalid) el.setAttribute('aria-invalid','true');
+    else el.removeAttribute('aria-invalid');
+  }
+  const pending = needsReview.length>0 || invalid.length>0;
+  byId('review').hidden = !pending;
+  byId('review-done').hidden = pending || !hasConfirmed;
+  byId('review-button').hidden = !needsReview.length;
+  byId('review-button').disabled = Boolean(invalid.length);
+  const status = byId('review-status');
+  const heading = invalid.length ? '⚠ 入力値を確認してください' : '⚠ 初期値のままです（要確認）';
+  const detail = invalid.length ? invalid.join('・')+'に有効な単価（円/kWh）を入力してください。'
+    : needsReview.join('・')+'の単価を、請求書や電力会社の料金資料で確認してください。異なる場合は実際の単価を入力してください。';
+  if (pending && status.dataset.message!==heading+detail) {
+    const strong = document.createElement('strong');
+    strong.textContent = heading;
+    status.replaceChildren(strong,document.createTextNode(detail));
+    status.dataset.message = heading+detail;
+  }
+}
 function updateTepcoPanels() {
   const byId = id => document.getElementById(id);
   const codes = { pre:byId('kyuden-plan').value, post:byId('post-kyuden-plan').value };
   byId('tepco-reference').hidden = !Object.values(codes).some(hasTepco);
   for (const [side,plan] of Object.entries(codes)) {
     byId('tepco-'+side+'-settings').hidden = !hasTepco(plan);
-    if (!hasTepco(plan)) continue;
+    if (!hasTepco(plan)) { updateTepcoAdjustmentReview(side); continue; }
     byId('tepco-'+side+'-fuel').placeholder=tepcoDefaultFuel(plan).toFixed(2);
     byId('tepco-'+side+'-levy').placeholder=SAIENE_LEVY.toFixed(2);
+    updateTepcoAdjustmentReview(side);
     const [,unit,timed]=JibundenTepco.plans[plan];
     byId('tepco-'+side+'-time-guide').hidden = unit!=='kW';
     if (unit==='kW') {
