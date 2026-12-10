@@ -58,7 +58,7 @@ function makeContext(source) {
   });
   if(source===html) vm.runInContext(html.slice(html.indexOf('let tepcoAdjustmentReviews'),html.indexOf('function updateTepcoPanels')),c);
   if(source===html) vm.runInContext(html.match(/const C = \{[\s\S]*?\n\};/)[0],c);
-  for(const n of [...names,...(source===html?['tepcoQuote','syncTepcoSelection','updateTepcoPanels','tepcoDescription','getOfficialPlanName','fuelForPlan','tepcoDefaultFuel','buildCfg','pptxPlanCardData','validTepcoForExport','renderPptxPlanCards']:[])])vm.runInContext(extract(source,n),c);
+  for(const n of [...names,...(source===html?['tepcoQuote','syncTepcoSelection','updateTepcoPanels','tepcoDescription','getOfficialPlanName','fuelForPlan','tepcoDefaultFuel','beforeBillBasis','buildCfg','pptxPlanCardData','validTepcoForExport','renderPptxPlanCards']:[])])vm.runInContext(extract(source,n),c);
   if(source===html)Object.assign(c.document.getElementById('tepco-pre-amp'),{value:'30'}),Object.assign(c.document.getElementById('tepco-post-amp'),{value:'30'});
   return c;
 }
@@ -277,7 +277,7 @@ test('DB tariff history preserves both plans, zero adjustments, manual ratios, a
  const vals={'kyuden-plan':'tepco_yorutoku_8','post-kyuden-plan':'tepco_yorutoku_12',
    'tepco-version':'oct2026','tepco-pre-fuel':'0','tepco-post-fuel':'-3.15','tepco-post-night':'71'};
  const c=vm.createContext({document:{getElementById:id=>({value:vals[id]??''})},
-   mkwhManualEdited:true,isBeforeCustomRatio:false,beforeCustomRatios:null,isCustomRatio:true,customRatios:{day:.15,living:.30,ngt:.55},
+   mkwhManualEdited:true,billManuallyEntered:true,isBeforeCustomRatio:false,beforeCustomRatios:null,isCustomRatio:true,customRatios:{day:.15,living:.30,ngt:.55},
    _prePlanUserChanged:true,_postPlanUserChanged:true,isAfterSlidersDirty:true,
    tepcoAdjustmentReviews:{},tepcoFields:['version','pre-fuel','post-fuel','post-night']});
  for(const n of ['saveTariffInputs','tariffFieldsForRestore'])vm.runInContext(extract(html,n),c);
@@ -291,6 +291,7 @@ test('DB tariff history preserves both plans, zero adjustments, manual ratios, a
  assert.equal(restored.tepcoSettings['post-night'],'71');
  assert.equal(restored.tariffCards.after.ratios.ngt,.55);
  assert.equal(restored.tariffCards.usageManual,true);
+ assert.equal(restored.tariffCards.billManual,true);
  assert.equal(restored.tariffCards.after.manual,true);
  const old=c.tariffFieldsForRestore({kyudenPlan:'kyushu_juuryo_c',juuryoKva:'12'});
  assert.equal(old.postKyudenPlan,'');
@@ -299,4 +300,33 @@ test('DB tariff history preserves both plans, zero adjustments, manual ratios, a
  const saveCustomer=extract(html,'saveCustomer');
  assert.match(saveCustomer,/const entry = \{\s*\.\.\.base,/);
  assert.doesNotMatch(saveCustomer,/postKyudenPlan:\s*data\.postKyudenPlan|tepcoSettings:\s*data\.tepcoSettings/);
+});
+
+test('same before-installation basis prefers matched actual bills and falls back to the tariff estimate',()=>{
+  const c=makeContext(html);
+  const data={mb:15000,mkwh:400,hasBill:true,kyudenPlan:b,postKyudenPlan:b,
+    tepcoSettings:{version:'nov2026','pre-amp':'30','post-amp':'30'},
+    monthly:[{bill:'10000',kwh:'200'},{bill:'20000',kwh:'600'},{bill:'95000',kwh:''},{kwh:'2000'}]};
+  const cfg=c.buildCfg(data,0,20,true), m=c.calcMetrics(cfg);
+  assert.equal(cfg.currentUnitPrice,37.5);
+  assert.equal(cfg.monthlyElectricBill,15000);
+  assert.equal(cfg.annualConsumptionKWh,4800);
+  assert.equal(cfg.beforeBillLabel,'請求実績（2か月）');
+  assert.equal(m.annualBill,180000);
+  assert.equal(m.bill10Y,1800000);
+  assert.equal(m.bill20Y,3600000);
+  const flags=(billManual,usageManual)=>({billManual,usageManual});
+  const manual=c.buildCfg({...data,monthly:[],tariffCards:flags(true,true)},0,20,true);
+  assert.equal(manual.currentUnitPrice,37.5);
+  assert.equal(manual.beforeBillLabel,'請求実績');
+  for(const input of [
+    {...data,monthly:[],tariffCards:flags(false,true)},
+    {...data,monthly:[{bill:'15000'},{kwh:'400'}],tariffCards:flags(true,true)},
+    {...data,monthly:[],hasBill:false,tariffCards:flags(true,true)}
+  ]) {
+    const estimated=c.buildCfg(input,0,20,true);
+    assert.equal(estimated.monthlyElectricBill,quote(b,400,{amp:30,fuel:snapshot.tepcoRegulated,levy:master.kyushu.saieneLevy}).total);
+    assert.equal(estimated.currentUnitPrice,estimated.monthlyElectricBill/400);
+    assert.equal(estimated.beforeBillLabel,'プラン試算');
+  }
 });
