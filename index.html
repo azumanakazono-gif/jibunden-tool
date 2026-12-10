@@ -507,6 +507,8 @@ canvas#mini-chart { height: 220px !important; }
   .retailer-trial-blocked #unit-price-compare-card { display:none!important }
   .retailer-trial-box { margin:6px 0 10px;padding:9px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#713f12;font-size:12px }
   .retailer-trial-box input { width:6em }
+  #power-required-warning { margin:6px 0 12px; padding:8px 11px; color:#991b1b; background:#fef2f2; border:1px solid #f87171; border-radius:8px; font-size:13px; font-weight:700; }
+  #grid-region[aria-invalid="true"],#utility-company[aria-invalid="true"] { border:2px solid #dc2626 !important; }
   .master-buy-blocked #dual-breakdown-section,
   .master-buy-blocked #unit-price-compare-card,
   .master-buy-blocked #payment-options-link { display:none!important }
@@ -746,7 +748,7 @@ canvas#mini-chart { height: 220px !important; }
       <div class="grid2" style="margin-bottom:6px;align-items:start">
         <div class="field">
           <label for="grid-region">送配電事業者（供給エリア）</label>
-          <select id="grid-region" onchange="calc()">
+          <select id="grid-region" required aria-describedby="power-required-warning" onchange="calc()">
               <option value="">選択してください</option>
               <option value="hokkaido">北海道｜北海道電力ネットワーク</option>
               <option value="tohoku">東北｜東北電力ネットワーク</option>
@@ -763,8 +765,8 @@ canvas#mini-chart { height: 220px !important; }
         </div>
         <div class="field">
           <label for="utility-company">契約電力会社（買電先）</label>
-          <input type="text" id="utility-company" role="combobox" aria-autocomplete="list"
-            aria-controls="utility-company-suggestions" aria-expanded="false" aria-describedby="utility-company-help"
+          <input type="text" id="utility-company" required role="combobox" aria-autocomplete="list"
+            aria-controls="utility-company-suggestions" aria-expanded="false" aria-describedby="utility-company-help power-required-warning"
             autocomplete="off" placeholder="例：エネオス、Looop、西部ガス"
             oninput="renderRetailerSuggestions()" onfocus="renderRetailerSuggestions()"
             onkeydown="onRetailerSearchKey(event)" onchange="calc()">
@@ -778,6 +780,7 @@ canvas#mini-chart { height: 220px !important; }
       <p style="font-size:11px;color:var(--muted);margin:0 0 10px">供給エリアは設置場所で選択し、契約電力会社は電気料金の明細で確認してください。売電先は売電設定で別に指定できます。</p>
       <p id="grid-region-plan-note" role="status" hidden style="font-size:11px;color:#9a3412;margin:0 0 10px"></p>
 
+      <p id="power-required-warning" role="alert" hidden></p>
       <!-- ⚡ 現在の電気使用状況（全幅・独立カード） -->
       <div style="padding:12px 14px;background:#f1f5f9;border-radius:8px;border:2px solid #cbd5e1;margin-bottom:12px">
         <div style="font-size:12px;font-weight:700;color:#fff;background:#475569;padding:10px 14px;border-radius:8px;margin-bottom:10px;letter-spacing:.1em;text-transform:uppercase">⚡ 現在の電気使用状況</div>
@@ -7245,7 +7248,48 @@ function calcMetrics(c) {
   };
 }
 
+function updatePowerRequiredWarning(show=false) {
+  const warning=document.getElementById('power-required-warning');
+  const area=document.getElementById('grid-region'), company=document.getElementById('utility-company');
+  if (!warning||!area||!company) return null;
+  const missing=[];
+  if(!area.value) missing.push([area,'送配電事業者（供給エリア）']);
+  if(!company.value.trim()) missing.push([company,'契約電力会社（買電先）']);
+  const visible=missing.length>0 && (show || !warning.hidden);
+  for(const field of [area,company]) {
+    if(visible&&missing.some(([node])=>node===field)) field.setAttribute('aria-invalid','true');
+    else field.removeAttribute('aria-invalid');
+  }
+  const copy=visible?'⚠ 次に進む前に「'+missing.map(([,name])=>name).join('」「')+'」を入力してください。':'';
+  warning.hidden=!visible;
+  if(warning.textContent!==copy) warning.textContent=copy;
+  return missing[0]?.[0]??null;
+}
+function initPowerRequiredGuard() {
+  const form=document.getElementById('section-form');
+  const marker=document.getElementById('power-required-warning');
+  const area=document.getElementById('grid-region'), company=document.getElementById('utility-company');
+  if(!form||!marker||!area||!company) return;
+  const sync=()=>updatePowerRequiredWarning();
+  area.addEventListener('change',sync);
+  company.addEventListener('input',sync);
+  const guard=event=>{
+    const target=event.target.closest?.('input:not([type="hidden"]),select,textarea,button,label,summary,[role="slider"],[contenteditable="true"]');
+    if(!target||!(marker.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING)) return;
+    if(event.type==='keydown'&&['Tab','Escape','Shift','Control','Alt','Meta','PageUp','PageDown'].includes(event.key)) return;
+    const missing=updatePowerRequiredWarning(true);
+    if(!missing) return;
+    if(event.cancelable) event.preventDefault();
+    event.stopImmediatePropagation();
+    if(document.activeElement!==missing) {
+      missing.focus({preventScroll:true});
+      missing.scrollIntoView?.({block:'center'});
+    }
+  };
+  for(const type of ['click','focusin','beforeinput','keydown']) form.addEventListener(type,guard,true);
+}
 function calc() {
+  updatePowerRequiredWarning();
   updateBuyPlanMasterStatus();
   const trialBlocked=syncRetailerTrialCards();
   if (trialBlocked || document.body.classList.contains('master-buy-blocked')) return;
@@ -9717,6 +9761,7 @@ async function generatePPTX(mode) {
 
 // ── 初期化 ──
 setupRetailerTrial();
+initPowerRequiredGuard();
 onPkgChange();       // 7+7パッケージのデフォルト値を適用
 initSaleSetting();   // 売電設定UIを初期化
 applyProposalMode(); // 提案モードUIを初期化（内部でcalc()を呼ぶ）
