@@ -58,7 +58,7 @@ function makeContext(source) {
   });
   if(source===html) vm.runInContext(html.slice(html.indexOf('let tepcoAdjustmentReviews'),html.indexOf('function updateTepcoPanels')),c);
   if(source===html) vm.runInContext(html.match(/const C = \{[\s\S]*?\n\};/)[0],c);
-  for(const n of [...names,...(source===html?['tepcoQuote','syncTepcoSelection','updateTepcoPanels','tepcoDescription','getOfficialPlanName','fuelForPlan','tepcoDefaultFuel','buildCfg','pptxPlanCardData','validTepcoForExport','renderPptxPlanCards']:[])])vm.runInContext(extract(source,n),c);
+  for(const n of [...names,...(source===html?['tepcoQuote','syncTepcoSelection','updateTepcoPanels','tepcoDescription','getOfficialPlanName','fuelForPlan','tepcoDefaultFuel','beforeBillBasis','buildCfg','pptxPlanCardData','validTepcoForExport','renderPptxPlanCards']:[])])vm.runInContext(extract(source,n),c);
   if(source===html)Object.assign(c.document.getElementById('tepco-pre-amp'),{value:'30'}),Object.assign(c.document.getElementById('tepco-post-amp'),{value:'30'});
   return c;
 }
@@ -274,10 +274,10 @@ test('payment-options uses the proposal post-FIT assumption and does not reinter
 
 
 test('DB tariff history preserves both plans, zero adjustments, manual ratios, and does not inherit another record',()=>{
- const vals={'kyuden-plan':'tepco_yorutoku_8','post-kyuden-plan':'tepco_yorutoku_12',
+ const vals={'grid-region':'tepco','utility-company':'検証用 新電力','kyuden-plan':'tepco_yorutoku_8','post-kyuden-plan':'tepco_yorutoku_12',
    'tepco-version':'oct2026','tepco-pre-fuel':'0','tepco-post-fuel':'-3.15','tepco-post-night':'71'};
  const c=vm.createContext({document:{getElementById:id=>({value:vals[id]??''})},
-   mkwhManualEdited:true,isBeforeCustomRatio:false,beforeCustomRatios:null,isCustomRatio:true,customRatios:{day:.15,living:.30,ngt:.55},
+   VALID_GRID_REGIONS:['tepco','other'],mkwhManualEdited:true,billManuallyEntered:true,isBeforeCustomRatio:false,beforeCustomRatios:null,isCustomRatio:true,customRatios:{day:.15,living:.30,ngt:.55},
    _prePlanUserChanged:true,_postPlanUserChanged:true,isAfterSlidersDirty:true,
    tepcoAdjustmentReviews:{},tepcoFields:['version','pre-fuel','post-fuel','post-night']});
  for(const n of ['saveTariffInputs','tariffFieldsForRestore'])vm.runInContext(extract(html,n),c);
@@ -291,12 +291,140 @@ test('DB tariff history preserves both plans, zero adjustments, manual ratios, a
  assert.equal(restored.tepcoSettings['post-night'],'71');
  assert.equal(restored.tariffCards.after.ratios.ngt,.55);
  assert.equal(restored.tariffCards.usageManual,true);
+ assert.equal(restored.tariffCards.billManual,true);
+ assert.equal(restored.gridRegion,'tepco');
+ assert.equal(restored.utilityCompany,'検証用 新電力');
  assert.equal(restored.tariffCards.after.manual,true);
  const old=c.tariffFieldsForRestore({kyudenPlan:'kyushu_juuryo_c',juuryoKva:'12'});
  assert.equal(old.postKyudenPlan,'');
  assert.equal(old.tepcoSettings['pre-fuel'],undefined);
  assert.equal(old.juuryoKva,'12');
+ assert.equal(old.gridRegion,'');
+ assert.equal(c.tariffFieldsForRestore({gridRegion:'unknown'}).gridRegion,'');
  const saveCustomer=extract(html,'saveCustomer');
  assert.match(saveCustomer,/const entry = \{\s*\.\.\.base,/);
  assert.doesNotMatch(saveCustomer,/postKyudenPlan:\s*data\.postKyudenPlan|tepcoSettings:\s*data\.tepcoSettings/);
+});
+
+test('same before-installation basis prefers matched actual bills and falls back to the tariff estimate',()=>{
+  const c=makeContext(html);
+  const data={mb:15000,mkwh:400,hasBill:true,kyudenPlan:b,postKyudenPlan:b,
+    tepcoSettings:{version:'nov2026','pre-amp':'30','post-amp':'30'},
+    monthly:[{bill:'10000',kwh:'200'},{bill:'20000',kwh:'600'},{bill:'95000',kwh:''},{kwh:'2000'}]};
+  const cfg=c.buildCfg(data,0,20,true), m=c.calcMetrics(cfg);
+  assert.equal(cfg.currentUnitPrice,37.5);
+  assert.equal(cfg.monthlyElectricBill,15000);
+  assert.equal(cfg.annualConsumptionKWh,4800);
+  assert.equal(cfg.beforeBillLabel,'請求実績（2か月）');
+  assert.equal(m.annualBill,180000);
+  assert.equal(m.bill10Y,1800000);
+  assert.equal(m.bill20Y,3600000);
+  const flags=(billManual,usageManual)=>({billManual,usageManual});
+  const manual=c.buildCfg({...data,monthly:[],tariffCards:flags(true,true)},0,20,true);
+  assert.equal(manual.currentUnitPrice,37.5);
+  assert.equal(manual.beforeBillLabel,'請求実績');
+  for(const input of [
+    {...data,monthly:[],tariffCards:flags(false,true)},
+    {...data,monthly:[{bill:'15000'},{kwh:'400'}],tariffCards:flags(true,true)},
+    {...data,monthly:[],hasBill:false,tariffCards:flags(true,true)}
+  ]) {
+    const estimated=c.buildCfg(input,0,20,true);
+    assert.equal(estimated.monthlyElectricBill,quote(b,400,{amp:30,fuel:snapshot.tepcoRegulated,levy:master.kyushu.saieneLevy}).total);
+    assert.equal(estimated.currentUnitPrice,estimated.monthlyElectricBill/400);
+    assert.equal(estimated.beforeBillLabel,'プラン試算');
+  }
+});
+
+test('the transmission area drives the regional reference independently of the contracted retailer',()=>{
+ const fields={'post-fit-provider':'auto','utility-company':'検証用 新電力','kyuden-plan':'tepco_yorutoku_8'};
+ const c=vm.createContext({document:{getElementById:id=>({value:fields[id]??''})}});
+ vm.runInContext(html.slice(html.indexOf('const FIT_MASTER ='),html.indexOf('function fitAutoNote')),c);
+ vm.runInContext("saleMode='fit'",c);
+ const expected={hokkaido:8,tohoku:9,tepco:8.5,chubu:7,hokuriku:8,kansai:8,chugoku:7.15,shikoku:7,kyushu:7,okinawa:7.7};
+ for(const [area,price] of Object.entries(expected)) {
+   fields['grid-region']=area;
+   assert.equal(c.postFitPurchase().basis,'供給エリア');
+   assert.equal(c.getSellPriceForYear(11),price,area);
+   assert.equal(c.getSellPriceForYear(10),8.3);
+   assert.match(c.postFitPurchase().source,/^https:\/\//);
+ }
+ fields['grid-region']='other';
+ assert.equal(c.postFitPurchase(),null);
+ fields['grid-region']='';
+ assert.equal(c.postFitPurchase().basis,'エリア推定');
+ fields['grid-region']='tepco'; fields['post-fit-provider']='kyushu';
+ assert.equal(c.postFitPurchase().unit,7);
+ fields['post-fit-provider']='manual';fields['post-fit-unit']='0';
+ assert.equal(c.postFitPurchase().unit,0);
+ fields['post-fit-unit']='';assert.equal(c.postFitPurchase(),null);
+});
+
+test('buying retailer search matches brand fragments and phonetic aliases',()=>{
+ const c=vm.createContext({});
+ vm.runInContext(html.slice(html.indexOf('const RETAILER_SUGGESTIONS ='),html.indexOf('let activeRetailerSuggestion')),c);
+ assert.equal(c.matchingRetailers('ＬＯＯＯ')[0],'Looopでんき');
+ assert.equal(c.matchingRetailers('エネオス')[0],'ENEOSでんき');
+ assert.equal(c.matchingRetailers('らくてん')[0],'楽天でんき');
+ assert.equal(c.matchingRetailers('さいぶ')[0],'西部ガスの電気');
+ assert.equal(c.matchingRetailers('架空地域電力テスト').length,0);
+ assert.equal(c.matchingRetailers('').length,0);
+ assert.match(html,/id="utility-company" role="combobox"/);
+ assert.match(html,/data\.utilityCompany=read\('utility-company'\)/);
+});
+
+test('the public retailer roster is separate from the verified buy-plan IDs',()=>{
+ const c=vm.createContext({});
+ for(const file of ['retailer-master.js','buy-plan-master.js']) {
+   vm.runInContext(readFileSync(new URL('../data/'+file,import.meta.url),'utf8'),c);
+ }
+ const {asOf,rows}=c.JibundenRetailerMaster;
+ assert.equal(asOf,'2026-11-09');
+ assert.equal(rows.length,826);
+ assert.equal(new Set(rows.map(([id])=>id)).size,826);
+ assert.ok(rows.every(([id,name])=>/^K[0-9]{3,4}$/.test(id)&&name&&name!=='欠番'&&name!=='10万kW以下事業者'));
+ assert.equal(rows.find(([id])=>id==='K003')[1],'東京電力エナジーパートナー株式会社');
+ for(const [id,p] of Object.entries(c.JibundenBuyPlanMaster.providers)) {
+   assert.ok(rows.some(([retailerCode])=>id===retailerCode));
+   p.engineIds.forEach(code=>assert.ok(html.includes('value="'+code+'"'),code));
+ }
+ vm.runInContext(html.slice(html.indexOf('const RETAILER_SUGGESTIONS ='),html.indexOf('let activeRetailerSuggestion')),c);
+ assert.ok(c.matchingRetailers('Ｋ００９').includes('九州電力株式会社'));
+ assert.equal(c.matchingRetailers('株式会社Ｌｏｏｏｐ')[0],'株式会社Ｌｏｏｏｐ');
+});
+
+test('real PPTX hearing slide separates the named retailer from the supplied network area',()=>{
+ const entries=[];
+ const select={options:[{value:'tepco',textContent:'関東｜東京電力パワーグリッド'},{value:'kyushu',textContent:'九州｜九州電力送配電'}]};
+ const c=vm.createContext({document:{getElementById:()=>select},C:{midGreen:'15803D',charcoal:'111827'}});
+ vm.runInContext(extract(html,'renderPptxUtilityIdentity'),c);
+ const sl={addText:spans=>entries.push(spans.map(i=>i.text).join(''))};
+ c.renderPptxUtilityIdentity(sl,{gridRegion:'tepco',utilityCompany:'架空新電力'});
+ assert.deepEqual(entries,['送配電事業者：関東｜東京電力パワーグリッド','契約電力会社：架空新電力']);
+ entries.length=0;
+ c.renderPptxUtilityIdentity(sl,{});
+ assert.deepEqual(entries,['送配電事業者：未設定','契約電力会社：未入力']);
+});
+
+test('a plan unchecked in the published master cannot be picked for a new proposal',()=>{
+ const c=vm.createContext({JibundenBuyPlanMaster:{providers:{K003:{engineIds:['tepco_juuryo_b']}}}});
+ vm.runInContext(extract(html,'buyerPlanApproved'),c);
+ assert.equal(c.buyerPlanApproved('tepco_juuryo_b'),true);
+ assert.equal(c.buyerPlanApproved('tepco_yorutoku_12'),false);
+ assert.equal(c.buyerPlanApproved('avg:other'),true);
+ assert.equal(c.buyerPlanApproved(''),true);
+});
+
+test('approved flat and tier profiles use the same monthly equation before and after',()=>{
+ const profile={retailer:'K899',name:'架空検算専用',region:'tepco',start:'2000-01-01',end:'2099-12-31',
+   base:1000,breaks:[120,300],rates:[24,29,36],fuel:-2,levy:4};
+ const c=makeContext(html);
+ c.JibundenBuyPlanMaster={flatAndTier:{'master:sample':profile}};
+ for(const n of ['masterBuyPlan','masterBuyQuote'])vm.runInContext(extract(html,n),c);
+ assert.equal(c.masterBuyQuote('master:sample',0),1000);
+ assert.equal(c._calcBeforeGrand('master:sample',120),4120);
+ assert.equal(c._calcBeforeGrand('master:sample',300),9700);
+ assert.equal(c._calcPostMonthlyBill('master:sample',99,301*12),9738);
+ profile.end='2000-01-02';
+ assert.equal(c.masterBuyQuote('master:sample',300),null);
+ assert.equal(c.masterBuyQuote('master:missing',300),null);
 });
