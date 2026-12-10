@@ -41,7 +41,12 @@ function makeContext(source) {
   let c=vm.createContext({
     hasTepco:globalThis.JibundenTepco.has, JibundenTepco:globalThis.JibundenTepco,
     proposalMode:'pv_battery',monthlyInputActive:true,OFFICIAL_PLAN_NAMES:{},
-    document:{getElementById:id=>dom[id]??={value:'',hidden:false}},
+    document:{
+      getElementById:id=>dom[id]??={value:'',hidden:false,validity:{valid:true},dataset:{},
+        classList:{toggle(){}},setAttribute(){},removeAttribute(){},
+        replaceChildren(...kids){this.textContent=kids.map(x=>x.textContent).join(' ');}},
+      createElement:()=>({textContent:''}),createTextNode:textContent=>({textContent})
+    },
     SAIENE_LEVY:master.kyushu.saieneLevy,FUEL_ADJUST:master.kyushu.fuelAdjust,KYUSHU_FREE_FUEL:master.kyushu.fuel.denka.adjust,RATE_DEFAULTS:snapshot,JUURYO_B_KOZA_DISCOUNT:55,
     _juuryoBasicCharge:()=>900,numericPlanUp:parseFloat,
     _juuryoGrandTotal:(k,q)=>987+q,
@@ -51,6 +56,7 @@ function makeContext(source) {
     KYUSHU_DENKA_NIGHT:{tariff:{weekdaySummerWinter:30,weekdaySpringFall:25,weekendSummerWinter:29,weekendSpringFall:24,night:18}},
     KYUSHU_KIJI:{tariff:{daytimeSummer:29,daytimeOther:30,living:23,night:18}}
   });
+  if(source===html) vm.runInContext(html.slice(html.indexOf('let tepcoAdjustmentReviews'),html.indexOf('function updateTepcoPanels')),c);
   if(source===html) vm.runInContext(html.match(/const C = \{[\s\S]*?\n\};/)[0],c);
   for(const n of [...names,...(source===html?['tepcoQuote','syncTepcoSelection','updateTepcoPanels','tepcoDescription','getOfficialPlanName','fuelForPlan','tepcoDefaultFuel','buildCfg','pptxPlanCardData','validTepcoForExport','renderPptxPlanCards']:[])])vm.runInContext(extract(source,n),c);
   if(source===html)Object.assign(c.document.getElementById('tepco-pre-amp'),{value:'30'}),Object.assign(c.document.getElementById('tepco-post-amp'),{value:'30'});
@@ -187,4 +193,110 @@ test('PPTX shows saved Yorutoku periods on both cards, independent of the visibl
  const mixed=c.pptxPlanCardData({...data,postKyudenPlan:'tepco_standard_s'});
  assert.equal(mixed[1].period.length,0);
  assert.equal(c.pptxPlanCardData({...data,kyudenPlan:'tepco_standard_s',postKyudenPlan:'tepco_standard_s'}),null);
+});
+
+
+test('unchecked defaults stand out; manual and confirmed values only clear the applicable side',()=>{
+ const c=makeContext(html), g=c.document.getElementById;
+ g('kyuden-plan').value='tepco_yorutoku_8';g('post-kyuden-plan').value='tepco_yorutoku_12';
+ c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-review').hidden,false);
+ assert.equal(g('tepco-post-review').hidden,false);
+ assert.match(g('tepco-pre-review-status').textContent,/燃料費調整・再エネ賦課金/);
+ g('tepco-pre-fuel').value='0';c.onTepcoAdjustmentInput('pre','fuel');
+ assert.doesNotMatch(g('tepco-pre-review-status').textContent,/燃料費調整/);
+ c.confirmTepcoAdjustments('pre');
+ assert.equal(g('tepco-pre-levy').value,'');
+ assert.equal(g('tepco-pre-review').hidden,true);
+ assert.equal(g('tepco-pre-review-done').hidden,false);
+ assert.equal(g('tepco-post-review').hidden,false);
+ g('kyuden-plan').value='tepco_smartlife_s';c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-review').hidden,false);
+ c.confirmTepcoAdjustments('pre');c.RATE_DEFAULTS={...snapshot,levyYear:snapshot.levyYear+1};c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-review').hidden,false);
+ g('tepco-pre-levy').validity.valid=false;c.onTepcoAdjustmentInput('pre','levy');
+ c.confirmTepcoAdjustments('pre');
+ assert.match(g('tepco-pre-review-status').textContent,/入力値を確認/);
+ g('kyuden-plan').value='avg:complex';c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-review').hidden,true);
+});
+
+
+test('slide 5 shows the contract-period average and separates the graduated FIT assumption',()=>{
+ const c=vm.createContext({document:{getElementById:id=>({value:id==='post-fit-provider'?'kyushu':id==='sale-price'?'6.5':''})}});
+ vm.runInContext(html.slice(html.indexOf('const FIT_MASTER ='),html.indexOf('function fitAutoNote')),c);
+ for (const f of ['fitSlideSaleInfo','fitPeriodSaleCard']) vm.runInContext(extract(html,f),c);
+ const card=(mode,period,capacity,years)=>vm.runInContext(
+   `saleMode='${mode}';fitPeriodId='${period}';fitCapacity='${capacity}';fitPeriodSaleCard(${years})`,c);
+ const under10=card('fit','fy2026','under10',20);
+ assert.equal(under10.label,'FIT買取10年間の平均');
+ assert.equal(under10.value,'約14.6円/kWh');
+ assert.equal(under10.sub,'1〜4年目：24円/kWh\n5〜10年目：8.3円/kWh');
+ assert.match(under10.note,/11年目以降 7円\/kWh（九州電力・試算条件）/);
+ assert.doesNotMatch(card('fit','fy2026','under10',10).note,/卒FIT後/);
+ assert.equal(card('fit','fy2025_h2','over10_roof',20).value,'約11.0円/kWh');
+ assert.equal(card('fit','fy2026','over10_roof',20).value,'9.9円/kWh');
+ assert.equal(card('fit','fy2025_h2','mid10_50',20).value,'---');
+ assert.equal(card('manual','fy2026','under10',20).sub,'/kWh（手動設定）');
+ assert.equal(card('post_fit','fy2026','under10',20).sub,'/kWh（非FIT）');
+});
+
+
+test('post-FIT purchase looks up the regional purchaser, allows a contract override, and leaves the FIT average intact',()=>{
+ const vals={'post-fit-provider':'auto','kyuden-plan':'tepco_yorutoku_8','post-kyuden-plan':'tepco_yorutoku_12'};
+ const c=vm.createContext({document:{getElementById:id=>({value:vals[id]??''})}});
+ vm.runInContext(html.slice(html.indexOf('const FIT_MASTER ='),html.indexOf('function fitAutoNote')),c);
+ vm.runInContext("saleMode='fit'",c);
+ assert.equal(c.getSellPriceForYear(10),8.3);
+ assert.equal(c.getSellPriceForYear(11),8.5);
+ assert.equal(c.calcSellRevenueTotal(1000,20),230800);
+ vals['post-fit-provider']='kyushu';
+ assert.equal(c.getSellPriceForYear(11),7);
+ assert.equal(c.calcSellRevenueTotal(1000,20),215800);
+ vals['post-fit-provider']='manual'; vals['post-fit-unit']='6.25';
+ assert.equal(c.getSellPriceForYear(11),6.25);
+ vals['post-fit-unit']='0'; assert.equal(c.postFitPurchase().unit,0);
+ vals['post-fit-unit']=''; assert.equal(c.postFitPurchase(),null);
+ vals['post-fit-provider']='auto'; vals['utility-company']='関西電力';
+ assert.equal(c.getSellPriceForYear(11),0);
+ assert.match(c.postFitSuffix(),/未設定/);
+});
+
+test('payment-options uses the proposal post-FIT assumption and does not reinterpret a manual sale price as FIT',()=>{
+ const po=readFileSync(new URL('../payment-options.html',import.meta.url),'utf8');
+ const c=vm.createContext({ _urlParams:new URLSearchParams('postFitUnit=8.5&startingSaleUnit=24'),_fitPeriodId:'fy2026',_fitCapacity:'under10',_saleMode:'fit',_surplusKwhYear:1000,_urlSaleIncome:'2000'});
+ vm.runInContext(po.slice(po.indexOf('const FIT_MASTER ='),po.indexOf('function setMode(')),c);
+ assert.equal(c.getSellPriceForYear(11),8.5);
+ assert.equal(c.getCumulativeSaleIncomeYen(20),230800);
+ c._saleMode='manual';
+ assert.equal(c.getCumulativeSaleIncomeYen(20),480000);
+});
+
+
+test('DB tariff history preserves both plans, zero adjustments, manual ratios, and does not inherit another record',()=>{
+ const vals={'kyuden-plan':'tepco_yorutoku_8','post-kyuden-plan':'tepco_yorutoku_12',
+   'tepco-version':'oct2026','tepco-pre-fuel':'0','tepco-post-fuel':'-3.15','tepco-post-night':'71'};
+ const c=vm.createContext({document:{getElementById:id=>({value:vals[id]??''})},
+   mkwhManualEdited:true,isBeforeCustomRatio:false,beforeCustomRatios:null,isCustomRatio:true,customRatios:{day:.15,living:.30,ngt:.55},
+   _prePlanUserChanged:true,_postPlanUserChanged:true,isAfterSlidersDirty:true,
+   tepcoAdjustmentReviews:{},tepcoFields:['version','pre-fuel','post-fuel','post-night']});
+ for(const n of ['saveTariffInputs','tariffFieldsForRestore'])vm.runInContext(extract(html,n),c);
+ const data={}; c.saveTariffInputs(data);
+ const dbRow=JSON.stringify(data);
+ const restored=c.tariffFieldsForRestore(JSON.parse(dbRow));
+ assert.equal(restored.kyudenPlan,'tepco_yorutoku_8');
+ assert.equal(restored.postKyudenPlan,'tepco_yorutoku_12');
+ assert.equal(restored.tepcoSettings['pre-fuel'],'0');
+ assert.equal(restored.tepcoSettings['post-fuel'],'-3.15');
+ assert.equal(restored.tepcoSettings['post-night'],'71');
+ assert.equal(restored.tariffCards.after.ratios.ngt,.55);
+ assert.equal(restored.tariffCards.usageManual,true);
+ assert.equal(restored.tariffCards.after.manual,true);
+ const old=c.tariffFieldsForRestore({kyudenPlan:'kyushu_juuryo_c',juuryoKva:'12'});
+ assert.equal(old.postKyudenPlan,'');
+ assert.equal(old.tepcoSettings['pre-fuel'],undefined);
+ assert.equal(old.juuryoKva,'12');
+ const saveCustomer=extract(html,'saveCustomer');
+ assert.match(saveCustomer,/const entry = \{\s*\.\.\.base,/);
+ assert.doesNotMatch(saveCustomer,/postKyudenPlan:\s*data\.postKyudenPlan|tepcoSettings:\s*data\.tepcoSettings/);
 });

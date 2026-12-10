@@ -467,7 +467,13 @@ const FIT_MASTER = [
     }
   },
 ];
-const POST_FIT_DEFAULT = 7;
+// Use the exact assumption passed by the proposal, without inventing an amount for older links.
+const _postFitRaw = _urlParams.get('postFitUnit');
+const _postFitUnit = _postFitRaw !== null && _postFitRaw.trim()!=='' && Number.isFinite(Number(_postFitRaw)) && Number(_postFitRaw)>=0 ? Number(_postFitRaw) : null;
+const _startSaleRaw = _urlParams.get('startingSaleUnit');
+const _startSaleUnit = _startSaleRaw !== null && _startSaleRaw.trim()!=='' && Number.isFinite(Number(_startSaleRaw)) && Number(_startSaleRaw)>=0
+  ? Number(_startSaleRaw) : (_surplusKwhYear>0 ? Math.max(0,(parseFloat(_urlSaleIncome)||0)*12/_surplusKwhYear) : 0);
+const _postFitLabel = _postFitUnit===null?'単価未設定・試算に含めない':`${_postFitUnit}円/kWh（卒FIT後の試算単価）`;
 
 function getFitRate() {
   const p = FIT_MASTER.find(p => p.id === _fitPeriodId) || FIT_MASTER[FIT_MASTER.length - 1];
@@ -476,14 +482,15 @@ function getFitRate() {
 
 // 指定年（1始まり）の売電単価を返す
 function getSellPriceForYear(year) {
+  if (_saleMode!=='fit') return _startSaleUnit;
   const rate = getFitRate();
-  if (!rate) return POST_FIT_DEFAULT;
+  if (!rate) return _startSaleUnit;
   if (rate.earlyPrice !== undefined) {
     if (year <= rate.earlyYears) return rate.earlyPrice;
     if (year <= rate.years)      return rate.latePrice;
-    return POST_FIT_DEFAULT;
+    return _postFitUnit ?? 0;
   }
-  return year <= rate.years ? rate.price : POST_FIT_DEFAULT;
+  return year <= rate.years ? rate.price : (_postFitUnit ?? 0);
 }
 
 // y年目までの累計売電収入（円）を返す — 卒FIT考慮
@@ -505,23 +512,23 @@ function getCumulativeSaleIncomeYen(upToYear) {
 function buildSaleAutoBoxHtml() {
   const rate = getFitRate();
   let rateLines = '';
-  if (!rate) {
-    const mo = Math.round(_surplusKwhYear * POST_FIT_DEFAULT / 12);
-    rateLines = `全期間：${POST_FIT_DEFAULT}円/kWh（卒FIT）… 月約 ${mo.toLocaleString()}円`;
+  if (_saleMode!=='fit'||!rate) {
+    const mo = Math.round(_surplusKwhYear * _startSaleUnit / 12);
+    rateLines = `全期間：${_startSaleUnit.toFixed(2)}円/kWh… 月約 ${mo.toLocaleString()}円`;
   } else if (rate.earlyPrice !== undefined) {
     const mo1 = Math.round(_surplusKwhYear * rate.earlyPrice   / 12);
     const mo2 = Math.round(_surplusKwhYear * rate.latePrice    / 12);
-    const mo3 = Math.round(_surplusKwhYear * POST_FIT_DEFAULT  / 12);
+    const mo3 = Math.round(_surplusKwhYear * (_postFitUnit ?? 0)  / 12);
     rateLines =
       `1〜${rate.earlyYears}年目：${rate.earlyPrice}円/kWh … 月約 ${mo1.toLocaleString()}円<br>` +
       `${rate.earlyYears+1}〜${rate.years}年目：${rate.latePrice}円/kWh … 月約 ${mo2.toLocaleString()}円<br>` +
-      `${rate.years+1}〜20年目：${POST_FIT_DEFAULT}円/kWh（卒FIT）… 月約 ${mo3.toLocaleString()}円`;
+      (rate.years<20 ? `${rate.years+1}〜20年目：${_postFitLabel}… 月約 ${mo3.toLocaleString()}円` : '');
   } else {
     const mo1 = Math.round(_surplusKwhYear * rate.price         / 12);
-    const mo2 = Math.round(_surplusKwhYear * POST_FIT_DEFAULT   / 12);
+    const mo2 = Math.round(_surplusKwhYear * (_postFitUnit ?? 0)   / 12);
     rateLines =
       `1〜${rate.years}年目：${rate.price}円/kWh … 月約 ${mo1.toLocaleString()}円<br>` +
-      `${rate.years+1}〜20年目：${POST_FIT_DEFAULT}円/kWh（卒FIT）… 月約 ${mo2.toLocaleString()}円`;
+      (rate.years<20 ? `${rate.years+1}〜20年目：${_postFitLabel}… 月約 ${mo2.toLocaleString()}円` : '');
   }
   return `<b>📡 売電収入（メイン画面から自動取得）</b><br>` +
          `年間余剰電力：<b>${Math.round(_surplusKwhYear).toLocaleString()} kWh/年</b><br>` +
