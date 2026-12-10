@@ -8068,7 +8068,8 @@ async function generatePPTX(mode) {
   const outReal  = mode === 'real';
   saveFormToData(activeTab === 'hypothesis' ? hypData : custData);
   const cfg = buildCfg(custData, custData.lp, custData.ly,true);
-  const cn = (cfg.customerName || 'ご提案').replace(/様$/, '');
+  const proposalName = String(custData.cn ?? '');
+  const proposalHeading = heading => proposalName ? `${proposalName}　${heading}` : heading;
   const exportData = outModel ? hypData : custData;
   if (!validTepcoForExport(exportData)) {
     alert('東京電力EPの契約条件と月間使用量を確認してください。確認できるまで提案書は作成しません。');
@@ -8389,7 +8390,7 @@ async function generatePPTX(mode) {
       sl.addText("じぶんでつくる時代へ。",{x:0.5,y:1.8,w:7,h:0.9,fontSize:36,bold:true,color:C.white,fontFace:"Meiryo",margin:0});
       sl.addText(proposalMode==='pv_only'?"太陽光で、電気代を自分でコントロール。":"太陽光＋蓄電池で、電気代を自分でコントロール。",{x:0.5,y:2.85,w:7,h:0.5,fontSize:14,color:C.accent,fontFace:"Meiryo",margin:0});
       sl.addShape(presR.ShapeType.rect,{x:0.5,y:3.55,w:4.5,h:0.65,fill:{color:C.lightGreen,transparency:20},line:{color:C.lightGreen}});
-      sl.addText(`${cn}様　ご提案資料`,{x:0.5,y:3.55,w:4.5,h:0.65,fontSize:15,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
+      sl.addText(proposalHeading('ご提案資料'),{x:0.5,y:3.55,w:4.5,h:0.65,fontSize:15,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0,fit:'shrink'});
       sl.addText([{text:`家族構成：${cfg.familyComposition}`,options:{breakLine:true}},{text:`スタイル：${cfg.lifestyleNote}`}],{x:0.5,y:4.35,w:7,h:0.95,fontSize:12,color:C.accent,fontFace:"Meiryo"});
     }
 
@@ -8399,12 +8400,12 @@ async function generatePPTX(mode) {
     {
       const sl=presR.addSlide(); sl.background={color:C.offWhite};
       sl.addShape(presR.ShapeType.rect,{x:0,y:0,w:10,h:0.9,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
-      sl.addText(`${cn}様　お客様ヒアリング結果`,{x:0.3,y:0,w:7.9,h:0.9,fontSize:22,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0});
+      sl.addText(proposalHeading('お客様ヒアリング結果'),{x:0.3,y:0,w:7.9,h:0.9,fontSize:22,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0,fit:'shrink'});
       sl.addShape(presR.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:C.midGreen},line:{color:C.midGreen}});
       sl.addText("実データ",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:11,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
       addBrand(sl,presR);
       const hearingItems=[
-        {label:'ご提案名',value:cn+'様'},
+        {label:'ご提案名',value:proposalName || '－'},
         {label:'家族構成',value:cfg.familyComposition},
         {label:'月間電気代',value:`¥${fmt(cfg.monthlyElectricBill)}`},
         {label:'現在の平均単価',value:`${cfg.currentUnitPrice} 円/kWh`},
@@ -8417,7 +8418,7 @@ async function generatePPTX(mode) {
       const planLabel = `現在：${getOfficialPlanName(custData.kyudenPlan, custData.utilityCompany)}\n導入後：${getOfficialPlanName(custData.postKyudenPlan, custData.utilityCompany)}` +
         (isTokyo ? '\n東電EP料金は月平均の概算（'+(custData.tepcoSettings?.version==='oct2026'?'2026年10月時点':'2026/11/1改定')+'）。最新取得分の燃料費調整・再エネ賦課金を使用（手入力優先）。一時支援・個別割引・日割りは未反映。' : '');
       const hItems=[
-        {label:"ご提案名",       value:cn + '様'},
+        {label:"ご提案名",       value:proposalName || '－'},
         {label:"家族構成",       value:cfg.familyComposition},
         {label:"月間電気代",     value:`¥${fmt(cfg.monthlyElectricBill)}`},
         {label:"現在の平均単価",  value:`${cfg.currentUnitPrice} 円/kWh`},
@@ -8430,7 +8431,7 @@ async function generatePPTX(mode) {
         sl.addShape(presR.ShapeType.rect,{x,y,w:4.4,h:0.9,fill:{color:C.white},line:{color:C.lightGray},shadow:{type:"outer",blur:6,offset:2,angle:135,color:"000000",opacity:0.08}});
         sl.addShape(presR.ShapeType.rect,{x,y,w:4.4,h:0.3,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
         sl.addText(item.label,{x,y,w:4.4,h:0.3,fontSize:10,bold:true,color:C.midGreen,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
-        sl.addText(item.value,{x,y:y+0.3,w:4.4,h:0.6,fontSize:item.fontSize||14,bold:true,color:C.charcoal,align:"center",valign:"middle",fontFace:"Meiryo"});
+        sl.addText(item.value,{x,y:y+0.3,w:4.4,h:0.6,fontSize:item.fontSize||14,bold:true,color:C.charcoal,align:"center",valign:"middle",fontFace:"Meiryo",...(item.label==="ご提案名"?{fit:"shrink"}:{})});
       });
       // 生活スタイル（横幅全体）
       const lsY=1.05+3*1.0;
@@ -8474,7 +8475,7 @@ async function generatePPTX(mode) {
     {
       const sl=presR.addSlide(); sl.background={color:C.offWhite};
       sl.addShape(presR.ShapeType.rect,{x:0,y:0,w:10,h:0.9,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
-      sl.addText(`${cn}様宅「じぶん電気」構成プラン`,{x:0.3,y:0,w:7.9,h:0.9,fontSize:20,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0});
+      sl.addText(proposalHeading('「じぶん電気」構成プラン'),{x:0.3,y:0,w:7.9,h:0.9,fontSize:20,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0,fit:'shrink'});
       sl.addShape(presR.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:C.midGreen},line:{color:C.midGreen}});
       sl.addText("実データ",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:11,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
       addBrand(sl,presR);
@@ -8492,7 +8493,7 @@ async function generatePPTX(mode) {
       });
       sl.addShape(presR.ShapeType.rect,{x:0.4,y:3.8,w:9.2,h:1.55,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
       sl.addText([{text:"💰 税込総工事費用（目安）：",options:{bold:true,breakLine:true,color:C.darkGreen,fontSize:14}},{text:`約${m.totalCostMan}万円`,options:{bold:true,fontSize:28,color:C.darkGreen}},{text:`　（1kWhあたりの発電コスト：約${m.costPerKWh}円）`,options:{color:C.gray,fontSize:13}}],{x:0.8,y:3.85,w:8.5,h:1.4,fontSize:15,fontFace:"Meiryo",valign:"middle"});
-      sl.addText(`※${cn}様のヒアリング情報をもとにした試算です。実際の費用はお見積りにてご確認ください。`,{x:0.3,y:5.35,w:8.2,h:0.24,fontSize:8,color:C.gray,fontFace:"Meiryo",italic:true,valign:"middle"});
+      sl.addText('※ヒアリング情報をもとにした試算です。実際の費用はお見積りにてご確認ください。',{x:0.3,y:5.35,w:8.2,h:0.24,fontSize:8,color:C.gray,fontFace:"Meiryo",italic:true,valign:"middle"});
     }
     // ── 実データ C：発電コスト根拠 ──
     {
@@ -8604,7 +8605,7 @@ async function generatePPTX(mode) {
       const diffE=_ppCorrDiff;
       sl.addShape(presR.ShapeType.rect,{x:0.4,y:4.46,w:9.2,h:0.9,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
       sl.addText([{text:"💡  じぶん電気なら、",options:{color:C.white}},{text:`${cfg.warrantyYears}年間で 約${fmt(diffE)}万円`,options:{bold:true,fontSize:22,color:C.accent}},{text:"  のコスト差が生まれます",options:{color:C.white}}],{x:0.5,y:4.46,w:9.0,h:0.9,fontSize:16,fontFace:"Meiryo",valign:"middle"});
-      sl.addText(`※${cn}様のヒアリング情報をもとにした試算です。実際のコストは設置条件等により異なります。`,{x:0.3,y:5.4,w:8.2,h:0.22,fontSize:8,color:C.gray,fontFace:"Meiryo",italic:true,valign:"middle"});
+      sl.addText('※ヒアリング情報をもとにした試算です。実際のコストは設置条件等により異なります。',{x:0.3,y:5.4,w:8.2,h:0.22,fontSize:8,color:C.gray,fontFace:"Meiryo",italic:true,valign:"middle"});
     }
 
     // ── Slide 7・8（ローン） ──
@@ -8851,7 +8852,7 @@ async function generatePPTX(mode) {
       sl.addShape(presR.ShapeType.rect,{x:0,y:5.545,w:10,h:0.08,fill:{color:C.lightGreen},line:{color:C.lightGreen}});
       sl.addShape(presR.ShapeType.rect,{x:0.5,y:0.18,w:2.0,h:0.48,fill:{color:C.lightGreen},line:{color:C.lightGreen}});
       sl.addText("じぶん電気",{x:0.5,y:0.18,w:2.0,h:0.48,fontSize:15,bold:true,color:C.darkGreen,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
-      sl.addText(`${cn}様へのご提案まとめ`,{x:2.6,y:0.18,w:6.5,h:0.48,fontSize:18,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0});
+      sl.addText(proposalHeading('ご提案まとめ'),{x:2.6,y:0.18,w:6.5,h:0.48,fontSize:18,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0,fit:'shrink'});
       numberedSummaryItems([{num:"01",icon:"💡",text:`電力会社の${cfg.currentUnitPrice}円/kWhを、じぶん電気なら約${m.costPerKWh}円/kWhに`},{num:"02",icon:"💰",hide:_ppCorrDiff<0,text:`${cfg.warrantyYears}年間のコスト差　約${fmt(_ppCorrDiff)}万円（電力会社より安い）`},{num:"03",icon:"🔒",text:`全機器 ${cfg.warrantyYears}年間保証で、ずっと安心して使い続けられます`},{num:"04",icon:"🏠",text:"停電時もじぶん電気で安心。大切なご家族を守る備えに"}]).forEach((item,i)=>{
         const y=1.0+i*0.86;
         sl.addShape(presR.ShapeType.rect,{x:0.4,y,w:0.6,h:0.7,fill:{color:C.lightGreen},line:{color:C.lightGreen}});
@@ -8864,7 +8865,7 @@ async function generatePPTX(mode) {
 
     setProgress("実データ版：ファイルを生成中...");
     await new Promise(r=>setTimeout(r,30));
-    await presR.writeFile({ fileName: `${safeName(cn)}様_実データシミュレーション版.pptx` });
+    await presR.writeFile({ fileName: `${safeName(proposalName||'ご提案')}_実データシミュレーション版.pptx` });
     } // end if (outReal)
 
     // 履歴保存
@@ -8874,7 +8875,7 @@ async function generatePPTX(mode) {
     document.getElementById('progress').classList.remove('show');
     document.querySelectorAll('.gen-btn').forEach(b=>b.disabled=false);
     const outNames=[outModel&&'モデルケース版',outReal&&'実データシミュレーション版'].filter(Boolean).join('・');
-    toast(`${cn}様の提案書（${outNames}）を生成しました！`);
+    toast(`${proposalHeading('提案書')}（${outNames}）を生成しました！`);
 
   } catch(err) {
     console.error(err);
