@@ -24,6 +24,14 @@
 <div class="source-links"><a id="officialRate" target="_blank" rel="noopener noreferrer"></a><a id="officialFuel" target="_blank" rel="noopener noreferrer" hidden>燃料費調整単価（公式）</a></div>
 <small id="officialHelp" aria-live="polite"></small>
 </div>
+<div id="officialFallback" hidden>
+<p>見つからなくても、会社名の手入力と請求実績で試算を続けられます。</p>
+<div id="officialFallbackActions" hidden>
+<button type="button" data-fallback="company">会社名を手入力する</button>
+<button type="button" data-fallback="bill">請求実績で試算する</button>
+</div>
+<a id="officialFallbackMain" href="./?retailerTrial=1#rate-fallback" hidden>じぶん電気の入力画面へ</a>
+</div>
 <p><a href="#trialCalculator">au・ENEOSの試験計算へ</a></p>
 </section>
 <h2 id="trialCalculator">新電力の試験計算（au・ENEOS）</h2>
@@ -172,6 +180,8 @@ if(typeof document !== 'undefined'){
  function showOfficialSource(){
    const company=sourceByCode.get(official.value);
    el('officialChoice').hidden=!company;
+   const fallbackVisible=!company||!officialSources[official.value]?.[2];
+   el('officialFallback').hidden=!fallbackVisible;
    if(!company) return;
    const row=officialSources[official.value],profile=profiles[official.value];
    const [name,url,mode,help,fuel]=row||[company.display||company.name,profile?.source];
@@ -212,6 +222,14 @@ if(typeof document !== 'undefined'){
      +(registered.length?'':'（電力会社マスターを読み込めないため、確認済みの主要会社のみ）');
    showOfficialSource();
  }
+ if(window.parent!==window){
+   el('officialFallbackActions').hidden=false;
+   el('officialFallbackActions').addEventListener('click',event=>{
+     const action=event.target.closest('button[data-fallback]')?.dataset.fallback;
+     if(action==='company'||action==='bill')
+       window.parent.postMessage({type:'jibunden-retailer-fallback',action},location.origin);
+   });
+ } else el('officialFallbackMain').hidden=false;
  official.addEventListener('change',showOfficialSource);
  search.addEventListener('input',setOfficialChoices);
  setOfficialChoices();
