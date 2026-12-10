@@ -1981,6 +1981,8 @@ function matchingRetailers(text) {
   RETAILER_SUGGESTIONS.filter(pair=>pair.some(value=>normalizeRetailer(value).includes(key))).forEach(([name])=>add(name));
   const legalMatches = rows.filter(([code,name])=>normalizeRetailer(name).includes(key)||normalizeRetailer(code)===key);
   legalMatches.sort((a,b)=>Number(normalizeRetailer(b[1]).startsWith(key))-Number(normalizeRetailer(a[1]).startsWith(key)));
+  rows.filter(([, ,display,aliases])=>[display,...(aliases||[])].some(v=>v&&normalizeRetailer(v).includes(key)))
+    .forEach(([,name,display])=>add(display||name));
   legalMatches.forEach(([,name])=>add(name));
   return display.slice(0,10);
 }
@@ -2061,8 +2063,24 @@ function onRetailerSearchKey(event) {
   active.scrollIntoView?.({block:'nearest'});
 }
 
+function buyerPlanApproved(code) {
+  const providers=globalThis.JibundenBuyPlanMaster?.providers;
+  return !providers || !/^(?:tepco_|kyushu_)/.test(code) ||
+    Object.values(providers).some(p=>p.engineIds.includes(code));
+}
+
 function updateBuyPlanMasterStatus() {
   const out=document.getElementById('utility-plan-master-status');
+  const selectors=['kyuden-plan','post-kyuden-plan'].map(id=>document.getElementById(id));
+  for (const select of selectors) {
+    for (const option of select.options) {
+      if (/^(?:tepco_|kyushu_)/.test(option.value)) option.disabled=!buyerPlanApproved(option.value);
+    }
+  }
+  if (selectors.some(select=>!buyerPlanApproved(select.value))) {
+    out.textContent='選択中の買電プランは料金マスターで現在の反映対象外です。確認済みプランに選び直してください。';
+    return;
+  }
   const name=normalizeRetailer(document.getElementById('utility-company').value);
   if (!name) { out.textContent=''; return; }
   const rows=globalThis.JibundenRetailerMaster?.rows || [];
@@ -8443,6 +8461,10 @@ async function generatePPTX(mode) {
   const proposalName = String(custData.cn ?? '');
   const proposalHeading = heading => proposalName ? `${proposalName}　${heading}` : heading;
   const exportData = outModel ? hypData : custData;
+  if (![exportData.kyudenPlan,exportData.postKyudenPlan].every(buyerPlanApproved)) {
+    alert('選択中の買電プランは確認済みの反映対象外です。提案書の出力前にプランを選び直してください。');
+    return;
+  }
   if (!validTepcoForExport(exportData)) {
     alert('東京電力EPの契約条件と月間使用量を確認してください。確認できるまで提案書は作成しません。');
     return;

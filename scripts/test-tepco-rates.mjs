@@ -404,3 +404,12 @@ test('real PPTX hearing slide separates the named retailer from the supplied net
  c.renderPptxUtilityIdentity(sl,{});
  assert.deepEqual(entries,['送配電事業者：未設定','契約電力会社：未入力']);
 });
+
+test('a plan unchecked in the published master cannot be picked for a new proposal',()=>{
+ const c=vm.createContext({JibundenBuyPlanMaster:{providers:{K003:{engineIds:['tepco_juuryo_b']}}}});
+ vm.runInContext(extract(html,'buyerPlanApproved'),c);
+ assert.equal(c.buyerPlanApproved('tepco_juuryo_b'),true);
+ assert.equal(c.buyerPlanApproved('tepco_yorutoku_12'),false);
+ assert.equal(c.buyerPlanApproved('avg:other'),true);
+ assert.equal(c.buyerPlanApproved(''),true);
+});
