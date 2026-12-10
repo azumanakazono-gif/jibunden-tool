@@ -789,6 +789,21 @@ canvas#mini-chart { height: 220px !important; }
               <option value="other">その他・上記以外</option>
           </select>
         </div>
+        <details id="rate-fallback" class="rate-fallback">
+          <summary>電力会社・料金プランが見つからないとき</summary>
+          <p>契約会社名は請求書どおりに手入力できます。プランが未対応でも、同じ月の請求額と使用量で概算できます。</p>
+          <div class="rate-candidate-actions">
+            <button class="rate-candidate-btn" id="rate-use-bill" type="button" onclick="useBillBasedRate()">請求実績で試算する</button>
+            <button class="rate-candidate-btn" type="button" onclick="focusManualRetailer()">会社名を手入力する</button>
+          </div>
+          <p>導入後のプランは自動で変更しません。不明な場合は導入後も「請求書から平均単価算出」を選べますが、買電単価を仮置きした概算です。</p>
+          <label for="rate-candidate-plan">未登録の料金プラン名（会社のみなら空欄）</label>
+          <input id="rate-candidate-plan" type="text" maxlength="120" placeholder="請求書に記載された正式名">
+          <p>候補には供給エリア・会社名・プラン名のみを記録します。コードがマスターで一意に確認できない場合は、空欄にします。顧客情報や請求額は含めません。</p>
+          <button class="rate-candidate-btn" type="button" onclick="prepareRateCandidate()">候補行をコピー</button>
+          <p id="rate-candidate-status" role="status"></p>
+          <textarea id="rate-candidate-copy" rows="2" readonly hidden aria-label="候補登録用の1行"></textarea>
+        </details>
         <div class="field" id="utility-company-field">
           <label for="utility-company">契約電力会社（買電先）</label>
           <input type="text" id="utility-company" required role="combobox" aria-autocomplete="list"
@@ -1407,21 +1422,6 @@ canvas#mini-chart { height: 220px !important; }
 
 
 
-      <details id="rate-fallback" class="rate-fallback">
-        <summary>電力会社・料金プランが見つからないとき</summary>
-        <p>契約会社名は請求書どおりに手入力できます。プランが未対応でも、同じ月の請求額と使用量で概算できます。</p>
-        <div class="rate-candidate-actions">
-          <button class="rate-candidate-btn" id="rate-use-bill" type="button" onclick="useBillBasedRate()">請求実績で試算する</button>
-          <button class="rate-candidate-btn" type="button" onclick="focusManualRetailer()">会社名を手入力する</button>
-        </div>
-        <p>導入後のプランは自動で変更しません。不明な場合は導入後も「請求書から平均単価算出」を選べますが、買電単価を仮置きした概算です。</p>
-        <label for="rate-candidate-plan">未登録の料金プラン名（会社のみなら空欄）</label>
-        <input id="rate-candidate-plan" type="text" maxlength="120" placeholder="請求書に記載された正式名">
-        <p>候補には供給エリア・会社名・プラン名のみを記録します。コードがマスターで一意に確認できない場合は、空欄にします。顧客情報や請求額は含めません。</p>
-        <button class="rate-candidate-btn" type="button" onclick="prepareRateCandidate()">候補行をコピー</button>
-        <p id="rate-candidate-status" role="status"></p>
-        <textarea id="rate-candidate-copy" rows="2" readonly hidden aria-label="候補登録用の1行"></textarea>
-      </details>
       <div id="price-status-disp" role="status" style="display:none;margin-bottom:8px;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700"></div>
       <!-- 実効平均単価 入力エリア（実効平均単価プラン選択時のみ表示） -->
       <div id="avg-rate-section" style="display:none;margin-bottom:10px;padding:12px 14px;background:var(--pg);border-radius:8px;border:1px solid var(--border)">
@@ -2551,7 +2551,7 @@ function setupRetailerTrial() {
   sample.addEventListener('click',loadKyushuCheckSample);
   undo.addEventListener('click',undoKyushuCheckSample);
   change.addEventListener('click',focusSampleArea);
-  document.getElementById('utility-company-field').before(intro);
+  document.getElementById('rate-fallback').before(intro);
   if(!RETAILER_TRIAL) return;
   for (const [side,caption] of [['pre','導入前'],['post','導入後']]) {
     const field=document.createElement('fieldset');
@@ -6225,6 +6225,7 @@ function _updateBeforePlanBreakdown(kp) {
     return;
   }
   const ratios = getBeforeEffectiveRatios(kp);
+  if (!ratios) { bodyEl.innerHTML = ''; return; }
   const fxZoneGrid = (zones) => {
     let total = 0, rows = '';
     zones.forEach(z => {
