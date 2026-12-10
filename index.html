@@ -456,7 +456,19 @@ canvas#mini-chart { height: 220px !important; }
     .main-header > div { min-width:0; max-width:100%; }
     .main-header > div > div { flex-wrap:wrap; }
     .main-header .gen-btn { min-height:44px; padding:8px 13px; white-space:normal; }
-    .proposal-mode-card,#solar-util-card { position:static; top:auto; z-index:auto; }
+    /* Pin the compact live rates only; controls and the cost warning still scroll normally. */
+    .proposal-mode-card { position:static; top:auto; z-index:auto; }
+    #solar-util-card { top:0; z-index:11; padding:6px 10px; }
+    #solar-util-card .section-title { margin-bottom:4px; padding-bottom:3px; }
+    #solar-util-card .solar-note { display:none; }
+    #solar-util-card #self-rate-card,
+    #solar-util-card #surplus-rate-card {
+      min-width:0; flex-wrap:wrap; padding:4px 6px !important; gap:3px 6px !important;
+    }
+    #solar-util-card .solar-rate-description { display:none; }
+    #solar-util-card #self-rate-warning { margin-left:0 !important; }
+    #solar-util-card #self-rate-val,
+    #solar-util-card #surplus-rate-val { font-size:20px !important; }
     .proposal-mode-card.is-negative,.pm-btn.active.is-negative { animation:none; }
     .cost-advice > summary { min-height:44px; }
   }
@@ -698,7 +710,7 @@ canvas#mini-chart { height: 220px !important; }
           <div style="font-size:26px;font-weight:900;color:#fff;line-height:1;letter-spacing:-.02em;white-space:nowrap"><span id="self-rate-val">-</span><span style="font-size:15px;font-weight:700">%</span></div>
           <div>
             <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.9)">自家消費率</div>
-            <div style="font-size:10px;color:rgba(255,255,255,.65)">宅内で使う割合</div>
+            <div class="solar-rate-description" style="font-size:10px;color:rgba(255,255,255,.65)">宅内で使う割合</div>
           </div>
           <div id="self-rate-warning" style="display:none;margin-left:auto;font-size:10px;font-weight:700;color:#fff;background:rgba(0,0,0,.25);border-radius:5px;padding:4px 6px;line-height:1.4">
             ⚠ 100%超<span id="self-rate-warning-excess"></span><br><span style="font-weight:400;opacity:.85">前提を見直して</span>
@@ -708,7 +720,7 @@ canvas#mini-chart { height: 220px !important; }
           <div style="font-size:26px;font-weight:900;color:#fff;line-height:1;letter-spacing:-.02em;white-space:nowrap"><span id="surplus-rate-val">-</span><span style="font-size:15px;font-weight:700">%</span></div>
           <div>
             <div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.9)">余剰率</div>
-            <div style="font-size:10px;color:rgba(255,255,255,.65)">売電に回る割合</div>
+            <div class="solar-rate-description" style="font-size:10px;color:rgba(255,255,255,.65)">売電に回る割合</div>
           </div>
         </div>
       </div>
