@@ -413,3 +413,18 @@ test('a plan unchecked in the published master cannot be picked for a new propos
  assert.equal(c.buyerPlanApproved('avg:other'),true);
  assert.equal(c.buyerPlanApproved(''),true);
 });
+
+test('approved flat and tier profiles use the same monthly equation before and after',()=>{
+ const profile={retailer:'K899',name:'架空検算専用',region:'tepco',start:'2000-01-01',end:'2099-12-31',
+   base:1000,breaks:[120,300],rates:[24,29,36],fuel:-2,levy:4};
+ const c=makeContext(html);
+ c.JibundenBuyPlanMaster={flatAndTier:{'master:sample':profile}};
+ for(const n of ['masterBuyPlan','masterBuyQuote'])vm.runInContext(extract(html,n),c);
+ assert.equal(c.masterBuyQuote('master:sample',0),1000);
+ assert.equal(c._calcBeforeGrand('master:sample',120),4120);
+ assert.equal(c._calcBeforeGrand('master:sample',300),9700);
+ assert.equal(c._calcPostMonthlyBill('master:sample',99,301*12),9738);
+ profile.end='2000-01-02';
+ assert.equal(c.masterBuyQuote('master:sample',300),null);
+ assert.equal(c.masterBuyQuote('master:missing',300),null);
+});

@@ -466,6 +466,9 @@ canvas#mini-chart { height: 220px !important; }
   .rate-review-warning button:disabled{opacity:.6;cursor:not-allowed}
   input.rate-review-needed{border:2px solid #af4e00!important;background:#fff7e6!important}
   .rate-review-done{font-weight:700;color:#166534;margin:4px 0}
+  .master-buy-blocked #dual-breakdown-section,
+  .master-buy-blocked #unit-price-compare-card,
+  .master-buy-blocked #payment-options-link { display:none!important }
 </style>
 </head>
 <body>
@@ -2063,19 +2066,87 @@ function onRetailerSearchKey(event) {
   active.scrollIntoView?.({block:'nearest'});
 }
 
+function masterBuyPlan(code) {
+  const entry=globalThis.JibundenBuyPlanMaster?.flatAndTier?.[code];
+  if (!entry) return null;
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
+  return today>=entry.start && today<=entry.end ? entry : null;
+}
+
+function masterBuyQuote(code,monthlyUsage) {
+  const entry=masterBuyPlan(code), kwh=Number(monthlyUsage);
+  if (!entry || !Number.isFinite(kwh) || kwh<0) return null;
+  let energy=0, previous=0;
+  [...entry.breaks,kwh].forEach((limit,i)=>{
+    energy+=Math.max(0,Math.min(kwh,limit)-previous)*entry.rates[i];
+    previous=limit;
+  });
+  return Math.max(0,Math.round(entry.base+energy+kwh*(entry.fuel+entry.levy)+1e-9));
+}
+
+function masterRetailer(code) {
+  const row=(globalThis.JibundenRetailerMaster?.rows || []).find(row=>row[0]===code);
+  return row?.[2] || row?.[1] || '';
+}
+
+function fillMasterBuyOptions(selected={}) {
+  const region=document.getElementById('grid-region').value;
+  const data=globalThis.JibundenBuyPlanMaster?.flatAndTier || {};
+  for(const [id,requested] of [['kyuden-plan',selected.kyudenPlan],['post-kyuden-plan',selected.postKyudenPlan]]) {
+    const select=document.getElementById(id), prior=requested??select.value;
+    let group=select.querySelector('optgroup[data-plan-master]');
+    const keys=Object.keys(data).filter(key=>(region && region===data[key].region && masterBuyPlan(key)) || key===prior);
+    if (!group && (keys.length || prior.startsWith('master:'))) {
+      group=document.createElement('optgroup');
+      group.dataset.planMaster='yes';
+      group.label='会社別プラン（検算済み）';
+      select.append(group);
+    }
+    if (!group) continue;
+    const signature=region+'|'+keys.map(key=>key+':'+Boolean(masterBuyPlan(key))).join(',')+'|'+(prior.startsWith('master:')&&!keys.includes(prior)?prior:'');
+    if(group.dataset.signature===signature) continue;
+    group.dataset.signature=signature;
+    group.replaceChildren();
+    for(const key of keys) {
+      const plan=data[key], option=document.createElement('option');
+      option.value=key;
+      option.textContent=masterRetailer(plan.retailer)+'｜'+plan.name;
+      option.disabled=region!==plan.region || !masterBuyPlan(key);
+      group.append(option);
+    }
+    // Restored out-of-area or inactive versions remain visible; export is blocked.
+    if (!keys.includes(prior) && prior.startsWith('master:')) {
+      const old=document.createElement('option');
+      old.value=prior;old.disabled=true;old.textContent='保存時の料金プラン（現行マスターに未登録）';
+      group.append(old);
+    }
+    if(prior) select.value=prior;
+  }
+}
+
 function buyerPlanApproved(code) {
+  if (typeof code==='string' && code.startsWith('master:')) return Boolean(masterBuyPlan(code));
   const providers=globalThis.JibundenBuyPlanMaster?.providers;
   return !providers || !/^(?:tepco_|kyushu_)/.test(code) ||
     Object.values(providers).some(p=>p.engineIds.includes(code));
 }
 
 function updateBuyPlanMasterStatus() {
+  fillMasterBuyOptions();
   const out=document.getElementById('utility-plan-master-status');
   const selectors=['kyuden-plan','post-kyuden-plan'].map(id=>document.getElementById(id));
   for (const select of selectors) {
     for (const option of select.options) {
       if (/^(?:tepco_|kyushu_)/.test(option.value)) option.disabled=!buyerPlanApproved(option.value);
     }
+  }
+  const area=document.getElementById('grid-region').value;
+  const invalid=selectors.some(select=>String(select.value).startsWith('master:') &&
+       masterBuyPlan(select.value)?.region!==area);
+  document.body.classList.toggle('master-buy-blocked',invalid);
+  if (invalid) {
+    out.textContent='選択した会社別プランは現在の供給エリアまたは適用期間と一致しません。プランを選び直してください。';
+    return;
   }
   if (selectors.some(select=>!buyerPlanApproved(select.value))) {
     out.textContent='選択中の買電プランは料金マスターで現在の反映対象外です。確認済みプランに選び直してください。';
@@ -2089,7 +2160,11 @@ function updateBuyPlanMasterStatus() {
     (/^(?:東京電力(?:ep|えなじーぱーとなー)?|東電(?:ep)?|tepco)$/.test(name)?'K003':
       /^(?:九州電力|九電|kyuden)$/.test(name)?'K009':'');
   const plan=providers[key];
+  const retailerHasMaster=Object.keys(globalThis.JibundenBuyPlanMaster?.flatAndTier||{}).some(key=>{
+    const p=masterBuyPlan(key);return p&&p.region===area&&normalizeRetailer(masterRetailer(p.retailer))===name;
+  });
   out.textContent=plan ? plan.name+'：対応する買電プランを下の欄で選択できます。'
+    : retailerHasMaster ? 'このエリアの対応プランを導入前・導入後の欄から選択できます。'
     : 'この契約先の個別料金は自動計算未対応。請求実績、または条件を確認した参考単価を使用してください。';
 }
 
@@ -2629,6 +2704,7 @@ function autoEstimateKwhFromBill(force) {
   const curKwh = parseFloat(mkwhEl.value) || 0;
   if (!force && mkwhManualEdited && curKwh > 0) return;
   const kp = document.getElementById('kyuden-plan').value;
+  if (kp.startsWith('master:')) return; // Use the confirmed usage, not a generic price inversion.
   const isJuuryo = kp === 'kyushu_juuryo_b' || kp === 'kyushu_juuryo_c';
   let est = 0;
   if (isJuuryo) {
@@ -3507,7 +3583,7 @@ function beforeBillBasis({mb,mkwh,monthly,actualEntry,plan,savedTariff}) {
     return basis(enteredBill,kwh,'請求実績');
   const quote = hasTepco(plan) ? tepcoQuote('pre',plan,kwh,savedTariff)?.total : _calcBeforeGrand(plan,kwh);
   return positive(quote) ? basis(quote,kwh,'プラン試算')
-    : hasTepco(plan) ? basis(0,kwh,'契約条件を要確認')
+    : (hasTepco(plan)||plan.startsWith('master:')) ? basis(0,kwh,'契約条件を要確認')
     : basis(enteredBill,kwh,'入力値による概算');
 }
 
@@ -4133,6 +4209,8 @@ function autoSaveImmediate() {
 
 function loadDataToForm(data) {
   data={...data,...tariffFieldsForRestore(data)};
+  document.getElementById('grid-region').value=data.gridRegion;
+  fillMasterBuyOptions(data);
   const legacyActual = data.hasBill && Number(data.mb)>0 && Number(data.mkwh)>0 && data.tariffCards?.billManual===undefined;
   billManuallyEntered=data.tariffCards?.billManual ?? Boolean(legacyActual);
   mkwhManualEdited=data.tariffCards?.usageManual===true || Boolean(legacyActual);
@@ -4300,10 +4378,10 @@ function loadDataToForm(data) {
   document.getElementById('kyuden-plan').value=data.kyudenPlan;
   document.getElementById('post-kyuden-plan').value=data.postKyudenPlan;
   document.getElementById('juuryo-kva').value=data.juuryoKva;
-  if (data.tariffCards) {
+  if (data.tariffCards || data.kyudenPlan?.startsWith('master:')) {
     if (data.mb!=null) document.getElementById('mb').value=data.mb;
     if (data.mkwh!=null) document.getElementById('mkwh').value=data.mkwh;
-    mkwhManualEdited=data.tariffCards.usageManual===true || Boolean(legacyActual);
+    mkwhManualEdited=data.tariffCards?.usageManual===true || Boolean(legacyActual);
   }
   updateTepcoPanels();
   restoreTariffRatios(data);
@@ -4649,6 +4727,7 @@ function renderPostPlanBreakdown() {
  */
 function _calcPostMonthlyBill(postKp, postUnitPrice, annualRemainKwh, saved = null) {
   if (!postKp) return null;
+  if (postKp.startsWith('master:')) return masterBuyQuote(postKp,Math.max(0,Number(annualRemainKwh)||0)/12) ?? 0;
   if (hasTepco(postKp)) return tepcoQuote('post',postKp,Math.max(0,Number(annualRemainKwh)||0)/12,saved)?.total ?? null;
   const annual = Math.max(0, Number(annualRemainKwh) || 0);
   const monthly = Math.round(annual / 12);
@@ -5411,6 +5490,7 @@ function _numericPlanLabel(kp) {
 }
 
 function _calcBeforeGrand(kp, mkwh) {
+  if (kp.startsWith('master:')) return masterBuyQuote(kp,mkwh) ?? 0;
   if (hasTepco(kp)) return tepcoQuote('pre',kp,mkwh)?.total ?? 0;
   if (!mkwh || mkwh <= 0) return 0;
   const numUp = numericPlanUp(kp);
@@ -6226,6 +6306,12 @@ function onHearingChange(data) {
       updatePriceStatus(data);
       _applyRatioDc(kp);
       calc();
+    } else if (kp.startsWith('master:')) {
+      guide.style.display='';
+      guide.textContent='検算済みの会社別プランです。電気明細の月間使用量を入力してください。契約期間・エリアも確認してください。';
+      noteEl.textContent='';
+      document.getElementById('estimated-price-disp').style.display='none';
+      updateJuuryoPanel();updatePriceStatus(data);calc();
     } else if (hasTepco(kp)) {
       guide.textContent='東電EPの契約プランに合わせ、実績の月間使用量を入力してください。料金は指定単価による試算です。';
       noteEl.textContent='';
@@ -6852,6 +6938,7 @@ function calcMetrics(c) {
 
 function calc() {
   updateBuyPlanMasterStatus();
+  if (document.body.classList.contains('master-buy-blocked')) return;
   refreshPostFitPurchaseUI();
   updateRateDefaultLabels();
   const _kpCalc = document.getElementById('kyuden-plan').value;
@@ -7773,6 +7860,7 @@ function clearPaymentSaveRequired() {
 }
 // 導入手段は保存済み提案だけを開く。保存直後も再読込不要でIDを反映。
 function openPaymentOptionsIfSaved(event,link) {
+  if (document.body.classList.contains('master-buy-blocked')) { event?.preventDefault(); return false; }
   const p=new URL(link.href,location.href);
   const currentName=String(document.getElementById('cn')?.value||'').trim();
   const expectedName=String(p.searchParams.get('customerName')||'').trim();
@@ -8352,6 +8440,10 @@ const OFFICIAL_PLAN_NAMES = {
 };
 function getOfficialPlanName(code, utilityCompany) {
   if (!code) return '未選択';
+  if (code.startsWith('master:')) {
+    const p=masterBuyPlan(code);
+    return p ? masterRetailer(p.retailer)+'「'+p.name+'」' : '会社別プラン（適用期間を要確認）';
+  }
   if (hasTepco(code)) return '東京電力EP・関東「'+JibundenTepco.plans[code][0]+'」';
   const uc = (utilityCompany || '').trim();
   const m = OFFICIAL_PLAN_NAMES[code];
@@ -8461,7 +8553,8 @@ async function generatePPTX(mode) {
   const proposalName = String(custData.cn ?? '');
   const proposalHeading = heading => proposalName ? `${proposalName}　${heading}` : heading;
   const exportData = outModel ? hypData : custData;
-  if (![exportData.kyudenPlan,exportData.postKyudenPlan].every(buyerPlanApproved)) {
+  if (![exportData.kyudenPlan,exportData.postKyudenPlan].every(code=>buyerPlanApproved(code) &&
+       (!code?.startsWith('master:') || masterBuyPlan(code)?.region===exportData.gridRegion))) {
     alert('選択中の買電プランは確認済みの反映対象外です。提案書の出力前にプランを選び直してください。');
     return;
   }

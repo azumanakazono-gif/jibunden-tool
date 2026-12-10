@@ -1,4 +1,4 @@
-// Exported from the verified plan master tab: existing calculator IDs only.
+// Exported from the verified plan master tab: existing calculator IDs and validated flat/tier profiles only.
 globalThis.JibundenBuyPlanMaster = {
   "checkedOn": "2026-12-10",
   "providers": {
@@ -29,5 +29,6 @@ globalThis.JibundenBuyPlanMaster = {
         "kyushu_denka_night"
       ]
     }
-  }
+  },
+  "flatAndTier": {}
 };
