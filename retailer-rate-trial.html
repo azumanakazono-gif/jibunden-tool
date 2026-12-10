@@ -32,10 +32,11 @@
 </div>
 <a id="officialFallbackMain" href="./?retailerTrial=1#rate-fallback" hidden>じぶん電気の入力画面へ</a>
 </div>
-<p><a href="#trialCalculator">au・ENEOSの試験計算へ</a></p>
+<p id="officialTrialJump" hidden><a href="#trialCalculator" id="officialTrialLink">選んだ会社の試験計算へ</a></p>
 </section>
-<h2 id="trialCalculator">新電力の試験計算（au・ENEOS）</h2>
-<p>九州・関東の対象4プランを試せます。請求書の確定額ではなく、提案前の確認用です。保存・提案書出力は行いません。</p>
+<div id="trialCalculator" hidden>
+<h2 id="trialCalculatorTitle">新電力の試験計算</h2>
+<p>九州・関東の対象プランで試算します。請求書の確定額ではなく、提案前の確認用です。保存・提案書出力は行いません。</p>
 <form id="inputs">
 <label>試算する新電力プラン・供給エリア<select id="plan"></select></label>
 <div class="cols"><label>契約アンペア<select id="amps"></select></label>
@@ -52,6 +53,7 @@
 <p id="status" class="warn"></p><small id="tierNote"></small><small>税込参考単価による概算。auの税抜合算・各社の請求時の端数処理、ポイント、個別割引、日割りは含みません。0kWh・kVA契約・その他プランは対象外です。</small>
 </section>
 <p><a href="#officialHeading">公式料金表の一覧に戻る</a></p>
+</div>
 </main>
 <script src="data/retailer-master.js"></script>
 <script src="data/buy-plan-master.js"></script>
@@ -156,6 +158,11 @@ const officialSources = {
   "https://www.yame-e.co.jp/information/818/"
  ]
 };
+// The service brand and the billing operator code are not interchangeable (for example Tokyo D).
+const pilotPlansByBrand = {
+ K087: ['au_kyushu','au_tokyo'],
+ K899: ['eneos_kyushu','eneos_tokyo'],
+};
 const normalizeName = value => String(value??'').normalize('NFKC').toLowerCase()
  .replace(/\s+/g,'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 
@@ -182,6 +189,7 @@ if(typeof document !== 'undefined'){
    el('officialChoice').hidden=!company;
    const fallbackVisible=!company||!officialSources[official.value]?.[2];
    el('officialFallback').hidden=!fallbackVisible;
+   showPilotForBrand(official.value);
    if(!company) return;
    const row=officialSources[official.value],profile=profiles[official.value];
    const [name,url,mode,help,fuel]=row||[company.display||company.name,profile?.source];
@@ -232,13 +240,34 @@ if(typeof document !== 'undefined'){
  } else el('officialFallbackMain').hidden=false;
  official.addEventListener('change',showOfficialSource);
  search.addEventListener('input',setOfficialChoices);
- setOfficialChoices();
+ let pilotBrand='';
  const yen=new Intl.NumberFormat('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2});
  const text=(id,n)=>{el(id).textContent=n==null?'—':yen.format(n/100)+' 円'};
  const value=id=>{const i=el(id);return i.value!==''&&i.validity.valid?Number(i.value):null};
  const sen=id=>{const n=value(id);return n===null?null:Math.round(n*100)};
+ function showPilotForBrand(brand){
+  const ids=Object.hasOwn(pilotPlansByBrand,brand)?pilotPlansByBrand[brand]:[];
+  const shown=ids.length>0;
+  el('officialTrialJump').hidden=!shown;
+  el('trialCalculator').hidden=!shown;
+  const select=el('plan');
+  if(!shown){
+   if(pilotBrand){ select.replaceChildren(); el('transfer').textContent=''; }
+   pilotBrand='';
+   return;
+  }
+  if(pilotBrand===brand) return;
+  pilotBrand=brand;
+  const label=officialSources[brand][0];
+  el('officialTrialLink').textContent=label+'の試験計算へ';
+  el('trialCalculatorTitle').textContent=label+'の試験計算';
+  select.replaceChildren(...ids.map(id=>new Option(plans[id].name,id)));
+  el('transfer').textContent='';
+  setPlan();
+ }
  function setPlan(){
   const plan=plans[el('plan').value];
+  if(!plan||!pilotPlansByBrand[pilotBrand]?.includes(el('plan').value)) return;
   el('fuel').value='';
   el('fuel').placeholder=(plan.fuel.unit/100).toFixed(2);
   el('fuelNote').textContent='空欄は公表値（'+plan.fuel.label+'）。別の月に使う際は明細の単価を入力してください。';
@@ -250,7 +279,9 @@ if(typeof document !== 'undefined'){
  }
  function draw(){
   const use=value('kwh');
-  const p=plans[el('plan').value], canUse=['fuel','levy','island'].every(id=>el(id).validity.valid);
+  const id=el('plan').value;
+  if(!pilotPlansByBrand[pilotBrand]?.includes(id)) return;
+  const p=plans[id], canUse=['fuel','levy','island'].every(id=>el(id).validity.valid);
   const fuel=el('fuel').value===''?p.fuel.unit:sen('fuel');
   const r=canUse?calculate(el('plan').value,Number(el('amps').value),use,fuel,sen('levy'),sen('island')):null;
   text('islandTotal',r?.island);
@@ -260,13 +291,13 @@ if(typeof document !== 'undefined'){
   el('unit').textContent=r?.total==null?'—':(r.total/100/use).toFixed(1)+' 円/kWh';
   el('status').textContent=!r?'月間使用量を1〜5,000 kWhの整数で入力してください。':r.total===null?'有効な燃料費調整単価と賦課金が揃うまで月額は表示しません。':'';
  }
- for(const [key,plan] of Object.entries(plans))el('plan').add(new Option(plan.name,key));
  for(const a of amps)el('amps').add(new Option(a+'A',a));
  el('amps').value='30';el('inputs').addEventListener('submit',e=>e.preventDefault());
- el('inputs').addEventListener('input',e=>e.target===el('plan')?setPlan():draw());setPlan();
+ el('inputs').addEventListener('input',e=>e.target===el('plan')?setPlan():draw());
+ setOfficialChoices();
  el('inputs').addEventListener('click',e=>{
   const side=e.target.closest('button[data-side]')?.dataset.side;
-  if(!side) return;
+  if(!side||!pilotPlansByBrand[pilotBrand]?.includes(el('plan').value)) return;
   const values={plan:el('plan').value,side,amps:Number(el('amps').value),kwh:value('kwh'),fuel:value('fuel'),levy:value('levy'),island:value('island')};
   if (window.parent!==window) {
     el('transfer').textContent='本体に反映しています…';
@@ -280,6 +311,7 @@ if(typeof document !== 'undefined'){
  });
  window.addEventListener('message',e=>{
   if(e.source!==window.parent||e.origin!==location.origin||e.data?.type!=='jibunden-retailer-result') return;
+  if(!pilotBrand) return;
   el('transfer').textContent=e.data.message||'条件を反映できません。入力内容を確認してください。';
  });
 }
