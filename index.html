@@ -527,6 +527,14 @@ canvas#mini-chart { height: 220px !important; }
   .master-buy-blocked #unit-price-compare-card,
   .master-buy-blocked #payment-options-link { display:none!important }
 </style>
+<style>
+.rate-fallback{margin:10px 0;padding:9px 12px;background:#f1f9f4;border:1px solid #8fbaa4;border-radius:9px;font-size:12px}
+.rate-fallback summary{cursor:pointer;font-weight:700;color:#14513b}
+.rate-fallback p{margin:8px 0}.rate-fallback textarea{width:100%;font:inherit}
+.rate-candidate-actions{display:flex;gap:6px;flex-wrap:wrap}
+.rate-candidate-btn{color:#154735;background:white;border:1px solid #528b72;border-radius:7px;padding:6px 10px;font:inherit;font-weight:700;cursor:pointer;margin-top:4px}
+#rate-use-bill{background:#176747;color:white}
+</style>
 </head>
 <body>
 <div class="app">
@@ -789,6 +797,9 @@ canvas#mini-chart { height: 220px !important; }
             style="border:1px solid var(--border);border-radius:8px;background:white;max-height:200px;overflow:auto"></div>
           <div id="utility-company-search-status" role="status" hidden style="font-size:11px;color:var(--muted)"></div>
           <div id="utility-plan-master-status" style="font-size:11px;color:var(--muted)"></div>
+          <div id="retailer-manual-choice" hidden>
+            <button type="button" class="rate-candidate-btn" onclick="confirmManualRetailer()">この会社名を手入力で使う</button>
+          </div>
         </div>
       </div>
       <p style="font-size:11px;color:var(--muted);margin:0 0 10px">供給エリアは設置場所で選択し、契約電力会社は電気料金の明細で確認してください。売電先は売電設定で別に指定できます。</p>
@@ -1004,6 +1015,9 @@ canvas#mini-chart { height: 220px !important; }
               </optgroup>
             </select>
           </div>
+          <details class="rate-fallback"><summary>導入後のプランが見つからないとき</summary>
+            <p>「請求書から平均単価算出」のプランを選ぶと、現在の平均単価を仮置きして試算できます。時間帯別・市場連動型は、この概算だけで削減額を確定しないでください。</p>
+          </details>
           <div id="rate-defaults-post" hidden style="font-size:11px;color:#475569;margin:4px 0 8px" aria-live="polite"></div>
           <div id="tepco-post-settings" hidden style="margin-bottom:8px;font-size:12px;line-height:1.8" onchange="updateTepcoPanels();calc()">
             <label id="tepco-post-amp-label">契約電流 <select id="tepco-post-amp"><option>10</option><option>15</option><option>20</option><option selected>30</option><option>40</option><option>50</option><option>60</option></select> A</label>
@@ -1387,6 +1401,21 @@ canvas#mini-chart { height: 220px !important; }
 
 
 
+      <details id="rate-fallback" class="rate-fallback">
+        <summary>電力会社・料金プランが見つからないとき</summary>
+        <p>契約会社名は請求書どおりに手入力できます。プランが未対応でも、同じ月の請求額と使用量で概算できます。</p>
+        <div class="rate-candidate-actions">
+          <button class="rate-candidate-btn" id="rate-use-bill" type="button" onclick="useBillBasedRate()">請求実績で試算する</button>
+          <button class="rate-candidate-btn" type="button" onclick="focusManualRetailer()">会社名を手入力する</button>
+        </div>
+        <p>導入後のプランは自動で変更しません。不明な場合は導入後も「請求書から平均単価算出」を選べますが、買電単価を仮置きした概算です。</p>
+        <label for="rate-candidate-plan">未登録の料金プラン名（会社のみなら空欄）</label>
+        <input id="rate-candidate-plan" type="text" maxlength="120" placeholder="請求書に記載された正式名">
+        <p>候補には供給エリア・会社名・プラン名のみを記録します。コードがマスターで一意に確認できない場合は、空欄にします。顧客情報や請求額は含めません。</p>
+        <button class="rate-candidate-btn" type="button" onclick="prepareRateCandidate()">候補行をコピー</button>
+        <p id="rate-candidate-status" role="status"></p>
+        <textarea id="rate-candidate-copy" rows="2" readonly hidden aria-label="候補登録用の1行"></textarea>
+      </details>
       <div id="price-status-disp" role="status" style="display:none;margin-bottom:8px;padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700"></div>
       <!-- 実効平均単価 入力エリア（実効平均単価プラン選択時のみ表示） -->
       <div id="avg-rate-section" style="display:none;margin-bottom:10px;padding:12px 14px;background:var(--pg);border-radius:8px;border:1px solid var(--border)">
@@ -2077,6 +2106,7 @@ function renderRetailerSuggestions() {
   const matches=matchingRetailers(input.value);
   closeRetailerSuggestions();
   list.replaceChildren();
+  document.getElementById('retailer-manual-choice').hidden=!normalizeRetailer(input.value)||matches.length>0;
   if (!normalizeRetailer(input.value)) return;
   if (!matches.length) {
     status.textContent='候補が見つかりません。入力した会社名をそのまま保存できます。';
@@ -2095,6 +2125,76 @@ function renderRetailerSuggestions() {
   });
   list.hidden=false;
   input.setAttribute('aria-expanded','true');
+}
+
+function exactRetailerCode(name, rows) {
+  const key=normalizeRetailer(name);
+  if(!key) return '';
+  const matches=new Set(rows.filter(([code,legal,display,aliases]) =>
+    /^K\d{3,}$/.test(code) && [legal,display,...(Array.isArray(aliases)?aliases:[])].some(v=>v&&normalizeRetailer(v)===key)
+  ).map(row=>row[0]));
+  return matches.size===1 ? [...matches][0] : '';
+}
+function cleanRateCandidateName(value) {
+  const text=String(value??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim();
+  return text.length<=120&&!/^[=+@-]/.test(text.normalize('NFKC')) ? text : null;
+}
+function focusManualRetailer() {
+  const input=document.getElementById('utility-company');
+  input.focus();input.scrollIntoView?.({block:'center'});
+}
+function confirmManualRetailer() {
+  const input=document.getElementById('utility-company');
+  if (!input.value.trim()) return focusManualRetailer();
+  chooseRetailer(input.value.trim());
+  document.getElementById('retailer-manual-choice').hidden=true;
+  document.getElementById('rate-fallback').open=true;
+  document.getElementById('rate-use-bill').focus();
+}
+function useBillBasedRate() {
+  const area=document.getElementById('grid-region'),company=document.getElementById('utility-company');
+  if (!area.value || !company.value.trim()) {
+    document.getElementById('rate-candidate-status').textContent='先に供給エリアと契約電力会社を入力してください。';
+    (!area.value?area:company).focus();return;
+  }
+  const plan=document.getElementById('kyuden-plan');
+  plan.value='avg:other';
+  const data=activeTab==='hypothesis'?hypData:custData;
+  data.hasBill=true;
+  onKyudenPlanChange();
+  onHearingChange(data);
+  document.getElementById('btn-reestimate')?.classList.remove('reest-alert','blink-effect');
+  document.getElementById('mb-changed-warn').style.display='none';
+  updateReestimateAlertBanner();
+  document.getElementById(v('mb')>0&&v('mkwh')<=0?'mkwh':'mb').focus();
+  document.getElementById('rate-candidate-status').textContent='導入前を請求実績ベースに変更しました。同じ月の請求額と使用量を確認してください。';
+}
+async function prepareRateCandidate() {
+  const el=id=>document.getElementById(id);
+  const area=el('grid-region');
+  const company=cleanRateCandidateName(el('utility-company').value),plan=cleanRateCandidateName(el('rate-candidate-plan').value);
+  const status=el('rate-candidate-status'),box=el('rate-candidate-copy');
+  box.hidden=true;box.value='';
+  if(!area.value || !company || plan===null) {
+    status.textContent='供給エリアと会社名を確認してください。会社名・プラン名は120文字以内で、記号「=・+・-・@」から始めないでください。';
+    return;
+  }
+  const code=exactRetailerCode(company,globalThis.JibundenRetailerMaster?.rows||[]);
+  if(code&&!plan) {
+    status.textContent='この会社は登録済みです。料金プランを追加したい場合は、請求書に記載のプラン名を入力してください。';
+    return;
+  }
+  const stamp=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+  const region=area.selectedOptions[0].textContent.split('｜')[0].trim();
+  box.value=[stamp,region,company,plan,code,'未確認'].join('\t');
+  const guidance='共有スプレッドシートの「電力会社・料金プラン登録候補」タブで、空行のA列に貼り付けてください。'+(!code?'事業者コードは空欄です。':'');
+  try {
+    await navigator.clipboard.writeText(box.value);
+    status.textContent='候補行をコピーしました。'+guidance;
+  } catch {
+    box.hidden=false;box.focus();box.select();
+    status.textContent='表示された1行をコピーしてください。'+guidance;
+  }
 }
 
 function onRetailerSearchKey(event) {
@@ -2273,7 +2373,19 @@ function setupRetailerTrial() {
     if(sources.open&&!iframe.hasAttribute('src')) iframe.src='retailer-rate-trial.html';
   });
   window.addEventListener('message',event=>{
-    if(event.origin!==location.origin||event.source!==iframe.contentWindow||event.data?.type!=='jibunden-retailer-apply') return;
+    if(event.origin!==location.origin||event.source!==iframe.contentWindow) return;
+    if(event.data?.type==='jibunden-retailer-fallback') {
+      const action=event.data.action;
+      if(action!=='company'&&action!=='bill') return;
+      sources.open=false;
+      if(action==='company') focusManualRetailer();
+      else {
+        document.getElementById('rate-fallback').open=true;
+        document.getElementById('rate-use-bill').focus();
+      }
+      return;
+    }
+    if(event.data?.type!=='jibunden-retailer-apply') return;
     status.textContent='';
     const message=applyRetailerTrialTransfer(event.data.values);
     if(message) { sources.open=false; title.focus(); }
