@@ -24,6 +24,7 @@
 <span id="officialMode" class="source-badge"></span>
 <div class="source-links"><a id="officialRate" target="_blank" rel="noopener noreferrer"></a><a id="officialFuel" target="_blank" rel="noopener noreferrer" hidden>燃料費調整単価（公式）</a></div>
 <small id="officialHelp" aria-live="polite"></small>
+<button type="button" id="officialApplyCompany" hidden style="margin-top:8px">この会社を買電先に反映</button>
 </div>
 <div id="officialFallback" hidden>
 <p>見つからなくても、会社名の手入力と請求実績で試算を続けられます。</p>
@@ -200,6 +201,7 @@ if(typeof document !== 'undefined'){
  function showOfficialSource(){
    const company=sourceByCode.get(official.value);
    el('officialChoice').hidden=!company;
+   el('officialApplyCompany').hidden=window.parent===window||!registered.some(row=>row[0]===official.value);
    const fallbackVisible=!company||!officialSources[official.value]?.[2];
    el('officialFallback').hidden=!fallbackVisible;
    showPilotForBrand(official.value);
@@ -245,13 +247,21 @@ if(typeof document !== 'undefined'){
  }
  if(window.parent!==window){
    el('officialFallbackActions').hidden=false;
+   el('officialApplyCompany').addEventListener('click',()=>{
+     if(!registered.some(row=>row[0]===official.value)) return;
+     window.parent.postMessage({type:'jibunden-retailer-select-company',code:official.value},location.origin);
+   });
    el('officialFallbackActions').addEventListener('click',event=>{
      const action=event.target.closest('button[data-fallback]')?.dataset.fallback;
      if(action==='company'||action==='bill')
        window.parent.postMessage({type:'jibunden-retailer-fallback',action},location.origin);
    });
  } else el('officialFallbackMain').hidden=false;
- official.addEventListener('change',showOfficialSource);
+ official.addEventListener('change',()=>{
+   const row=sourceByCode.get(official.value);
+   if(row) search.value=officialSources[official.value]?.[0]||row.display||row.name;
+   showOfficialSource();
+ });
  search.addEventListener('input',setOfficialChoices);
  let pilotBrand='';
  const yen=new Intl.NumberFormat('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2});
