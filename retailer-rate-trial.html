@@ -5,6 +5,7 @@
 <title>じぶん電気｜公式料金表へのリンク・試算の前提</title>
 <style>
 [hidden]{display:none!important} *{box-sizing:border-box} body{background:#f1f7f4;color:#172b23;font:16px/1.6 system-ui,sans-serif;margin:0} main{max-width:740px;margin:32px auto;padding:0 16px} h1{font-size:1.55rem} h2{font-size:1.15rem} .trial{font-weight:bold;color:#27664e} form,section{background:white;border:1px solid #cbddd3;border-radius:14px;padding:20px;margin-block:14px} label{display:block;font-weight:bold;margin-block:10px} select,input{font:inherit;width:100%;margin-top:4px;padding:7px;border:1px solid #80968a;border-radius:5px;background:#fff;color:inherit} .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px} dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px} dd{margin:0;text-align:right} strong{font-size:1.3rem} .warn{color:#77460c} small{display:block} a{color:#135f84}
+.embedded main{max-width:none;margin:0 auto;padding:4px 8px 8px}
 .source-choice{background:#f7fbf8;border:1px solid #cbddd3;border-radius:10px;padding:12px;margin-top:10px}
 .source-badge{display:inline-block;border-radius:5px;background:#e9f3ed;color:#245442;padding:2px 8px;font-size:.8rem;font-weight:700}
 .source-links{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0}.source-links a{font-weight:700}
@@ -168,6 +169,18 @@ const normalizeName = value => String(value??'').normalize('NFKC').toLowerCase()
 
 if(typeof document !== 'undefined'){
  const el=id=>document.getElementById(id);
+ if(window.parent!==window) {
+   document.documentElement.classList.add('embedded');
+   const page=document.querySelector('main');
+   if(page&&typeof ResizeObserver==='function') {
+     const report=()=>{
+       const height=Math.ceil(page.getBoundingClientRect().height)+2;
+       if(height>0) window.parent.postMessage({type:'jibunden-retailer-frame-height',height},location.origin);
+     };
+     new ResizeObserver(report).observe(page);
+     report();
+   }
+ }
  const official=el('officialCompany'), search=el('officialSearch');
  const registered=globalThis.JibundenRetailerMaster?.rows||[];
  const profiles=globalThis.JibundenBuyPlanMaster?.providers||{};
