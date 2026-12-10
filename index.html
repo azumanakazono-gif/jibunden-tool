@@ -714,33 +714,16 @@ canvas#mini-chart { height: 220px !important; }
           </select>
         </div>
         <div class="field">
-          <label for="utility-company-select">契約電力会社（買電先）</label>
-          <select id="utility-company-select" onchange="onRetailerSelectionChange()">
-              <option value="">選択してください</option>
-              <optgroup label="大手電力会社">
-                <option value="北海道電力">北海道電力</option>
-                <option value="東北電力">東北電力</option>
-                <option value="東京電力エナジーパートナー">東京電力エナジーパートナー</option>
-                <option value="中部電力ミライズ">中部電力ミライズ</option>
-                <option value="北陸電力">北陸電力</option>
-                <option value="関西電力">関西電力</option>
-                <option value="中国電力">中国電力</option>
-                <option value="四国電力">四国電力</option>
-                <option value="九州電力">九州電力</option>
-                <option value="沖縄電力">沖縄電力</option>
-              </optgroup>
-              <optgroup label="新電力">
-                <option value="Looopでんき">Looopでんき</option>
-                <option value="ENEOSでんき">ENEOSでんき</option>
-                <option value="楽天でんき">楽天でんき</option>
-                <option value="オクトパスエナジー">オクトパスエナジー</option>
-              </optgroup>
-              <option value="__other__">その他の電力会社（手入力）</option>
-          </select>
-          <div id="utility-company-input-wrap" hidden>
-            <label for="utility-company" style="margin-top:6px">電気料金の明細に記載の契約先名</label>
-            <input type="text" id="utility-company" onchange="calc()" placeholder="契約電力会社名を入力">
-          </div>
+          <label for="utility-company">契約電力会社（買電先）</label>
+          <input type="text" id="utility-company" role="combobox" aria-autocomplete="list"
+            aria-controls="utility-company-suggestions" aria-expanded="false" aria-describedby="utility-company-help"
+            autocomplete="off" placeholder="例：エネオス、Looop、西部ガス"
+            oninput="renderRetailerSuggestions()" onfocus="renderRetailerSuggestions()"
+            onkeydown="onRetailerSearchKey(event)" onblur="closeRetailerSuggestions()" onchange="calc()">
+          <div id="utility-company-help" style="font-size:11px;color:var(--muted)">候補にない会社名も、そのまま入力できます。</div>
+          <div id="utility-company-suggestions" role="listbox" aria-label="契約電力会社の候補" hidden
+            style="border:1px solid var(--border);border-radius:8px;background:white;max-height:200px;overflow:auto"></div>
+          <div id="utility-company-search-status" role="status" hidden style="font-size:11px;color:var(--muted)"></div>
         </div>
       </div>
       <p style="font-size:11px;color:var(--muted);margin:0 0 10px">供給エリアは設置場所で選択し、契約電力会社は電気料金の明細で確認してください。売電先は売電設定で別に指定できます。</p>
@@ -1956,26 +1939,112 @@ const POST_FIT_PURCHASERS = Object.freeze({
 });
 const VALID_GRID_REGIONS = [...Object.keys(POST_FIT_PURCHASERS),'other'];
 const planGridRegion = plan => plan.startsWith('tepco_')?'tepco':plan.startsWith('kyushu_')?'kyushu':'';
-function restoreRetailerSelection(name) {
-  const select = document.getElementById('utility-company-select');
-  const input = document.getElementById('utility-company');
-  const text = String(name ?? '');
-  const isPreset = Array.from(select.options).some(o => o.value !== '__other__' && o.value === text);
-  select.value = !text || isPreset ? text : '__other__';
-  input.value = text;
-  document.getElementById('utility-company-input-wrap').hidden = select.value !== '__other__';
+// Suggested names only. The list does not assume availability, tariff or sale contract.
+const RETAILER_SUGGESTIONS = [
+  ['Looopでんき','loop ループ るーぷでんき'],
+  ['ENEOSでんき','エネオス えねおす'],
+  ['楽天でんき','らくてん 楽天エナジー rakuten'],
+  ['オクトパスエナジー','octopus オクトパス TGオクトパスエナジー'],
+  ['auでんき','エーユー KDDI auエネルギー'],
+  ['ドコモでんき','docomo NTTドコモ'],
+  ['おうちでんき（ソフトバンク）','softbank ソフトバンクでんき'],
+  ['東京ガスの電気','東京ガス とうきょうがす'],
+  ['大阪ガスの電気','大阪ガス おおさかガス'],
+  ['西部ガスの電気','西部ガス さいぶがす'],
+  ['北海道電力','北電 ほくでん'],
+  ['東北電力','とうほくでんりょく'],
+  ['東京電力エナジーパートナー','東電 東電EP TEPCO 東京電力EP'],
+  ['中部電力ミライズ','中電 ちゅうぶ ミライズ'],
+  ['北陸電力','ほくりくでんりょく'],
+  ['関西電力','関電 かんでん'],
+  ['中国電力','ちゅうごくでんりょく'],
+  ['四国電力','四電 よんでん'],
+  ['九州電力','九電 きゅうでん KYUDEN'],
+  ['沖縄電力','沖電 おきでん'],
+];
+const normalizeRetailer = text => String(text ?? '').normalize('NFKC').toLowerCase()
+  .replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/\s/g,'');
+function matchingRetailers(text) {
+  const key = normalizeRetailer(text);
+  if (!key) return [];
+  return RETAILER_SUGGESTIONS.filter(pair=>pair.some(value=>normalizeRetailer(value).includes(key)))
+    .map(([name])=>name).slice(0,10);
+}
+let activeRetailerSuggestion=-1;
+
+function closeRetailerSuggestions() {
+  const input=document.getElementById('utility-company');
+  const list=document.getElementById('utility-company-suggestions');
+  list.hidden=true;
+  document.getElementById('utility-company-search-status').hidden=true;
+  input.setAttribute('aria-expanded','false');
+  input.removeAttribute('aria-activedescendant');
+  activeRetailerSuggestion=-1;
 }
 
-function onRetailerSelectionChange() {
-  const select = document.getElementById('utility-company-select');
-  if (select.value === '__other__') {
-    document.getElementById('utility-company-input-wrap').hidden = false;
-    document.getElementById('utility-company').value = '';
-    document.getElementById('utility-company').focus();
-  } else {
-    restoreRetailerSelection(select.value);
-  }
+function chooseRetailer(name) {
+  document.getElementById('utility-company').value=name;
+  closeRetailerSuggestions();
   calc();
+}
+
+function renderRetailerSuggestions() {
+  const input=document.getElementById('utility-company');
+  const list=document.getElementById('utility-company-suggestions');
+  const status=document.getElementById('utility-company-search-status');
+  const matches=matchingRetailers(input.value);
+  closeRetailerSuggestions();
+  list.replaceChildren();
+  if (!normalizeRetailer(input.value)) return;
+  if (!matches.length) {
+    status.textContent='候補が見つかりません。入力した会社名をそのまま保存できます。';
+    status.hidden=false;
+    return;
+  }
+  matches.forEach((name,i)=>{
+    const option=document.createElement('div');
+    option.id='utility-company-option-'+i;
+    option.setAttribute('role','option');
+    option.setAttribute('aria-selected','false');
+    option.textContent=name;
+    option.style.cssText='padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--border)';
+    option.addEventListener('pointerdown',event=>event.preventDefault());
+    option.addEventListener('click',()=>chooseRetailer(name));
+    list.append(option);
+  });
+  list.hidden=false;
+  input.setAttribute('aria-expanded','true');
+}
+
+function onRetailerSearchKey(event) {
+  if (event.isComposing || event.keyCode===229) return;
+  const list=document.getElementById('utility-company-suggestions');
+  if (event.key==='Escape' && !list.hidden) {
+    event.preventDefault();
+    closeRetailerSuggestions();
+    return;
+  }
+  if (!['ArrowDown','ArrowUp','Enter'].includes(event.key) || list.hidden || !list.children.length) return;
+  const items=Array.from(list.children);
+  if (event.key==='Enter') {
+    if (activeRetailerSuggestion>=0) {
+      event.preventDefault();
+      chooseRetailer(items[activeRetailerSuggestion].textContent);
+    }
+    return;
+  }
+  event.preventDefault();
+  activeRetailerSuggestion=activeRetailerSuggestion<0
+    ? (event.key==='ArrowDown' ? 0 : items.length-1)
+    : (activeRetailerSuggestion+(event.key==='ArrowDown'?1:-1)+items.length)%items.length;
+  items.forEach((node,i)=>{
+    const selected=i===activeRetailerSuggestion;
+    node.setAttribute('aria-selected',String(selected));
+    node.style.background=selected?'#dbeafe':'';
+  });
+  const active=items[activeRetailerSuggestion];
+  document.getElementById('utility-company').setAttribute('aria-activedescendant',active.id);
+  active.scrollIntoView?.({block:'nearest'});
 }
 
 function postFitPurchase() {
@@ -4044,7 +4113,8 @@ function loadDataToForm(data) {
   }
   tepcoAdjustmentReviews = {...data.tepcoSettings?.adjustmentReviews};
   updateTepcoPanels();
-  restoreRetailerSelection(data.utilityCompany);
+  document.getElementById('utility-company').value = data.utilityCompany || '';
+  closeRetailerSuggestions();
   document.getElementById('grid-region').value = data.gridRegion;
   const kp = data.kyudenPlan || '';
   showAvgRateSection(kp.startsWith('avg:'));
@@ -7560,7 +7630,8 @@ function clearForm() {
   document.getElementById('lc').value=180;
   document.getElementById('le').checked=false; document.getElementById('lp-manual').value=0; setLoanInputMode('auto'); setLoanMethod('zansai'); toggleLoan();
   document.getElementById('grid-region').value = '';
-  restoreRetailerSelection('');
+  document.getElementById('utility-company').value = '';
+  closeRetailerSuggestions();
   document.getElementById('post-fit-provider').value = 'auto';
   document.getElementById('post-fit-unit').value = '';
   salePriceEdited = false; fitPeriodId = 'fy2026'; fitCapacity = 'under10';

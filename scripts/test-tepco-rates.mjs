@@ -359,22 +359,15 @@ test('the transmission area drives the regional reference independently of the c
  fields['post-fit-unit']='';assert.equal(c.postFitPurchase(),null);
 });
 
-test('buying retailer has a new-power group and restores a preset or custom company',()=>{
- const select={value:'',options:[{value:''},{value:'ENEOSでんき'},{value:'__other__'}]};
- const input={value:'',focus(){}};
- const wrap={hidden:true};
- const els={'utility-company-select':select,'utility-company':input,'utility-company-input-wrap':wrap};
- const c=vm.createContext({document:{getElementById:id=>els[id]},calc(){}});
- for(const name of ['restoreRetailerSelection','onRetailerSelectionChange']) vm.runInContext(extract(html,name),c);
- assert.match(html,/<optgroup label="新電力">[\s\S]*Looopでんき[\s\S]*ENEOSでんき[\s\S]*楽天でんき[\s\S]*オクトパスエナジー/);
- c.restoreRetailerSelection('ENEOSでんき');
- assert.equal(select.value,'ENEOSでんき'); assert.equal(input.value,'ENEOSでんき'); assert.equal(wrap.hidden,true);
- c.restoreRetailerSelection('架空の地域電力');
- assert.equal(select.value,'__other__'); assert.equal(input.value,'架空の地域電力'); assert.equal(wrap.hidden,false);
- select.value='ENEOSでんき';c.onRetailerSelectionChange();
- assert.equal(input.value,'ENEOSでんき');assert.equal(wrap.hidden,true);
- select.value='__other__';c.onRetailerSelectionChange();
- assert.equal(input.value,'');assert.equal(wrap.hidden,false);
- c.restoreRetailerSelection('');
- assert.equal(select.value,'');assert.equal(input.value,'');assert.equal(wrap.hidden,true);
+test('buying retailer search matches brand fragments and phonetic aliases',()=>{
+ const c=vm.createContext({});
+ vm.runInContext(html.slice(html.indexOf('const RETAILER_SUGGESTIONS ='),html.indexOf('let activeRetailerSuggestion')),c);
+ assert.equal(c.matchingRetailers('ＬＯＯＯ')[0],'Looopでんき');
+ assert.equal(c.matchingRetailers('エネオス')[0],'ENEOSでんき');
+ assert.equal(c.matchingRetailers('らくてん')[0],'楽天でんき');
+ assert.equal(c.matchingRetailers('さいぶ')[0],'西部ガスの電気');
+ assert.equal(c.matchingRetailers('架空地域電力テスト').length,0);
+ assert.equal(c.matchingRetailers('').length,0);
+ assert.match(html,/id="utility-company" role="combobox"/);
+ assert.match(html,/data\.utilityCompany=read\('utility-company'\)/);
 });
