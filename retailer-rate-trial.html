@@ -9,6 +9,12 @@
 .source-choice{background:#f7fbf8;border:1px solid #cbddd3;border-radius:10px;padding:12px;margin-top:10px}
 .source-badge{display:inline-block;border-radius:5px;background:#e9f3ed;color:#245442;padding:2px 8px;font-size:.8rem;font-weight:700}
 .source-links{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0}.source-links a{font-weight:700}
+#officialApplyCompany{display:block;width:100%;font:inherit;font-weight:800;padding:12px 10px;border:2px solid #174c31;border-radius:8px;background:#155c38;color:#fff;cursor:pointer;margin:6px 0}
+#officialApplyCompany:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+#officialApplyCompany.attention{animation:company-pulse .9s ease-out 2}
+@keyframes company-pulse{50%{box-shadow:0 0 0 5px #a0d5ad}}
+@media(prefers-reduced-motion:reduce){#officialApplyCompany.attention{animation:none}}
+#officialApplyStatus[data-missing]{font-weight:750;color:#8c2f14;margin-top:8px}
 @media(max-width:480px){main{margin:12px auto;padding:0 10px}form,section{padding:13px}}
 </style></head>
 <body><main>
@@ -22,11 +28,11 @@
 <small id="officialCount" role="status"></small>
 <small id="officialAutoApplyHint" hidden>候補から会社を選ぶと、本体の「契約電力会社（買電先）」にも反映します。供給エリア・料金プランは変えません。</small>
 <small id="officialApplyStatus" role="status"></small>
+<button type="button" id="officialApplyCompany" hidden>この会社を買電先に反映する</button>
 <div class="source-choice" id="officialChoice">
 <span id="officialMode" class="source-badge"></span>
 <div class="source-links"><a id="officialRate" target="_blank" rel="noopener noreferrer"></a><a id="officialFuel" target="_blank" rel="noopener noreferrer" hidden>燃料費調整単価（公式）</a></div>
 <small id="officialHelp" aria-live="polite"></small>
-<button type="button" id="officialApplyCompany" hidden style="margin-top:8px">表示中の会社を買電先に使う</button>
 </div>
 <div id="officialFallback" hidden>
 <p>見つからなくても、会社名の手入力と請求実績で試算を続けられます。</p>
@@ -200,10 +206,25 @@ if(typeof document !== 'undefined'){
    ['主な新電力・地域新電力',["K087","K899","K960","K031","K022","K405"]],
    ['その他の登録事業者',[...sourceByCode.keys()].filter(code=>!Object.hasOwn(officialSources,code))],
  ];
+ let confirmedCompany='';
+ function companyConfirmed(){
+   return window.parent===window||Boolean(official.value&&confirmedCompany===official.value);
+ }
+ function paintCompanyConfirmation(message){
+   const candidate=registered.some(row=>row[0]===official.value);
+   const missing=window.parent!==window&&candidate&&!companyConfirmed();
+   const button=el('officialApplyCompany'), status=el('officialApplyStatus');
+   button.hidden=!missing;
+   button.classList.toggle('attention',missing);
+   status.toggleAttribute('data-missing',missing);
+   if(typeof message==='string') status.textContent=message;
+   else status.textContent=missing?'未反映：次へ進む前に買電先に反映してください。'
+      : window.parent!==window&&candidate?'契約電力会社（買電先）に反映済みです。':'';
+ }
  function showOfficialSource(){
    const company=sourceByCode.get(official.value);
    el('officialChoice').hidden=!company;
-   el('officialApplyCompany').hidden=window.parent===window||!registered.some(row=>row[0]===official.value);
+   paintCompanyConfirmation();
    const fallbackVisible=company?!officialSources[official.value]?.[2]:official.disabled;
    el('officialFallback').hidden=!fallbackVisible;
    showPilotForBrand(official.value);
@@ -322,7 +343,7 @@ if(typeof document !== 'undefined'){
   const fuel=el('fuel').value===''?p.fuel.unit:sen('fuel');
   const r=canUse?calculate(el('plan').value,Number(el('amps').value),use,fuel,sen('levy'),sen('island')):null;
   text('islandTotal',r?.island);
-  for (const btn of el('inputs').querySelectorAll('button[data-side]')) btn.disabled=r?.total==null;
+  for (const btn of el('inputs').querySelectorAll('button[data-side]')) btn.disabled=r?.total==null||!companyConfirmed();
   text('base',r?.base);text('energy',r?.energy);text('fuelTotal',r?.adjustment);text('levyTotal',r?.surcharge);
   el('total').textContent=r?.total==null?'—':Math.round(r.total/100).toLocaleString('ja-JP')+' 円';
   el('unit').textContent=r?.total==null?'—':(r.total/100/use).toFixed(1)+' 円/kWh';
@@ -334,7 +355,7 @@ if(typeof document !== 'undefined'){
  setOfficialChoices();
  el('inputs').addEventListener('click',e=>{
   const side=e.target.closest('button[data-side]')?.dataset.side;
-  if(!side||!pilotPlansByBrand[pilotBrand]?.includes(el('plan').value)) return;
+  if(!side||!companyConfirmed()||!pilotPlansByBrand[pilotBrand]?.includes(el('plan').value)) return;
   const values={plan:el('plan').value,side,amps:Number(el('amps').value),kwh:value('kwh'),fuel:value('fuel'),levy:value('levy'),island:value('island')};
   if (window.parent!==window) {
     el('transfer').textContent='本体に反映しています…';
@@ -348,13 +369,22 @@ if(typeof document !== 'undefined'){
  });
  window.addEventListener('message',e=>{
   if(e.source!==window.parent||e.origin!==location.origin) return;
+  if(e.data?.type==='jibunden-retailer-company-context'){
+    confirmedCompany=typeof e.data.code==='string'?e.data.code:'';
+    paintCompanyConfirmation(); draw();
+    return;
+  }
   if(e.data?.type==='jibunden-retailer-company-result'){
-    if(e.data.code===official.value) el('officialApplyStatus').textContent=e.data.message||'';
+    if(e.data.ok===true) confirmedCompany=e.data.code;
+    if(e.data.code===official.value) paintCompanyConfirmation(e.data.message||'');
+    else paintCompanyConfirmation();
+    draw();
     return;
   }
   if(e.data?.type!=='jibunden-retailer-result') return;
   if(!pilotBrand) return;
   el('transfer').textContent=e.data.message||'条件を反映できません。入力内容を確認してください。';
  });
+ if(window.parent!==window) window.parent.postMessage({type:'jibunden-retailer-request-company-context'},location.origin);
 }
 </script></body></html>
