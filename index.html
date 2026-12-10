@@ -2124,6 +2124,8 @@ function renderRetailerSuggestions() {
     option.setAttribute('aria-selected','false');
     option.textContent=name;
     option.style.cssText='padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--border)';
+    // Keep input focus until a mouse selection commits; touch scrolling remains native.
+    option.addEventListener('mousedown',event=>event.preventDefault());
     option.addEventListener('click',()=>chooseRetailer(name));
     list.append(option);
   });
@@ -2381,6 +2383,26 @@ function setupRetailerTrial() {
     if(event.data?.type==='jibunden-retailer-frame-height') {
       const h=event.data.height;
       if(sources.open&&Number.isInteger(h)&&h>=140&&h<=3600) iframe.style.height=h+'px';
+      return;
+    }
+    if(event.data?.type==='jibunden-retailer-select-company') {
+      if(!sources.open) return;
+      const code=event.data.code;
+      if(typeof code!=='string'||!/^K\d{3,}$/.test(code)) return;
+      const row=(globalThis.JibundenRetailerMaster?.rows||[]).find(r=>r[0]===code);
+      const name=row&&(row[2]||row[1]);
+      if(!name) {
+        status.textContent='買電先を反映できませんでした。会社名を直接入力してください。';
+        return;
+      }
+      sources.open=false;
+      chooseRetailer(name);
+      const input=document.getElementById('utility-company');
+      input.focus();
+      closeRetailerSuggestions();
+      document.getElementById('retailer-manual-choice').hidden=true;
+      input.scrollIntoView?.({block:'center'});
+      status.textContent='買電先に「'+name+'」を反映しました。供給エリアと料金プランは変更していません。';
       return;
     }
     if(event.data?.type==='jibunden-retailer-fallback') {
