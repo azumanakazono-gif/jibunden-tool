@@ -140,7 +140,8 @@ def build(ret, plan, as_at):
                     or r["供給エリア"] not in REGIONS
                     or not safe_text(r["プラン名"], 100)):
                 raise ValueError("invalid reference-only plan")
-            official_source(r["公式出典URL"], {"www.au.com", "www.eneos-power.co.jp"})
+            official_source(r["公式出典URL"], {"www.au.com", "www.eneos-power.co.jp", "www.yame-e.co.jp",
+                                                 "energy.rakuten.co.jp", "looop-denki.com", "denki.idemitsu.com"})
             continue
         if plan_id.startswith("master:"):
             if plan_id in profiles:
