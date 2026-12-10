@@ -271,3 +271,32 @@ test('payment-options uses the proposal post-FIT assumption and does not reinter
  c._saleMode='manual';
  assert.equal(c.getCumulativeSaleIncomeYen(20),480000);
 });
+
+
+test('DB tariff history preserves both plans, zero adjustments, manual ratios, and does not inherit another record',()=>{
+ const vals={'kyuden-plan':'tepco_yorutoku_8','post-kyuden-plan':'tepco_yorutoku_12',
+   'tepco-version':'oct2026','tepco-pre-fuel':'0','tepco-post-fuel':'-3.15','tepco-post-night':'71'};
+ const c=vm.createContext({document:{getElementById:id=>({value:vals[id]??''})},
+   mkwhManualEdited:true,isBeforeCustomRatio:false,beforeCustomRatios:null,isCustomRatio:true,customRatios:{day:.15,living:.30,ngt:.55},
+   _prePlanUserChanged:true,_postPlanUserChanged:true,isAfterSlidersDirty:true,
+   tepcoAdjustmentReviews:{},tepcoFields:['version','pre-fuel','post-fuel','post-night']});
+ for(const n of ['saveTariffInputs','tariffFieldsForRestore'])vm.runInContext(extract(html,n),c);
+ const data={}; c.saveTariffInputs(data);
+ const dbRow=JSON.stringify(data);
+ const restored=c.tariffFieldsForRestore(JSON.parse(dbRow));
+ assert.equal(restored.kyudenPlan,'tepco_yorutoku_8');
+ assert.equal(restored.postKyudenPlan,'tepco_yorutoku_12');
+ assert.equal(restored.tepcoSettings['pre-fuel'],'0');
+ assert.equal(restored.tepcoSettings['post-fuel'],'-3.15');
+ assert.equal(restored.tepcoSettings['post-night'],'71');
+ assert.equal(restored.tariffCards.after.ratios.ngt,.55);
+ assert.equal(restored.tariffCards.usageManual,true);
+ assert.equal(restored.tariffCards.after.manual,true);
+ const old=c.tariffFieldsForRestore({kyudenPlan:'kyushu_juuryo_c',juuryoKva:'12'});
+ assert.equal(old.postKyudenPlan,'');
+ assert.equal(old.tepcoSettings['pre-fuel'],undefined);
+ assert.equal(old.juuryoKva,'12');
+ const saveCustomer=extract(html,'saveCustomer');
+ assert.match(saveCustomer,/const entry = \{\s*\.\.\.base,/);
+ assert.doesNotMatch(saveCustomer,/postKyudenPlan:\s*data\.postKyudenPlan|tepcoSettings:\s*data\.tepcoSettings/);
+});

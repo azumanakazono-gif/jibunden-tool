@@ -3746,6 +3746,71 @@ function updatePkgSummaryPv() {
   }
 }
 
+// Versioned inputs for the existing history record (local and GAS json_data).
+// Save the two cards together so restoring a plan cannot replace the other side.
+function saveTariffInputs(data) {
+  const read=id=>document.getElementById(id).value;
+  data.kyudenPlan=read('kyuden-plan');
+  data.postKyudenPlan=read('post-kyuden-plan');
+  data.tepcoSettings=Object.fromEntries(tepcoFields.map(key=>[key,read('tepco-'+key)]));
+  data.tepcoSettings.adjustmentReviews={...tepcoAdjustmentReviews};
+  data.utilityCompany=read('utility-company');
+  data.juuryoAmp=read('juuryo-amp');
+  data.juuryoKva=read('juuryo-kva');
+  data.tariffCards={
+    version:1, usageManual:mkwhManualEdited,
+    before:{plan:data.kyudenPlan, ratios:isBeforeCustomRatio?{...beforeCustomRatios}:null, changed:_prePlanUserChanged},
+    after:{plan:data.postKyudenPlan, ratios:isCustomRatio?{...customRatios}:null, changed:_postPlanUserChanged, manual:isAfterSlidersDirty}
+  };
+}
+function tariffFieldsForRestore(record) {
+  const cards=record.tariffCards?.version===1 ? record.tariffCards : null;
+  return {
+    tariffCards:cards,
+    kyudenPlan:cards?.before?.plan ?? record.kyudenPlan ?? '',
+    postKyudenPlan:cards?.after?.plan ?? record.postKyudenPlan ?? '',
+    tepcoSettings:record.tepcoSettings && typeof record.tepcoSettings==='object' ? record.tepcoSettings : {},
+    utilityCompany:record.utilityCompany ?? '',
+    juuryoAmp:record.juuryoAmp ?? '60',
+    juuryoKva:record.juuryoKva ?? '10',
+    beforeRatios:record.beforeRatios ?? null,
+    afterRatioDay:record.afterRatioDay ?? null, afterRatioHol:record.afterRatioHol ?? null,
+    afterRatioLiving:record.afterRatioLiving ?? null, afterRatioNgt:record.afterRatioNgt ?? null,
+    postFitProvider:record.postFitProvider ?? 'auto', postFitManualUnit:record.postFitManualUnit ?? ''
+  };
+}
+function restoreTariffRatios(data) {
+  const cards=data.tariffCards;
+  const tariffKeys={
+    kyushu_denka_night:['day','hol','living','ngt'],
+    kyushu_ohisama:['ohisama','peak','ngt'],
+    kyushu_kiji:['day','living','ngt']
+  };
+  const ratios=(values,keys) => {
+    if (!values || !keys || !keys.every(k=>Number.isFinite(values[k])&&values[k]>=0&&values[k]<=1)) return null;
+    const labels=['カスタム','月次実績','導入前と同期中'];
+    return {...Object.fromEntries(keys.map(k=>[k,values[k]])),label:labels.includes(values.label)?values.label:'カスタム'};
+  };
+  const legacyPercent = value => value == null || value==='' ? undefined : Number(value)/100;
+  const pre=data.kyudenPlan,post=data.postKyudenPlan;
+  const prefix={kyushu_denka_night:'bdn',kyushu_ohisama:'boh',kyushu_kiji:'bkj'}[pre];
+  const beforeLegacy=prefix && Object.fromEntries(tariffKeys[pre].map(k=>[k,legacyPercent(data.beforeRatios?.[prefix+'-'+k])]));
+  const afterLegacy=post==='kyushu_denka_night' ? Object.fromEntries(['day','hol','living','ngt'].map(k=>[k,legacyPercent(data['afterRatio'+k[0].toUpperCase()+k.slice(1)])])) : null;
+  beforeCustomRatios=ratios(cards ? cards.before?.ratios : beforeLegacy,tariffKeys[pre]);
+  customRatios=ratios(cards ? cards.after?.ratios : afterLegacy,tariffKeys[post]);
+  isBeforeCustomRatio=!!beforeCustomRatios;
+  isCustomRatio=!!customRatios;
+  isAfterSlidersDirty=!!customRatios && (!cards || cards.after?.manual===true);
+  _prePlanUserChanged=cards?.before?.changed===true;
+  _postPlanUserChanged=cards?.after?.changed===true;
+  _beforeRatioPanelPlan=null;
+  _ratioPanelPlan=null;
+  updateBeforeRatioPanel();
+  updateRatioPanel();
+  _updateBeforePanelVisibility();
+  updateBeforeRatioStyleStatus();
+  updateRatioStyleStatus();
+}
 function saveFormToData(data) {
   data.cn = document.getElementById('cn').value;
   data.fmSelect = document.getElementById('fm').value;
@@ -3756,11 +3821,7 @@ function saveFormToData(data) {
   TAB_FIELDS.forEach(id => { data[id] = parseFloat(document.getElementById(id).value)||0; });
   data.le = document.getElementById('le').checked;
   data.selectedPlan = selectedPlan;
-  data.kyudenPlan     = document.getElementById('kyuden-plan').value;
-  data.postKyudenPlan = document.getElementById('post-kyuden-plan').value;
-  data.tepcoSettings = Object.fromEntries(tepcoFields.map(key=>[key,document.getElementById('tepco-'+key).value]));
-  data.tepcoSettings.adjustmentReviews = {...tepcoAdjustmentReviews};
-  data.utilityCompany = document.getElementById('utility-company').value;
+  saveTariffInputs(data);
   data.lp = parseFloat(document.getElementById('lp').value)||0;
   data.ly = parseFloat(document.getElementById('ly').value)||15;
   data.loanMethod = loanMethod;
@@ -3827,6 +3888,8 @@ function autoSaveImmediate() {
 }
 
 function loadDataToForm(data) {
+  data={...data,...tariffFieldsForRestore(data)};
+  mkwhManualEdited=data.tariffCards?.usageManual===true;
   bcManualEdited = false;
   dcSoManualEdited = !!data.dcSoManualEdited;
   _updateBcManualUI();
@@ -3840,7 +3903,10 @@ function loadDataToForm(data) {
   TAB_FIELDS.forEach(id => { const el=document.getElementById(id); if(el && data[id]!==undefined) el.value=data[id]; });
   document.getElementById('le').checked = data.le || false;
   document.getElementById('kyuden-plan').value = data.kyudenPlan || '';
-  document.getElementById('post-kyuden-plan').value = data.postKyudenPlan || 'kyushu_denka_night';
+  document.getElementById('post-kyuden-plan').value = data.postKyudenPlan;
+  document.getElementById('juuryo-amp').value = data.juuryoAmp;
+  document.getElementById('juuryo-kva').value = data.juuryoKva;
+  restoreTariffRatios(data);
   for (const key of tepcoFields) {
     const el=document.getElementById('tepco-'+key);
     el.value = data.tepcoSettings?.[key] ?? (key==='version'?'nov2026':key.endsWith('-amp')?'30':key.endsWith('-kva')?'6':key.endsWith('-night')?'25':key.endsWith('-kw')?'3':'');
@@ -3982,47 +4048,20 @@ function loadDataToForm(data) {
   const _aiEl = document.getElementById('ai-comment-text');
   _aiEl.value = data.aiClosingComment || '';
   autoResizeAIComment();
-  // 導入前 電気料金プラン関連を復元し、変更イベントを発火
-  // （プラン変更イベントは契約アンペア・比率をリセットするため、プラン→契約→比率の順で適用）
-  const _fire = (el, types) => types.forEach(t => el.dispatchEvent(new Event(t, { bubbles: true })));
-  if (data.kyudenPlan !== undefined) {
-    const _prevPreChanged = _prePlanUserChanged;
-    const _kpEl = document.getElementById('kyuden-plan');
-    _kpEl.value = data.kyudenPlan || '';
-    _fire(_kpEl, ['change']);
-    _prePlanUserChanged = _prevPreChanged; // 読込による発火はユーザー変更扱いにしない
+  // Restore without change events: interactive plan changes intentionally reset or match the other card.
+  document.getElementById('kyuden-plan').value=data.kyudenPlan;
+  document.getElementById('post-kyuden-plan').value=data.postKyudenPlan;
+  document.getElementById('juuryo-kva').value=data.juuryoKva;
+  if (data.tariffCards) {
+    if (data.mb!=null) document.getElementById('mb').value=data.mb;
+    if (data.mkwh!=null) document.getElementById('mkwh').value=data.mkwh;
+    mkwhManualEdited=data.tariffCards.usageManual===true;
   }
-  const _ampEl = document.getElementById('juuryo-amp');
-  if (_ampEl && data.juuryoAmp != null && data.juuryoAmp !== '') { _ampEl.value = data.juuryoAmp; _fire(_ampEl, ['change']); }
-  const _kvaEl = document.getElementById('juuryo-kva');
-  if (_kvaEl && data.juuryoKva != null && data.juuryoKva !== '') { _kvaEl.value = data.juuryoKva; _fire(_kvaEl, ['input', 'change']); }
-  if (data.beforeRatios) {
-    let _lastBr = null;
-    Object.entries(data.beforeRatios).forEach(([id, v]) => {
-      const el = document.getElementById(`r-${id}`);
-      if (!el || v == null || v === '') return;
-      el.value = v;
-      const sl = document.getElementById(`r-${id}-sl`);
-      if (sl) sl.value = v;
-      _lastBr = el;
-    });
-    if (_lastBr) _fire(_lastBr, ['input', 'change']);
-  }
-  // 導入後 時間帯別使用比率（平日デイタイム／休日／平日朝夕／夜間）を復元し、変更イベントを発火
-  const _afterRatios = { day: data.afterRatioDay, hol: data.afterRatioHol, living: data.afterRatioLiving, ngt: data.afterRatioNgt };
-  if (Object.values(_afterRatios).some(v => v != null && v !== '')) {
-    if (!document.getElementById('r-dn-day')) updateRatioPanel();
-    let _lastEl = null;
-    Object.entries(_afterRatios).forEach(([k, v]) => {
-      const el = document.getElementById(`r-dn-${k}`);
-      if (!el || v == null || v === '') return;
-      el.value = v;
-      const sl = document.getElementById(`r-dn-${k}-sl`);
-      if (sl) sl.value = v;
-      _lastEl = el;
-    });
-    if (_lastEl) _fire(_lastEl, ['input', 'change']);
-  }
+  updateTepcoPanels();
+  restoreTariffRatios(data);
+  updateJuuryoPanel();
+  updatePriceStatus(data);
+  calc();
   updateRealPptxBtnState();
 }
 
@@ -7592,7 +7631,7 @@ function _readMonthlyGrid() {
   return monthly;
 }
 
-function _applyMonthlyData(monthly) {
+function _applyMonthlyData(monthly, afterRestore, stillCurrent = () => true) {
   const hasData = Array.isArray(monthly) && monthly.some(m => m && (m.bill || m.kwh || m.tou0 || m.tou1 || m.tou2));
   if (!hasData) {
     // 別データ読込時に前の月別値が残らないようクリア（グリッド構築済みの場合のみ）
@@ -7600,10 +7639,12 @@ function _applyMonthlyData(monthly) {
       document.querySelectorAll('#monthly-grid input').forEach(el => { el.value = ''; });
       onMonthlyInput();
     }
+    afterRestore?.();
     return;
   }
   if (!monthlyDetailOpen) toggleMonthlyDetail();
   setTimeout(() => {
+    if (!stillCurrent()) return;
     monthly.forEach((m, i) => {
       const bEl  = document.getElementById(`m-bill-${i}`);
       const kEl  = document.getElementById(`m-kwh-${i}`);
@@ -7618,6 +7659,7 @@ function _applyMonthlyData(monthly) {
       if (m.tou0 || m.tou1 || m.tou2) onMonthlyTouInput(i);
     });
     onMonthlyInput();
+    afterRestore?.();
   }, 0);
 }
 
@@ -7874,25 +7916,8 @@ function saveCustomer(paymentPlanOverride = null) {
         lifeStyle: data.ls,
         systemDesignSolarOnly: base.systemDesignSolarOnly || null,
         systemDesignSolarAndBattery: base.systemDesignSolarAndBattery || null,
-        // 導入前 電気料金プラン関連（プラン／契約アンペア・容量／時間帯別比率）
-        kyudenPlan: document.getElementById('kyuden-plan')?.value ?? base.kyudenPlan ?? '',
-        postKyudenPlan: data.postKyudenPlan,
-        tepcoSettings: data.tepcoSettings,
-        juuryoAmp:  document.getElementById('juuryo-amp')?.value  ?? base.juuryoAmp  ?? null,
-        juuryoKva:  document.getElementById('juuryo-kva')?.value  ?? base.juuryoKva  ?? null,
-        beforeRatios: (() => {
-            const r = {};
-            ['bdn','boh','bkj'].forEach(px => ['day','hol','living','ngt','ohisama','peak'].forEach(k => {
-                const el = document.getElementById(`r-${px}-${k}`);
-                if (el) r[`${px}-${k}`] = el.value;
-            }));
-            return Object.keys(r).length ? r : (base.beforeRatios || null);
-        })(),
-        // 導入後 時間帯別使用比率（平日デイタイム／休日／平日朝夕／夜間）
-        afterRatioDay:    document.getElementById('r-dn-day')?.value    ?? base.afterRatioDay    ?? null,
-        afterRatioHol:    document.getElementById('r-dn-hol')?.value    ?? base.afterRatioHol    ?? null,
-        afterRatioLiving: document.getElementById('r-dn-living')?.value ?? base.afterRatioLiving ?? null,
-        afterRatioNgt:    document.getElementById('r-dn-ngt')?.value    ?? base.afterRatioNgt    ?? null,
+        // Both pricing cards are included in ...base from saveFormToData.
+        // Do not overwrite those fields with an absent property from the display-only object.
         // AIクロージングコメント（画面の最新値を優先）
         aiClosingComment: document.getElementById('ai-comment-text')?.value ?? base.aiClosingComment ?? '',
         // 導入手段ページで登録した条件を既存データ更新時も保持
@@ -7964,7 +7989,10 @@ function loadCustomer(id) {
   setFormData(entry);
   document.getElementById('daytime-rate-disp').textContent = '';
   showSection('form');
-  toast((entry.cn || entry.customerName || 'データ') + 'を読み込みました');
+  const tariff=tariffFieldsForRestore(entry);
+  const missing=!tariff.postKyudenPlan || ([tariff.kyudenPlan,tariff.postKyudenPlan].some(hasTepco)
+    && !('version' in tariff.tepcoSettings));
+  toast(missing?'履歴を読み込みました。未保存の料金カード項目を確認してください。':(entry.cn||entry.customerName||'データ')+'を読み込みました');
 }
 
 function deleteHistory(id, e) {
@@ -9104,7 +9132,9 @@ function _syncPaymentOptionsLS(d) {
   }));
 }
 
+let _tariffRestoreSeq=0;
 function setFormData(data) {
+  const restoreSeq=++_tariffRestoreSeq;
   if (data.paymentOptions) {
     const po = data.paymentOptions;
     if (po.interestRate != null) po.lr  = po.interestRate;
@@ -9113,9 +9143,16 @@ function setFormData(data) {
     if (po.loanAmount   != null) po.la2 = po.loanAmount;
     Object.assign(data, po);
   }
-  Object.assign(custData, data);
+  const tariff=tariffFieldsForRestore(data);
+  // An older record with missing fields must not inherit values from the previous customer.
+  Object.assign(custData,data,tariff);
   loadDataToForm(custData);
-  _applyMonthlyData(data.monthly);
+  _applyMonthlyData(data.monthly, () => {
+    if (custData.tariffCards===tariff.tariffCards && tariff.tariffCards) {
+      restoreTariffRatios(tariff);
+      calc();
+    }
+  }, () => restoreSeq===_tariffRestoreSeq);
   calc();
   _syncPaymentOptionsLS(custData);
   // 読込中の入力イベントで clearAIComment が走るため、AIコメントを最後に再セット
@@ -9131,7 +9168,11 @@ function setFormData(data) {
 
 function exportFormData() {
   if (!ensureCurrentUser(exportFormData)) return;
-  if (!saveCustomer()) return; // 担当者未設定などで保存できない場合は書き出しも中止
+  const saved=saveCustomer();
+  if (!saved) return; // 担当者未設定などで保存できない場合は書き出しも中止
+  saved._sheetSync?.then(ok=>{
+    if (!ok) toast('この端末には保存済みですが、クラウドDBへの同期は未完了です。通信を確認して再度保存してください。','error');
+  });
   const data = getFormData();
   const json = JSON.stringify(data, null, 2);
   const blob = new Blob([json], { type: 'application/json' });
