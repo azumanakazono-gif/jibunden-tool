@@ -9020,7 +9020,7 @@ async function generatePPTX(mode) {
       sl.addText([
         {text:"✅  ",options:{fontSize:14}},
         {text:`じぶん電気の発電コストは約${m.costPerKWh}円/kWh。`,options:{color:C.darkGreen,fontSize:13}},
-        {text:`電力会社の${cfg.currentUnitPrice}円より${Math.round(cfg.currentUnitPrice - m.costPerKWh)}円/kWh安く、売電より自家消費がおトク！`,options:{bold:true,color:C.midGreen,fontSize:13}},
+        {text:`電力会社の${cfg.currentUnitPrice.toFixed(1)}円より${Math.round(cfg.currentUnitPrice - m.costPerKWh)}円/kWh安く、売電より自家消費がおトク！`,options:{bold:true,color:C.midGreen,fontSize:13}},
       ],{x:0.5,y:4.62,w:9.0,h:0.65,fontFace:"Meiryo",valign:"middle"});
       if (fitInfoC.note) sl.addText(fitInfoC.note,{x:0.4,y:5.33,w:8.2,h:0.20,fontSize:8,color:C.gray,fontFace:"Meiryo",margin:0,valign:"middle",fit:"shrink"});
     }
