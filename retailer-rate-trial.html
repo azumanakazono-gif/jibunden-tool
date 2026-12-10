@@ -2,69 +2,391 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>じぶん電気｜買電料金の試験計算</title>
+<title>じぶん電気｜公式料金表へのリンク・試算の前提</title>
 <style>
-*{box-sizing:border-box} body{background:#f1f7f4;color:#172b23;font:16px/1.6 system-ui,sans-serif;margin:0} main{max-width:740px;margin:32px auto;padding:0 16px} h1{font-size:1.55rem} h2{font-size:1.15rem} .trial{font-weight:bold;color:#27664e} form,section{background:white;border:1px solid #cbddd3;border-radius:14px;padding:20px;margin-block:14px} label{display:block;font-weight:bold;margin-block:10px} select,input{font:inherit;width:100%;margin-top:4px;padding:7px;border:1px solid #80968a;border-radius:5px;background:#fff;color:inherit} .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px} dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px} dd{margin:0;text-align:right} strong{font-size:1.3rem} .warn{color:#77460c} small{display:block} a{color:#135f84}
+[hidden]{display:none!important} *{box-sizing:border-box} body{background:#f1f7f4;color:#172b23;font:16px/1.6 system-ui,sans-serif;margin:0} main{max-width:740px;margin:32px auto;padding:0 16px} h1{font-size:1.55rem} h2{font-size:1.15rem} .trial{font-weight:bold;color:#27664e} form,section{background:white;border:1px solid #cbddd3;border-radius:14px;padding:20px;margin-block:14px} label{display:block;font-weight:bold;margin-block:10px} select,input{font:inherit;width:100%;margin-top:4px;padding:7px;border:1px solid #80968a;border-radius:5px;background:#fff;color:inherit} .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px} dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px} dd{margin:0;text-align:right} strong{font-size:1.3rem} .warn{color:#77460c} small{display:block} a{color:#135f84}
+.embedded main{max-width:none;margin:0 auto;padding:4px 8px 8px}
+.source-choice{background:#f7fbf8;border:1px solid #cbddd3;border-radius:10px;padding:12px;margin-top:10px}
+.source-badge{display:inline-block;border-radius:5px;background:#e9f3ed;color:#245442;padding:2px 8px;font-size:.8rem;font-weight:700}
+.source-links{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0}.source-links a{font-weight:700}
+#officialApplyCompany{display:block;width:100%;font:inherit;font-weight:800;padding:12px 10px;border:2px solid #174c31;border-radius:8px;background:#155c38;color:#fff;cursor:pointer;margin:6px 0}
+#officialApplyCompany:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+#officialApplyCompany.attention{animation:company-pulse .9s ease-out 2}
+@keyframes company-pulse{50%{box-shadow:0 0 0 5px #a0d5ad}}
+@media(prefers-reduced-motion:reduce){#officialApplyCompany.attention{animation:none}}
+#officialApplyStatus[data-missing]{font-weight:750;color:#8c2f14;margin-top:8px}
+@media(max-width:480px){main{margin:12px auto;padding:0 10px}form,section{padding:13px}}
 </style></head>
 <body><main>
-<p class="trial">じぶん電気｜確認用</p><h1>auでんき・ENEOSでんきの月額試算</h1>
-<p>九州・関東の標準プラン4件を試せます。請求書の確定額ではなく、提案前に条件を確認するための試算です。保存・提案書出力は行いません。</p>
+<p class="trial">じぶん電気｜買電料金の確認</p><h1>公式料金表へのリンク・試算の前提</h1>
+<section aria-labelledby="officialHeading">
+<h2 id="officialHeading">電力会社別の公式料金表</h2>
+<p>請求書にある<strong style="font-size:inherit">契約電力会社（買電先）</strong>を選び、契約プランと対象月をご確認ください。公式リンクがあっても、自動計算の対象とは限りません。</p>
+<label for="officialSearch">会社名で検索</label>
+<input id="officialSearch" type="search" autocomplete="off" placeholder="例：九電、東京電力、やめのでんき">
+<label for="officialCompany">電力会社マスターの登録先</label><select id="officialCompany"></select>
+<small id="officialCount" role="status"></small>
+<small id="officialAutoApplyHint" hidden>候補から会社を選ぶと、本体の「契約電力会社（買電先）」にも反映します。供給エリア・料金プランは変えません。</small>
+<small id="officialApplyStatus" role="status"></small>
+<button type="button" id="officialApplyCompany" hidden>この会社を買電先に反映する</button>
+<div class="source-choice" id="officialChoice">
+<span id="officialMode" class="source-badge"></span>
+<div class="source-links"><a id="officialRate" target="_blank" rel="noopener noreferrer"></a><a id="officialFuel" target="_blank" rel="noopener noreferrer" hidden>燃料費調整単価（公式）</a></div>
+<small id="officialHelp" aria-live="polite"></small>
+</div>
+<div id="officialFallback" hidden>
+<p>見つからなくても、会社名の手入力と請求実績で試算を続けられます。</p>
+<div id="officialFallbackActions" hidden>
+<button type="button" data-fallback="company">会社名を手入力する</button>
+<button type="button" data-fallback="bill">請求実績で試算する</button>
+</div>
+<a id="officialFallbackMain" href="./?retailerTrial=1#rate-fallback" hidden>じぶん電気の入力画面へ</a>
+</div>
+<p id="officialTrialJump" hidden><a href="#trialCalculator" id="officialTrialLink">選んだ会社の試験計算へ</a></p>
+</section>
+<div id="trialCalculator" hidden>
+<h2 id="trialCalculatorTitle">新電力の試験計算</h2>
+<p>九州・関東の対象プランで試算します。請求書の確定額ではなく、提案前の確認用です。保存・提案書出力は行いません。</p>
 <form id="inputs">
-<label>電力会社・供給エリア<select id="plan"></select></label>
+<label>試算する新電力プラン・供給エリア<select id="plan"></select></label>
 <div class="cols"><label>契約アンペア<select id="amps"></select></label>
-<label>月間使用量（kWh）<input type="number" id="kwh" value="300" min="1" max="20000" step="1"></label></div>
-<div class="cols"><label>燃料費調整（税込 円/kWh）<input type="number" id="fuel" step=".01"><small id="fuelNote"></small></label>
-<label>再エネ賦課金（円/kWh）<input type="number" id="levy" value="4.18" step=".01" min="0"><small>2026年度の参考値。対象月の明細をご確認ください。</small></label></div>
+<label>月間使用量（kWh）<input type="number" id="kwh" value="300" min="1" max="5000" step="1"></label></div>
+<div class="cols"><label>燃料費調整（税込 円/kWh）<input type="number" id="fuel" min="-100" max="100" step=".01"><small id="fuelNote"></small></label>
+<label>再エネ賦課金（円/kWh）<input type="number" id="levy" value="4.18" step=".01" min="0" max="100"><small>2026年度の参考値。対象月の明細をご確認ください。</small></label></div>
+<label id="islandWrap" hidden>離島ユニバーサルサービス調整（円/kWh）<input type="number" id="island" min="-100" max="100" step=".01"><small>空欄は公表値。</small></label>
+<button type="button" data-side="pre">導入前に反映</button> <button type="button" data-side="both">導入前・導入後に反映</button>
+<p id="transfer" role="status"></p>
+<small>電力会社・供給エリアと選んだ側の料金条件を試験モードへ反映します。入力済みの請求実績は優先されます。</small>
 </form>
 <section aria-live="polite"><h2>試算結果</h2>
-<dl><dt>基本料金（税込参考）</dt><dd id="base">—</dd><dt>段階従量料金（税込参考）</dt><dd id="energy">—</dd><dt>燃料費調整額</dt><dd id="fuelTotal">—</dd><dt>再エネ賦課金</dt><dd id="levyTotal">—</dd><dt><strong>月額目安</strong></dt><dd><strong id="total">—</strong></dd><dt>平均買電単価</dt><dd id="unit">—</dd></dl>
-<p id="status" class="warn"></p><small id="tierNote"></small><small>税込参考単価による概算。auの税抜合算・各社の請求時の端数処理、ポイント、個別割引、日割り、離島調整は含みません。0kWh・kVA契約・その他プランは対象外です。</small>
+<dl><dt>基本料金（税込参考）</dt><dd id="base">—</dd><dt>段階従量料金（税込参考）</dt><dd id="energy">—</dd><dt>燃料費調整額</dt><dd id="fuelTotal">—</dd><dt id="islandTitle" hidden>離島ユニバーサルサービス調整額</dt><dd id="islandTotal" hidden>—</dd><dt>再エネ賦課金</dt><dd id="levyTotal">—</dd><dt><strong>月額目安</strong></dt><dd><strong id="total">—</strong></dd><dt>平均買電単価</dt><dd id="unit">—</dd></dl>
+<p id="status" class="warn"></p><small id="tierNote"></small><small>税込参考単価による概算。auの税抜合算・各社の請求時の端数処理、ポイント、個別割引、日割りは含みません。0kWh・kVA契約・その他プランは対象外です。</small>
 </section>
-<p><a href="https://www.au.com/energy/denki/merit/plan/">au 公式料金表</a> ／ <a href="https://www.au.com/energy/denki/other/adjust/detail/">au 燃調</a> ／ <a href="https://www.eneos-power.co.jp/denki/contract/pdf/supply_20261101.pdf">ENEOS 公式料金表</a> ／ <a href="https://www.eneos-power.co.jp/fuelcost-denki/">ENEOS 燃調</a></p>
+<p><a href="#officialHeading">公式料金表の一覧に戻る</a></p>
+</div>
 </main>
+<script src="data/retailer-master.js"></script>
+<script src="data/buy-plan-master.js"></script>
 <script type="module">
+const AU_TRIAL_FUEL_SOURCE='https://www.au.com/energy/denki/other/adjust/detail/';
+const ENEOS_TRIAL_FUEL_SOURCE='https://eneospower-co.wjopen.jp/cmsdata/filelib/denki_charge_fuelcost_2701.pdf';
 export const plans = {
-  au_kyushu: {name:'auでんきM（九州）',base:[44168,66253,88337,132506,176675,220844,265013],rates:[1832,2392,2692],fuel:186},
-  au_tokyo: {name:'auでんきM（東京D）',base:[39205,58809,78411,117617,156823,196029,235235],rates:[2984,3644,4053],fuel:-565},
-  eneos_kyushu: {name:'ENEOSでんき 九州V',base:[44124,66187,88248,132372,176496,220620,264744],rates:[1826,2323,2495]},
-  eneos_tokyo: {name:'ENEOSでんき 東京V',base:[39206,58810,78412,117618,156824,196030,235236],rates:[2985,3490,3695]},
+  au_kyushu: {region:"kyushu",retailer:"K087",name:'auでんきM（九州）',base:[44168,66253,88337,132506,176675,220844,265013],rates:[1832,2392,2692],fuel:{unit:186,label:'au 2026年12月利用分（政府支援反映後）',url:AU_TRIAL_FUEL_SOURCE}},
+  au_tokyo: {region:"tepco",retailer:"K003",name:'auでんきM（東京D）',base:[39205,58809,78411,117617,156823,196029,235235],rates:[2984,3644,4053],fuel:{unit:-565,label:'au 2026年12月利用分（政府支援反映後）',url:AU_TRIAL_FUEL_SOURCE}},
+  eneos_kyushu: {region:"kyushu",retailer:"K899",name:'ENEOSでんき 九州V',base:[44124,66187,88248,132372,176496,220620,264744],rates:[1826,2323,2495],fuel:{unit:184,label:'ENEOS 2027年1月分（政府支援反映後）',url:ENEOS_TRIAL_FUEL_SOURCE},island:8},
+  eneos_tokyo: {region:"tepco",retailer:"K899",name:'ENEOSでんき 東京V',base:[39206,58810,78412,117618,156824,196030,235236],rates:[2985,3490,3695],fuel:{unit:-532,label:'ENEOS 2027年1月分（政府支援反映後）',url:ENEOS_TRIAL_FUEL_SOURCE}},
 };
 export const amps = [10,15,20,30,40,50,60];
-export function calculate(id, amp, use, fuel, levy) {
+export function calculate(id, amp, use, fuel, levy, islandOverride) {
   const p=Object.hasOwn(plans,id)?plans[id]:null, ai=amps.indexOf(amp);
-  if(!p||ai<0||!Number.isSafeInteger(use)||use<1||use>20000) return null;
+  if(!p||ai<0||!Number.isSafeInteger(use)||use<1||use>5000) return null;
+  const island=p.island===undefined?0:islandOverride??p.island;
+  if(!Number.isSafeInteger(island)||Math.abs(island)>10000) return null;
   const base=p.base[ai];
   const energy=Math.min(use,120)*p.rates[0]+Math.max(0,Math.min(use,300)-120)*p.rates[1]+Math.max(0,use-300)*p.rates[2];
   const adjustment=Number.isSafeInteger(fuel)&&Math.abs(fuel)<=10000 ? fuel*use : null;
   const surcharge=Number.isSafeInteger(levy)&&levy>=0&&levy<=10000 ? levy*use : null;
-  const sum=adjustment===null||surcharge===null?null:base+energy+adjustment+surcharge;
-  return {base,energy,adjustment,surcharge,total:sum!==null&&sum>=0?sum:null};
+  const sum=adjustment===null||surcharge===null||p.rates.some(rate=>rate+fuel+levy+island<0)?null:base+energy+adjustment+surcharge+island*use;
+  return {base,energy,adjustment,surcharge,island:p.island===undefined?null:island*use,total:sum!==null&&sum>=0?sum:null};
 }
+
+const officialSources = {
+ "K009": [
+  "九州電力",
+  "https://customer.kyuden.co.jp/ja/electricity/home-plan.html",
+  "本体で対象プランを試算",
+  "本体の「送配電事業者（供給エリア）」で九州を選び、「契約電力会社（買電先）」を九州電力に設定。導入前・導入後それぞれの買電プラン欄で、従量電灯B/C、電化でナイト・セレクトなど契約に合うものを選んでください。",
+  "https://customer.kyuden.co.jp/ja/electricity/system/adjustment-past-etc.html"
+ ],
+ "K003": [
+  "東京電力エナジーパートナー",
+  "https://www.tepco.co.jp/ep/private/plan/",
+  "本体で対象プランを試算",
+  "本体で供給エリアと契約先を指定し、導入前・導入後の買電プラン欄から選択。関東の従量電灯B/C、スタンダード、夜トク8／12などの対応プランを試算できます。",
+  "https://www.tepco.co.jp/ep/private/fuelcost2/newlist/index-j.html"
+ ],
+ "K001": [
+  "北海道電力",
+  "https://www.hepco.co.jp/home/price/ratemenu/ratemenu.html"
+ ],
+ "K002": [
+  "東北電力",
+  "https://www.tohoku-epco.co.jp/dprivate/plan/home/"
+ ],
+ "K004": [
+  "中部電力ミライズ",
+  "https://miraiz.chuden.co.jp/home/electric/menu/"
+ ],
+ "K005": [
+  "北陸電力",
+  "https://www.rikuden.co.jp/ryokinmenu/"
+ ],
+ "K006": [
+  "関西電力",
+  "https://kepco.jp/ryokin/menu/"
+ ],
+ "K007": [
+  "中国電力",
+  "https://www.energia-support.com/pricemenu/household.html"
+ ],
+ "K008": [
+  "四国電力",
+  "https://www.yonden.co.jp/customer/price/plan/"
+ ],
+ "K010": [
+  "沖縄電力",
+  "https://www.okiden.co.jp/individual/price-menu/index.html"
+ ],
+ "K087": [
+  "auでんき",
+  "https://www.au.com/energy/denki/merit/plan/",
+  "この画面で一部試算",
+  "九州・東京Dの対象プランは、下の「新電力の試験計算」で設定できます。",
+  "https://www.au.com/energy/denki/other/adjust/detail/"
+ ],
+ "K899": [
+  "ENEOSでんき",
+  "https://www.eneos-power.co.jp/denki/plan/",
+  "この画面で一部試算",
+  "九州V・東京Vは、下の「新電力の試験計算」で設定できます。",
+  "https://www.eneos-power.co.jp/fuelcost-denki/"
+ ],
+ "K960": [
+  "楽天でんき",
+  "https://energy.rakuten.co.jp/electricity/fee/"
+ ],
+ "K031": [
+  "Looopでんき",
+  "https://looop-denki.com/home/menu/plan/"
+ ],
+ "K022": [
+  "idemitsuでんき",
+  "https://denki.idemitsu.com/plan/"
+ ],
+ "K405": [
+  "やめエネルギー（やめのでんき）",
+  "https://www.yame-e.co.jp/information/818/"
+ ]
+};
+// The service brand and the billing operator code are not interchangeable (for example Tokyo D).
+const pilotPlansByBrand = {
+ K087: ['au_kyushu','au_tokyo'],
+ K899: ['eneos_kyushu','eneos_tokyo'],
+};
+const referenceOnly=new URLSearchParams(location.search).get('referenceOnly')==='1';
+const normalizeName = value => String(value??'').normalize('NFKC').toLowerCase()
+ .replace(/\s+/g,'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 
 if(typeof document !== 'undefined'){
  const el=id=>document.getElementById(id);
+ if(window.parent!==window) {
+   document.documentElement.classList.add('embedded');
+   const page=document.querySelector('main');
+   if(page&&typeof ResizeObserver==='function') {
+     const report=()=>{
+       const height=Math.ceil(page.getBoundingClientRect().height)+2;
+       if(height>0) window.parent.postMessage({type:'jibunden-retailer-frame-height',height},location.origin);
+     };
+     new ResizeObserver(report).observe(page);
+     report();
+   }
+ }
+ const official=el('officialCompany'), search=el('officialSearch');
+ const registered=globalThis.JibundenRetailerMaster?.rows||[];
+ const profiles=globalThis.JibundenBuyPlanMaster?.providers||{};
+ const sourceByCode=new Map();
+ for(const [code,name,display,aliases] of registered){
+   sourceByCode.set(code,{name,display,aliases:Array.isArray(aliases)?aliases:[]});
+ }
+ // Keep the verified official links usable even if the public master file is unavailable.
+ for(const [code,[name]] of Object.entries(officialSources)){
+   if(!sourceByCode.has(code)) sourceByCode.set(code,{name,display:name,aliases:[]});
+ }
+ const groups=[
+   ['地域の大手電力会社',["K009","K003","K001","K002","K004","K005","K006","K007","K008","K010"]],
+   ['主な新電力・地域新電力',["K087","K899","K960","K031","K022","K405"]],
+   ['その他の登録事業者',[...sourceByCode.keys()].filter(code=>!Object.hasOwn(officialSources,code))],
+ ];
+ let confirmedCompany='';
+ function companyConfirmed(){
+   return window.parent===window||Boolean(official.value&&confirmedCompany===official.value);
+ }
+ function paintCompanyConfirmation(message){
+   const candidate=registered.some(row=>row[0]===official.value);
+   const missing=window.parent!==window&&candidate&&!companyConfirmed();
+   const button=el('officialApplyCompany'), status=el('officialApplyStatus');
+   button.hidden=!missing;
+   button.classList.toggle('attention',missing);
+   status.toggleAttribute('data-missing',missing);
+   if(typeof message==='string') status.textContent=message;
+   else status.textContent=missing?'未反映：次へ進む前に買電先に反映してください。'
+      : window.parent!==window&&candidate?'契約電力会社（買電先）に反映済みです。':'';
+ }
+ function showOfficialSource(){
+   const company=sourceByCode.get(official.value);
+   el('officialChoice').hidden=!company;
+   paintCompanyConfirmation();
+   const selectedTrialOnly=['K087','K899'].includes(official.value);
+   const fallbackVisible=company?(!officialSources[official.value]?.[2]||(referenceOnly&&selectedTrialOnly)):official.disabled;
+   el('officialFallback').hidden=!fallbackVisible;
+   showPilotForBrand(official.value);
+   if(!company) return;
+   const row=officialSources[official.value],profile=profiles[official.value];
+   const [name,url,mode,help,fuel]=row||[company.display||company.name,profile?.source];
+   const rateLink=el('officialRate'),fuelLink=el('officialFuel');
+   rateLink.hidden=!url;
+   if(url) rateLink.href=url;
+   else rateLink.removeAttribute('href');
+   rateLink.textContent=name+'の公式料金表 ↗';
+   el('officialMode').textContent=referenceOnly&&selectedTrialOnly?'公式参照のみ':mode||(url?'公式参照のみ':'公式料金表は未確認');
+   el('officialHelp').textContent=referenceOnly&&selectedTrialOnly?'通常画面では公式料金表を参照できます。契約の個別料金が未対応の場合は請求実績から試算してください。':help||(url
+     ?'この画面では自動計算しません。本体で「請求書から平均単価算出」を選び、同じ月の電気代と使用量から確認できます。'
+     :'電力会社マスターには登録済みです。家庭向けプランや料金表の出典は未確認です。契約中の料金は請求書でご確認ください。');
+   fuelLink.hidden=!fuel;
+   if(fuel) fuelLink.href=fuel;
+   else fuelLink.removeAttribute('href');
+ }
+ function setOfficialChoices(){
+   const current=official.value, term=normalizeName(search.value);
+   const next=[];
+   let count=0;
+   for(const [label,codes] of groups){
+     const group=document.createElement('optgroup');
+     group.label=label;
+     for(const code of codes){
+       const company=sourceByCode.get(code);
+       if(!company) continue;
+       const known=officialSources[code]?.[0], name=known||company.display||company.name;
+       if(term&&![code,name,company.name,company.display,...company.aliases].some(x=>normalizeName(x).includes(term))) continue;
+       group.append(new Option(name,code));
+       count++;
+     }
+     if(group.childElementCount) next.push(group);
+   }
+   if(term&&count){
+     const prompt=new Option('候補から電力会社を選んでください','');
+     prompt.disabled=true;
+     official.replaceChildren(prompt,...next);
+     official.value='';
+   } else {
+     official.replaceChildren(...next);
+     if([...official.options].some(o=>o.value===current)) official.value=current;
+   }
+   official.disabled=count===0;
+   el('officialApplyStatus').textContent='';
+   el('officialCount').textContent=(count ? count.toLocaleString('ja-JP')+'件を表示' : '該当する会社がありません')
+     +(registered.length?'':'（電力会社マスターを読み込めないため、確認済みの主要会社のみ）');
+   showOfficialSource();
+ }
+ if(window.parent!==window){
+   el('officialFallbackActions').hidden=false;
+   el('officialAutoApplyHint').hidden=false;
+   el('officialApplyCompany').addEventListener('click',applyOfficialCompany);
+   el('officialFallbackActions').addEventListener('click',event=>{
+     const action=event.target.closest('button[data-fallback]')?.dataset.fallback;
+     if(action==='company'||action==='bill')
+       window.parent.postMessage({type:'jibunden-retailer-fallback',action},location.origin);
+   });
+ } else el('officialFallbackMain').hidden=false;
+ function applyOfficialCompany(){
+   if(window.parent===window||!registered.some(row=>row[0]===official.value)) return;
+   window.parent.postMessage({type:'jibunden-retailer-select-company',code:official.value},location.origin);
+ }
+ official.addEventListener('change',()=>{
+   const row=sourceByCode.get(official.value);
+   if(row) search.value=officialSources[official.value]?.[0]||row.display||row.name;
+   el('officialApplyStatus').textContent='';
+   showOfficialSource();
+   applyOfficialCompany();
+ });
+ search.addEventListener('input',setOfficialChoices);
+ let pilotBrand='';
  const yen=new Intl.NumberFormat('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2});
  const text=(id,n)=>{el(id).textContent=n==null?'—':yen.format(n/100)+' 円'};
  const value=id=>{const i=el(id);return i.value!==''&&i.validity.valid?Number(i.value):null};
  const sen=id=>{const n=value(id);return n===null?null:Math.round(n*100)};
+ function showPilotForBrand(brand){
+  const ids=!referenceOnly&&Object.hasOwn(pilotPlansByBrand,brand)?pilotPlansByBrand[brand]:[];
+  const shown=ids.length>0;
+  el('officialTrialJump').hidden=!shown;
+  el('trialCalculator').hidden=!shown;
+  const select=el('plan');
+  if(!shown){
+   if(pilotBrand){ select.replaceChildren(); el('transfer').textContent=''; }
+   pilotBrand='';
+   return;
+  }
+  if(pilotBrand===brand) return;
+  pilotBrand=brand;
+  const label=officialSources[brand][0];
+  el('officialTrialLink').textContent=label+'の試験計算へ';
+  el('trialCalculatorTitle').textContent=label+'の試験計算';
+  select.replaceChildren(...ids.map(id=>new Option(plans[id].name,id)));
+  el('transfer').textContent='';
+  setPlan();
+ }
  function setPlan(){
   const plan=plans[el('plan').value];
-  el('fuel').value=plan.fuel==null?'':(plan.fuel/100).toFixed(2);
-  el('fuelNote').textContent=plan.fuel==null?'対象月・対象エリアの公式の税込単価を入力してください。':'2026年12月利用分・政府支援反映後。別の月に使う際は差し替えてください。';
+  if(!plan||!pilotPlansByBrand[pilotBrand]?.includes(el('plan').value)) return;
+  el('fuel').value='';
+  el('fuel').placeholder=(plan.fuel.unit/100).toFixed(2);
+  el('fuelNote').textContent='空欄は公表値（'+plan.fuel.label+'）。別の月に使う際は明細の単価を入力してください。';
+  el('island').value='';
+  for (const id of ['islandWrap','islandTitle','islandTotal']) el(id).hidden=plan.island===undefined;
+  el('island').placeholder=plan.island===undefined?'':(plan.island/100).toFixed(2);
   el('tierNote').textContent='電力量単価：〜120 / 〜300 / 300超 kWh：'+plan.rates.map(x=>yen.format(x/100)).join(' / ')+' 円/kWh。';
   draw();
  }
  function draw(){
   const use=value('kwh');
-  const r=calculate(el('plan').value,Number(el('amps').value),use,sen('fuel'),sen('levy'));
+  const id=el('plan').value;
+  if(!pilotPlansByBrand[pilotBrand]?.includes(id)) return;
+  const p=plans[id], canUse=['fuel','levy','island'].every(id=>el(id).validity.valid);
+  const fuel=el('fuel').value===''?p.fuel.unit:sen('fuel');
+  const r=canUse?calculate(el('plan').value,Number(el('amps').value),use,fuel,sen('levy'),sen('island')):null;
+  text('islandTotal',r?.island);
+  for (const btn of el('inputs').querySelectorAll('button[data-side]')) btn.disabled=r?.total==null||!companyConfirmed();
   text('base',r?.base);text('energy',r?.energy);text('fuelTotal',r?.adjustment);text('levyTotal',r?.surcharge);
   el('total').textContent=r?.total==null?'—':Math.round(r.total/100).toLocaleString('ja-JP')+' 円';
   el('unit').textContent=r?.total==null?'—':(r.total/100/use).toFixed(1)+' 円/kWh';
-  el('status').textContent=!r?'月間使用量を1〜20,000 kWhの整数で入力してください。':r.total===null?'有効な燃料費調整単価と賦課金が揃うまで月額は表示しません。':'';
+  el('status').textContent=!r?'月間使用量を1〜5,000 kWhの整数で入力してください。':r.total===null?'有効な燃料費調整単価と賦課金が揃うまで月額は表示しません。':'';
  }
- for(const [key,plan] of Object.entries(plans))el('plan').add(new Option(plan.name,key));
  for(const a of amps)el('amps').add(new Option(a+'A',a));
  el('amps').value='30';el('inputs').addEventListener('submit',e=>e.preventDefault());
- el('inputs').addEventListener('input',e=>e.target===el('plan')?setPlan():draw());setPlan();
+ el('inputs').addEventListener('input',e=>e.target===el('plan')?setPlan():draw());
+ setOfficialChoices();
+ el('inputs').addEventListener('click',e=>{
+  const side=e.target.closest('button[data-side]')?.dataset.side;
+  if(!side||!companyConfirmed()||!pilotPlansByBrand[pilotBrand]?.includes(el('plan').value)) return;
+  const values={plan:el('plan').value,side,amps:Number(el('amps').value),kwh:value('kwh'),fuel:value('fuel'),levy:value('levy'),island:value('island')};
+  if (window.parent!==window) {
+    el('transfer').textContent='本体に反映しています…';
+    window.parent.postMessage({type:'jibunden-retailer-apply',values},location.origin);
+  } else {
+    const dest=new URL('./',location.href);
+    dest.searchParams.set('retailerTrial','1');
+    dest.hash='retailerInputs='+encodeURIComponent(JSON.stringify(values));
+    location.assign(dest);
+  }
+ });
+ window.addEventListener('message',e=>{
+  if(e.source!==window.parent||e.origin!==location.origin) return;
+  if(e.data?.type==='jibunden-retailer-company-context'){
+    confirmedCompany=typeof e.data.code==='string'?e.data.code:'';
+    paintCompanyConfirmation(); draw();
+    return;
+  }
+  if(e.data?.type==='jibunden-retailer-company-result'){
+    if(e.data.ok===true) confirmedCompany=e.data.code;
+    if(e.data.code===official.value) paintCompanyConfirmation(e.data.message||'');
+    else paintCompanyConfirmation();
+    draw();
+    return;
+  }
+  if(e.data?.type!=='jibunden-retailer-result') return;
+  if(!pilotBrand) return;
+  el('transfer').textContent=e.data.message||'条件を反映できません。入力内容を確認してください。';
+ });
+ if(window.parent!==window) window.parent.postMessage({type:'jibunden-retailer-request-company-context'},location.origin);
 }
 </script></body></html>
