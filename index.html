@@ -187,32 +187,14 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 @media (prefers-reduced-motion: reduce) {
   .diff-banner.is-negative { animation: none; }
 }
-/* カード右上の角から浮き出す吹き出し。上方向にはみ出すと親.mainのoverflow:autoで
-   スクロール位置によりクリップされるため、Y方向は常に0以上（右方向のみ張り出す）に限定 */
-.cost-advice-popup {
-  position: absolute; top: 0; right: 0; transform: translate(18px, 0);
-  width: 300px; max-width: calc(100vw - 48px);
-  padding: 12px 14px; background: #fff; border: 2px solid #f87171; border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(127,29,29,.28); font-size: 12px; color: #7f1d1d;
-  z-index: 1002; animation: costAdviceIn .2s ease;
-}
-.cost-advice-popup::before {
-  content: ''; position: absolute; top: 16px; left: -7px; width: 14px; height: 14px;
-  background: #fff; border-left: 2px solid #f87171; border-bottom: 2px solid #f87171;
-  transform: rotate(45deg); border-radius: 0 0 0 2px;
-}
-.cost-advice-head { font-weight:700; font-size:13px; margin-bottom:6px; }
-.cost-advice-section { margin-top:6px; }
+/* The cost warning remains in document flow, not above interactive controls. */
+.cost-advice { margin-top:8px; padding:0 12px; background:#fff7f7; color:#7f1d1d; border:1px solid #f87171; border-radius:8px; font-size:12px; }
+.cost-advice > summary { padding:10px 0; cursor:pointer; font-weight:700; line-height:1.4; }
+.cost-advice > summary:focus-visible { outline:2px solid #991b1b; outline-offset:3px; }
+.cost-advice-section { margin:0 0 9px; }
 .cost-advice-label { font-weight:700; margin-bottom:2px; }
-.cost-advice-popup ul { margin:0; padding-left:18px; }
-.cost-advice-popup li { margin-bottom:2px; }
-@keyframes costAdviceIn { from{opacity:0; transform:translate(18px,-4px);} to{opacity:1; transform:translate(18px,0);} }
-@media (max-width: 900px) {
-  /* 横に張り出す余白が無い画面幅では、カード直下に全幅で表示する形に切り替える */
-  .cost-advice-popup { top: 100%; right: 0; transform: none; margin-top: 8px; width: 100%; max-width: none; }
-  .cost-advice-popup::before { top: -7px; left: auto; right: 24px; border-left: none; border-bottom: none; border-top: 2px solid #f87171; border-right: 2px solid #f87171; border-radius: 2px 0 0 0; }
-  @keyframes costAdviceIn { from{opacity:0; transform:translateY(-4px);} to{opacity:1; transform:translateY(0);} }
-}
+.cost-advice ul { margin:0; padding-left:18px; }
+.cost-advice li { margin-bottom:2px; }
 .proposal-mode-card.is-negative { border-color: #f87171 !important; background: #fef2f2; animation: diffBannerBlink 1.4s ease-in-out infinite; }
 .pm-btn.is-negative:not(.active) { background: #fee2e2; color: #b91c1c; }
 .pm-btn.active.is-negative { background: #7f1d1d !important; color: #fecaca; animation: diffBannerBlink 1.4s ease-in-out infinite; }
@@ -459,6 +441,26 @@ canvas#mini-chart { height: 220px !important; }
   }
 }
 
+  /* Phone/tablet: a single scrolling document, no stacked pinned cards. */
+  @media (max-width:900px) {
+    body { height:auto; min-height:100vh; overflow:visible; }
+    .app { display:block; height:auto; min-height:100vh; }
+    .main,.sidebar { height:auto; min-width:0; overflow:visible; }
+    .sidebar { position:static; }
+    #sidebar-recent-history { display:none; }
+    .sidebar-logo { padding:10px 14px; }
+    .sidebar-nav { display:flex; flex-wrap:wrap; gap:4px; padding:6px 10px; }
+    .sidebar-nav .nav-section { display:none; }
+    .sidebar-nav .nav-btn { width:auto; min-height:44px; padding:6px 10px; }
+    .main-header { flex-wrap:wrap; align-items:flex-start; padding:12px; gap:8px; }
+    .main-header > div { min-width:0; max-width:100%; }
+    .main-header > div > div { flex-wrap:wrap; }
+    .main-header .gen-btn { min-height:44px; padding:8px 13px; white-space:normal; }
+    .proposal-mode-card,#solar-util-card { position:static; top:auto; z-index:auto; }
+    .proposal-mode-card.is-negative,.pm-btn.active.is-negative { animation:none; }
+    .cost-advice > summary { min-height:44px; }
+  }
+
   .rate-review-warning{background:#fff7e6;border:1px solid #dc8a21;border-left:5px solid #af4e00;border-radius:8px;padding:9px 11px;margin:8px 0;color:#733309;font-size:13px;line-height:1.5}
   .rate-review-warning strong{display:block;font-size:14px;margin-bottom:3px}
   .rate-review-warning button{margin-top:7px;padding:5px 10px;background:#fff;color:#733309;border:1px solid #af4e00;border-radius:6px;font:inherit;font-weight:700;cursor:pointer}
@@ -469,11 +471,12 @@ canvas#mini-chart { height: 220px !important; }
   .retailer-trial #ai-comment-btn,
   .retailer-trial #ai-comment-polish-btn,
   .retailer-trial #ai-comment-save-btn,
+  .retailer-trial #header-data-save,
   .retailer-trial #real-pptx-btn,
   .retailer-trial #payment-options-link,
   .retailer-trial #sidebar-history,
-  .retailer-trial #section-history,
   .retailer-trial #current-user-badge,
+  .retailer-trial-blocked #cost-advice,
   .retailer-trial-blocked #mc-savings,
   .retailer-trial-blocked #result-area,
   .retailer-trial-blocked #result-area-so,
@@ -519,7 +522,7 @@ canvas#mini-chart { height: 220px !important; }
     </button>
   </div>
   <!-- 履歴プレビュー（サイドバー内） -->
-  <div style="flex: 1; overflow-y: auto; padding: 0 12px 8px; border-top: 1px solid rgba(255,255,255,.1); margin-top: 8px;">
+  <div id="sidebar-recent-history" style="flex: 1; overflow-y: auto; padding: 0 12px 8px; border-top: 1px solid rgba(255,255,255,.1); margin-top: 8px;">
     <div class="nav-section" style="padding-left:8px; margin-bottom:6px;">最近の履歴</div>
     <div id="sidebar-history"></div>
   </div>
@@ -537,13 +540,13 @@ canvas#mini-chart { height: 220px !important; }
       <div class="sub">入力内容をもとにPPTXを自動生成します</div>
     </div>
     <div style="display:flex;gap:10px">
-      <button class="gen-btn" onclick="exportFormData()" type="button">
+      <button id="header-data-save" class="gen-btn" onclick="exportFormData()" type="button">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
         データ保存
       </button>
-      <button class="gen-btn" onclick="importFormData()" type="button">
+      <button id="import-trigger" class="gen-btn" onclick="importFormData()" type="button">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
         </svg>
@@ -588,17 +591,6 @@ canvas#mini-chart { height: 220px !important; }
 
     <!-- ── 提案モード選択 ── -->
     <div class="section-card proposal-mode-card">
-      <div id="cost-advice-popup" class="cost-advice-popup" style="display:none">
-        <div class="cost-advice-head">💡 AI分析：コスト差改善アドバイス</div>
-        <div class="cost-advice-section">
-          <div class="cost-advice-label">① 入力値の編集ポイント</div>
-          <ul id="cost-advice-edit"></ul>
-        </div>
-        <div class="cost-advice-section">
-          <div class="cost-advice-label">② システム構成・プラン見直し例</div>
-          <ul id="cost-advice-plan"></ul>
-        </div>
-      </div>
       <div class="section-title">🏗️ 提案モード</div>
       <div class="proposal-mode-bar">
         <button class="pm-btn active" id="pm-btn-pv_battery" onclick="setProposalMode('pv_battery')">☀️ 太陽光<br>＋蓄電池</button>
@@ -608,6 +600,17 @@ canvas#mini-chart { height: 220px !important; }
       <div id="proposal-mode-desc" style="font-size:12px;color:var(--muted);padding:4px 12px;background:var(--pg);border-radius:8px;border:1px solid var(--border)">
         太陽光発電と蓄電池を組み合わせた、最適な自家消費と経済メリットを算出します。
       </div>
+      <details id="cost-advice" class="cost-advice" hidden>
+        <summary>⚠️ 費用面の注意・見直しのヒント</summary>
+        <div class="cost-advice-section">
+          <div class="cost-advice-label">入力条件の確認</div>
+          <ul id="cost-advice-edit"></ul>
+        </div>
+        <div class="cost-advice-section">
+          <div class="cost-advice-label">構成・プランの見直し例</div>
+          <ul id="cost-advice-plan"></ul>
+        </div>
+      </details>
       <div id="wip-unlock-area" style="margin-top:2px;text-align:right">
         <button onclick="toggleUnlockPanel()" style="font-size:11px;color:var(--muted);background:none;border:none;cursor:pointer;text-decoration:underline;padding:2px 4px">🔒 編集ロック解除</button>
         <div id="unlock-panel" style="display:none;margin-top:6px;padding:8px 10px;background:#fefce8;border:1px solid #fde68a;border-radius:8px;flex-direction:column;gap:6px;align-items:flex-start">
@@ -1836,6 +1839,7 @@ canvas#mini-chart { height: 220px !important; }
 
   <!-- ── 履歴セクション ── -->
   <div class="form-body" id="section-history" style="display:none">
+    <p id="trial-history-note" hidden class="retailer-trial-box">試験モードではクラウドの顧客履歴を読み込みません。手元にある保存済みJSONは、画面上部の「データ読込」でこの画面だけに読み込めます。</p>
     <div class="section-card">
       <div class="section-title">📋 お客様履歴</div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
@@ -2134,6 +2138,7 @@ function trialBreakdown(quote,kwh) {
 function setupRetailerTrial() {
   if (!RETAILER_TRIAL) return;
   document.body.classList.add('retailer-trial');
+  document.getElementById('trial-history-note').hidden=false;
   const intro=document.createElement('div');
   intro.id='trial-intro';
   intro.className='retailer-trial-box';
@@ -3953,14 +3958,15 @@ async function polishAIComment() {
   }
 }
 
-// ☀️🔋太陽光＋蓄電池：20年コスト差がマイナスの間だけ表示する動的アドバイスポップアップ。
+// ☀️🔋太陽光＋蓄電池：20年コスト差がマイナスの間だけ表示する折りたたみ式の注意。
 // 現在の入力値からヒューリスティックで①編集ポイント／②プラン見直し例を都度生成し、
 // プラスに改善された時点で自動的に非表示へ戻す。
-function updateCostAdvicePopup(diffShow, ctx) {
-  const popup = document.getElementById('cost-advice-popup');
-  if (!popup) return;
-  // 「太陽光＋蓄電池」の20年コスト差専用のアドバイスのため、太陽光のみモード表示中は対象外
-  if (proposalMode === 'pv_only' || diffShow >= 0) { popup.style.display = 'none'; return; }
+function updateCostAdvice(diffShow, ctx) {
+  const advice = document.getElementById('cost-advice');
+  if (!advice) return;
+  const show=proposalMode!=='pv_only' && Number.isFinite(diffShow) && diffShow<0;
+  if (!show) { advice.hidden=true; advice.open=false; return; }
+  // Preserve the user's choice across recalculations; never expand automatically.
 
   const { sk, bk, bc, ck, sub, er, ag, dc, sale20Man } = ctx;
   const yenPerKw = sk > 0 ? Math.round(ck / sk) : 0;
@@ -3981,7 +3987,7 @@ function updateCostAdvicePopup(diffShow, ctx) {
 
   document.getElementById('cost-advice-edit').innerHTML = edits.map(t => `<li>${t}</li>`).join('');
   document.getElementById('cost-advice-plan').innerHTML = plans.map(t => `<li>${t}</li>`).join('');
-  popup.style.display = '';
+  advice.hidden = false;
 }
 
 // 直近に生成したAIコメントのコスト差がマイナスだったか（テキストエリアの警告枠の維持に使う）
@@ -7371,7 +7377,7 @@ function calc() {
   document.getElementById('rd').textContent = '約'+diffShow+'万円';
   document.getElementById('diff-banner-main')?.classList.toggle('is-negative', diffShow < 0);
   window._simCostDiffPB = diffShow;
-  updateCostAdvicePopup(diffShow, { sk, bk, bc, ck: v('ck'), sub: subsidyAmount, er, ag, dc, sale20Man: _sale20Man });
+  updateCostAdvice(diffShow, { sk, bk, bc, ck: v('ck'), sub: subsidyAmount, er, ag, dc, sale20Man: _sale20Man });
 
   // ── Solar Only バー計算 ──
   (function calcSolarOnlyBar() {
@@ -8115,6 +8121,7 @@ function updateCloudNewBadge() {
 }
 // 最新状態を確認済みにする（履歴を開いた／再読込したとき）
 function markCloudHistorySeen() {
+  if (RETAILER_TRIAL) return;
   const latest = _cloudHistory.reduce((m, c) => Math.max(m, Number(c && c.updatedAt) || 0), 0);
   try { localStorage.setItem('jibunden_cloud_seen_at', String(Math.max(latest, _getCloudSeenAt()))); } catch (e) { /* noop */ }
   updateCloudNewBadge();
@@ -9696,6 +9703,7 @@ function getFormData() {
 }
 
 function _syncPaymentOptionsLS(d) {
+  if (RETAILER_TRIAL) return;
   localStorage.setItem('jibunden_po', JSON.stringify({
     selectedPayment: d.selectedPlan || 'cash',
     mode:   (d.loanInputMode === 'manual') ? 'manual' : 'preset',
@@ -9742,6 +9750,7 @@ function setFormData(data) {
 }
 
 function exportFormData() {
+  if (RETAILER_TRIAL) return;
   if (!ensureCurrentUser(exportFormData)) return;
   const saved=saveCustomer();
   if (!saved) return; // 担当者未設定などで保存できない場合は書き出しも中止
@@ -9761,6 +9770,11 @@ function exportFormData() {
 }
 
 function importFormData() {
+  // On mobile, open the OS file chooser directly under the originating tap.
+  if (window.matchMedia?.('(max-width: 900px)').matches) {
+    document.getElementById('import-file-input').click();
+    return;
+  }
   const zone = document.getElementById('json-drop-zone');
   zone.style.display = zone.style.display === 'none' ? '' : 'none';
 }
@@ -9779,6 +9793,9 @@ function _loadJsonFile(file) {
   reader.onload = (e) => {
     try {
       setFormData(JSON.parse(e.target.result));
+      showSection('form');
+      document.querySelector('.main').scrollTop=0;
+      window.scrollTo(0,0);
       toast('データを読み込みました');
     } catch {
       toast('JSONファイルの読み込みに失敗しました', 'error');
@@ -9807,8 +9824,8 @@ function handleImportFile(event) {
 
 document.addEventListener('click', (e) => {
   const zone = document.getElementById('json-drop-zone');
-  const btn  = document.querySelector('[onclick="importFormData()"]');
-  if (zone && zone.style.display !== 'none' && !zone.contains(e.target) && e.target !== btn) {
+  const btn  = document.getElementById('import-trigger');
+  if (zone && zone.style.display !== 'none' && !zone.contains(e.target) && !btn.contains(e.target)) {
     closeJsonDropZone();
   }
 });
@@ -9878,6 +9895,7 @@ function _paymentSaveAck(request,ok,message,id) {
   try { localStorage.setItem('jibunden_payment_save_ack',JSON.stringify(ack)); } catch(e) { console.warn('[導入手段] 保存応答を送れません:',e); }
 }
 async function _handlePaymentOptionsSave(request) {
+ if(RETAILER_TRIAL)return;
  if(!request || request.type!=='jibunden-payment-save' || !request.requestId) return;
  if(_processedPaymentSaveIds.has(request.requestId))return;
  _processedPaymentSaveIds.add(request.requestId);
