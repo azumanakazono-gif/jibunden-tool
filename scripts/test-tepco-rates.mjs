@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../data/tepco-rates.js';
+import {parseTepcoFuel,parseNationalLevy} from './update-electricity-rates.mjs';
 const {quote,night,plans}=globalThis.JibundenTepco;
 const b='tepco_juuryo_b', smart='tepco_smartlife_s';
 test('official tier cuts, 15A, date version and minimum',()=>{
@@ -32,13 +33,15 @@ function extract(s,name) {
   assert.ok(start>=0,name);
   return s.slice(start,s.indexOf('\n}',start)+2);
 }
+const master=JSON.parse(readFileSync(new URL('../data/electricity-rates.json',import.meta.url),'utf8'));
+const snapshot=JSON.parse(html.match(/const RATE_DEFAULTS = (.+);/)[1]);
 const names=['_calcBeforeGrand','_calcPostMonthlyBill','calcMetrics'];
 function makeContext(source) {
   const dom={};
   let c=vm.createContext({
     hasTepco:globalThis.JibundenTepco.has, JibundenTepco:globalThis.JibundenTepco,
     document:{getElementById:id=>dom[id]??={value:'',hidden:false}},
-    SAIENE_LEVY:3.98,FUEL_ADJUST:2.03,JUURYO_B_KOZA_DISCOUNT:55,
+    SAIENE_LEVY:master.kyushu.saieneLevy,FUEL_ADJUST:master.kyushu.fuelAdjust,KYUSHU_FREE_FUEL:master.kyushu.fuel.denka.adjust,RATE_DEFAULTS:snapshot,JUURYO_B_KOZA_DISCOUNT:55,
     _juuryoBasicCharge:()=>900,numericPlanUp:parseFloat,
     _juuryoGrandTotal:(k,q)=>987+q,
     calcJuuryoSteps:q=>({s1:Math.min(q,120),s2:Math.max(0,Math.min(300,q)-120),s3:Math.max(0,q-300)}),
@@ -47,30 +50,38 @@ function makeContext(source) {
     KYUSHU_DENKA_NIGHT:{tariff:{weekdaySummerWinter:30,weekdaySpringFall:25,weekendSummerWinter:29,weekendSpringFall:24,night:18}},
     KYUSHU_KIJI:{tariff:{daytimeSummer:29,daytimeOther:30,living:23,night:18}}
   });
-  for(const n of [...names,...(source===html?['tepcoQuote','syncTepcoSelection','updateTepcoPanels','tepcoDescription','getOfficialPlanName']:[])])vm.runInContext(extract(source,n),c);
+  for(const n of [...names,...(source===html?['tepcoQuote','syncTepcoSelection','updateTepcoPanels','tepcoDescription','getOfficialPlanName','fuelForPlan','tepcoDefaultFuel']:[])])vm.runInContext(extract(source,n),c);
   if(source===html)Object.assign(c.document.getElementById('tepco-pre-amp'),{value:'30'}),Object.assign(c.document.getElementById('tepco-post-amp'),{value:'30'});
   return c;
 }
 test('both existing entry points share the Tokyo rate, including zero post-purchase',()=>{
   const c=makeContext(html);
-  assert.equal(c._calcBeforeGrand(b,300),11319);
-  assert.equal(c._calcPostMonthlyBill(b,99,3600),11319);
+  const opts={amp:30,fuel:snapshot.tepcoRegulated,levy:master.kyushu.saieneLevy};
+  const current=quote(b,300,opts).total;
+  assert.equal(c._calcBeforeGrand(b,300),current);
+  assert.equal(c._calcPostMonthlyBill(b,99,3600),current);
   assert.equal(c._calcPostMonthlyBill(b,99,0),588);
   const m=c.calcMetrics({monthlyElectricBill:11319,currentUnitPrice:30,postPlan:b,postUnitPrice:30,annualConsumptionKWh:3600,
     totalConstructionCost:2000000,annualGenerationKWh:5000,warrantyYears:20,directConsumptionKWh:1200,batteryConsumptionKWh:600});
-  assert.equal(m.remainBill,5851);
+  assert.equal(m.remainBill,quote(b,150,opts).total);
   assert.equal(m.costPerKWh,20);
 });
-test('existing Kyushu and numeric branches match the unmodified main',()=>{
+test('existing Kyushu regulated calculations are unchanged and average/numeric avoid a second adjustment',()=>{
   const old=makeContext(prev), now=makeContext(html);
-  for(const plan of ['kyushu_juuryo_b','kyushu_juuryo_c','kyushu_ohisama','kyushu_denka_night','kyushu_kiji','32','30','']) {
+  for(const plan of ['kyushu_juuryo_b','kyushu_juuryo_c','']) {
     for(const kwh of [0,120,121,300,350,667]) {
       assert.equal(now._calcBeforeGrand(plan,kwh),old._calcBeforeGrand(plan,kwh));
       assert.equal(now._calcPostMonthlyBill(plan,30,kwh*12),old._calcPostMonthlyBill(plan,30,kwh*12));
     }
   }
+  for(const code of ['kyushu_ohisama','kyushu_denka_night','kyushu_kiji']) {
+    assert.equal(now.fuelForPlan(code),master.kyushu.fuel.denka.adjust);
+    assert.equal(now._calcPostMonthlyBill(code,30,3600)-old._calcPostMonthlyBill(code,30,3600),Math.round(300*master.kyushu.fuel.denka.adjust)-Math.round(300*master.kyushu.fuelAdjust));
+  }
+  assert.equal(now._calcPostMonthlyBill('32',32,3600),9600);
+  assert.equal(now._calcPostMonthlyBill('avg:denka',34.08,3600),10224);
 });
-test('six options are in both selectors and Tokyo selection has the matching default',()=>{
+test('all Tokyo options are in both selectors and Tokyo selection has the matching default',()=>{
   for(const id of ['kyuden-plan','post-kyuden-plan']) {
     const select=html.split('<select id="'+id+'"')[1].split('</select>')[0];
     for(const code of Object.keys(plans)) assert.ok(select.includes('value="'+code+'"'),code);
@@ -85,9 +96,55 @@ test('six options are in both selectors and Tokyo selection has the matching def
   assert.equal(g('kyuden-plan').value,b);
   assert.equal(g('tepco-post-night-label').hidden,false);
   g('tepco-post-amp').value='15';g('tepco-post-night').value='100';
+  const fuel=master.tepco.fuel.free, levy=master.kyushu.saieneLevy;
+  assert.equal(c._calcPostMonthlyBill(smart,999,1200),quote(smart,100,{nightShare:1,amp:15,fuel,levy}).total);
+  assert.equal(g('tepco-post-fuel').placeholder,fuel.toFixed(2));
+  g('tepco-post-fuel').value='0';g('tepco-post-levy').value='0';
   assert.equal(c._calcPostMonthlyBill(smart,999,1200),3379);
   assert.equal(c.getOfficialPlanName(b,'九州電力'),'東京電力EP・関東「従量電灯B」');
 });
 test('classic browser scripts parse under Node',()=>{
   for(const [,script] of html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(script);
+});
+
+test('official table parser excludes future billing months, separates contract types and removes temporary support',()=>{
+ const fixture=`<div id="anker01"><table><tr><td>適用年月</td><td>特定小売供給約款</td><td>電気需給約款</td></tr>
+ <tr><td>2027年</td><td>2月分</td><td>▲8.00</td><td>▲7.50</td></tr>
+ <tr><td>1月分</td><td>▲5.32</td><td>▲5.20</td></tr>
+ <tr><td>2026年</td><td>12月分</td><td>▲4.65</td><td>▲4.60</td></tr></table>
+ <p>国の支援による値引き単価（2027年1月分は1.00円／kWh、2027年2月分から3月分までは4.50円／kWh）を含みます。</p><div id="anker02">`;
+ const values=m=>{const {month,regulated,free}=parseTepcoFuel(fixture,m);return [month,regulated,free];};
+ assert.deepEqual(values('202612'),['202612',-4.65,-4.60]);
+ assert.deepEqual(values('202701'),['202701',-4.32,-4.20]);
+ assert.deepEqual(values('202702'),['202702',-3.50,-3.00]);
+ assert.throws(()=>parseTepcoFuel('別の表','202612'));
+});
+
+test('national levy only uses an applicable fiscal-year row',()=>{
+ const html='<tr><td>2026年5月分から2027年4月分まで</td><td>4.18円/kWh</td></tr>';
+ assert.deepEqual(parseNationalLevy(html,'202704'),{saieneFiscalYear:2026,saieneLevy:4.18});
+ assert.throws(()=>parseNationalLevy(html,'202705'));
+});
+
+test('Yorutoku 8/12 use distinct overnight windows, kW and minimum charges',()=>{
+ const y8='tepco_yorutoku_8', y12='tepco_yorutoku_12';
+ assert.deepEqual([419,420,1379,1380,0].map(m=>night(m,y8)),[true,false,false,true,true]);
+ assert.deepEqual([539,540,1259,1260,0].map(m=>night(m,y12)),[true,false,false,true,true]);
+ assert.equal(quote(y8,300,{kw:3,nightShare:0.4}).total,12611);
+ assert.equal(quote(y12,300,{kw:3,nightShare:0.4}).total,13095);
+ assert.equal(quote(y12,0,{kw:0.5}).total,368);
+ assert.equal(quote(y8,300,{kva:6}),null);
+ assert.equal(quote(y12,300,{kw:0}),null);
+ const c=makeContext(html), g=c.document.getElementById;
+ g('kyuden-plan').value=y8;g('post-kyuden-plan').value=y12;
+ g('tepco-pre-kw').value='3';g('tepco-post-kw').value='5';
+ g('tepco-pre-night').value='40';g('tepco-post-night').value='60';
+ c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-night-hours').textContent,'夜間（23:00〜翌7:00）');
+ assert.equal(g('tepco-post-night-hours').textContent,'夜間（21:00〜翌9:00）');
+ assert.equal(g('tepco-pre-kw-label').hidden,false);
+ assert.equal(g('tepco-post-kva-label').hidden,true);
+ const adjustment={fuel:master.tepco.fuel.free,levy:master.kyushu.saieneLevy};
+ assert.equal(c._calcBeforeGrand(y8,300),quote(y8,300,{kw:3,nightShare:0.4,...adjustment}).total);
+ assert.equal(c._calcPostMonthlyBill(y12,0,3600),quote(y12,300,{kw:5,nightShare:0.6,...adjustment}).total);
 });

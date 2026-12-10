@@ -17,6 +17,8 @@ const URLS = {
   kiji:       `${BASE}/home-plan/kijibetsu.html`,
   ohisama:    `${BASE}/home-plan/ohisama.html`,
   denkaNight: `${BASE}/home-plan/denka-de-night.html`,
+  levy:       'https://www4.tepco.co.jp/ep/renewable_energy/institution/impost.html',
+  tepcoFuel:  'https://www.tepco.co.jp/ep/private/fuelcost2/newlist/index-j.html',
   fuel:       (yyyymm) => `${BASE}/system/adjustment-past/${yyyymm}.html`,
 };
 
@@ -82,12 +84,7 @@ async function fetchJuuryoB() {
     basicB[amp] = assertRange(`基本料金${amp}A`, v, 100, 3000);
   }
   const steps = numbersAfter(tokens, '電力量料金', 3, { exact: true }).map((v, i) => assertRange(`従量電灯B 第${i + 1}段`, v, 5, 60));
-  // 再エネ賦課金：計算例「4.18円×250kWh」から取得
-  const levyTok = tokens.find((t, i) => /^[\d.]+円\s*×\s*[\d,]+kWh$/.test(t) && tokens.slice(Math.max(0, i - 3), i).some(p => p.includes('再エネ賦課金')));
-  if (!levyTok) throw new Error('再エネ賦課金の計算例が見つかりません');
-  const saieneLevy = assertRange('再エネ賦課金', parseFloat(levyTok), 0, 10);
-  const fy = tokens.join('').match(/再エネ賦課金単価は、計算例では、(\d{4})年度単価/);
-  return { basicB, steps, saieneLevy, saieneFiscalYear: fy ? Number(fy[1]) : null };
+  return { basicB,steps };
 }
 
 async function fetchKiji() {
@@ -120,20 +117,79 @@ async function fetchFuel() {
     const yyyymm = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
     const html = await fetchText(URLS.fuel(yyyymm));
     if (!html) continue;
-    const tokens = tokenize(html);
+    const rows = tableRows(html);
     const row = (label) => {
-      const i = tokens.findIndex(t => t.includes(label));
-      if (i < 0) throw new Error(`燃料費調整「${label}」が見つかりません`);
-      const j = tokens.findIndex((t, k) => k > i && t === '1kWhにつき');
+      const tokens = rows.find(r => r.includes(label) && r.includes('1kWhにつき'));
+      if (!tokens) throw new Error(`燃料費調整「${label}」が見つかりません`);
+      const j = tokens.indexOf('1kWhにつき');
       const nums = [];
       for (let k = j + 1; k < tokens.length && NUM_RE.test(tokens[k]); k++) nums.push(toNum(tokens[k].match(NUM_RE)[1]));
       if (!nums.length) throw new Error(`燃料費調整「${label}」の単価が見つかりません`);
       // [燃料費調整, 国の支援割引, 計] or [燃料費調整]
       return { adjust: assertRange(label, nums[0], -15, 15), net: nums.length > 1 ? nums[nums.length - 1] : nums[0] };
     };
-    return { month: yyyymm, url: URLS.fuel(yyyymm), juuryo: row('従量電灯A・B・C'), denka: row('電化でナイト') };
+    return { month: yyyymm, url: URLS.fuel(yyyymm), juuryo: row('特定小売供給約款'), denka: row('需給契約条件') };
   }
   throw new Error('燃料費調整単価ページが見つかりません（直近3ヶ月）');
+}
+
+// Keep row boundaries, so navigation/adjacent market-price tables cannot supply rates.
+function tableRows(html) {
+  return [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(([,r])=>tokenize(r));
+}
+export function parseNationalLevy(html, month) {
+  for (const row of tableRows(html)) {
+    if (row.length !== 2) continue;
+    const period=row[0].normalize('NFKC').match(/^(\d{4})年5月分から(\d{4})年4月分まで$/);
+    const rate=row[1].normalize('NFKC').match(/^([\d.]+)\s*円\s*\/kWh$/i);
+    if(!period || !rate || Number(period[2])!==Number(period[1])+1) continue;
+    if(month>=period[1]+'05' && month<=period[2]+'04') return {saieneFiscalYear:Number(period[1]),saieneLevy:assertRange('再エネ賦課金',Number(rate[1]),0,15)};
+  }
+  throw new Error('適用期間内の再エネ賦課金単価なし');
+}
+const currentJstMonth = () => new Date(Date.now()+9*3600*1000).toISOString().slice(0,7).replace('-','');
+async function fetchNationalLevy() {
+  return parseNationalLevy(await fetchText(URLS.levy),currentJstMonth());
+}
+export function parseTepcoFuel(html, throughMonth) {
+  const section = html.match(/<div\b[^>]*id=["']anker01["'][^>]*>([\s\S]*?)<div\b[^>]*id=["']anker02["']/i)?.[1] || '';
+  const table = section.match(/<table\b[^>]*>([\s\S]*?)<\/table>/i)?.[1];
+  if (!table || !tokenize(table).includes('適用年月') || !table.includes('特定小売供給約款') || !table.includes('電気需給約款')) throw new Error('東電・関東低圧の調整単価表が見つかりません');
+  const footnote = tokenize(section.slice(section.indexOf('</table>')+8)).find(t=>t.includes('支援による値引き単価'));
+  const relief = new Map();
+  if (footnote) {
+    const list = footnote.normalize('NFKC').match(/値引き単価\s*\(([^)]+)\)/);
+    if (!list) throw new Error('東電・支援割引注記の形式が変更');
+    for (const segment of list[1].split('、')) {
+      const m=segment.trim().match(/^(\d{4})年(\d{1,2})月分(?:から(?:(\d{4})年)?(\d{1,2})月分まで)?は([\d.]+)円\/kWh$/i);
+      if (!m) throw new Error('東電・支援割引の対象月が読み取れません');
+      const [,year,first,lastYear,last,discount]=m;
+      const start=Number(year)*12+Number(first)-1, end=Number(lastYear||year)*12+Number(last||first)-1;
+      if (end<start || end-start>12) throw new Error('東電・支援割引の範囲が不正');
+      for(let n=start;n<=end;n++) relief.set(String(Math.floor(n/12))+String(n%12+1).padStart(2,'0'),assertRange('東電・支援割引',Number(discount),0,15));
+    }
+  }
+  let year;
+  const results=[];
+  for (const raw of tableRows(table)) {
+    const r=raw.map(x=>x.normalize('NFKC'));
+    const y=r[0]?.match(/^(\d{4})年$/);
+    if(y) {year=y[1];r.shift();}
+    if(!year || !/^\d{1,2}月分$/.test(r[0]||'') || r.length!==3) continue;
+    const month=year+String(parseInt(r[0])).padStart(2,'0');
+    if(month>throughMonth) continue;
+    const parsed=r.slice(1).map(x=>x.replace(/^[▲△−]/,'-'));
+    if(parsed.some(x=>! /^-?\d+\.\d{2}$/.test(x))) continue;
+    const [regulated,free]=parsed.map(x=>assertRange('東電・燃調',r2(Number(x)+(relief.get(month)||0)),-30,30));
+    results.push({month,regulated,free,url:URLS.tepcoFuel});
+  }
+  const latest=results.sort((a,b)=>b.month.localeCompare(a.month))[0];
+  if(!latest) throw new Error('東電・対象月の調整単価なし');
+  return latest;
+}
+async function fetchTepcoFuel() {
+  const month=new Date(Date.now()+9*3600*1000).toISOString().slice(0,7).replace('-','');
+  return parseTepcoFuel(await fetchText(URLS.tepcoFuel),month);
 }
 
 // ── index.html 置換ヘルパー（想定件数と一致しなければ中止）──
@@ -163,6 +219,9 @@ function patchIndexHtml(src, d) {
   src = replaceExact(src, /(const SAIENE_LEVY\s*=\s*)[\d.]+(;\s*\/\/ 再エネ賦課金（)\d{4}(年度）)/,
     (_, a, b, c) => `${a}${k.saieneLevy.toFixed(2)}${b}${k.saieneFiscalYear ?? new Date().getFullYear()}${c}`, 1, 'SAIENE_LEVY');
   src = replaceExact(src, /(const FUEL_ADJUST\s*=\s*)-?[\d.]+/, `$1${k.fuelAdjust.toFixed(2)}`, 1, 'FUEL_ADJUST');
+  src = replaceExact(src, /(const KYUSHU_FREE_FUEL\s*=\s*)-?[\d.]+/, (_,a)=>a+k.fuel.denka.adjust.toFixed(2),1,'KYUSHU_FREE_FUEL');
+  const snapshot = { kyushuMonth:k.fuel.month,tepcoMonth:d.tepco.fuel.month,tepcoRegulated:d.tepco.fuel.regulated,tepcoFree:d.tepco.fuel.free,levyYear:k.saieneFiscalYear };
+  src = replaceExact(src, /const RATE_DEFAULTS = \{[^\n]+\};/, ()=>'const RATE_DEFAULTS = '+JSON.stringify(snapshot)+';',1,'RATE_DEFAULTS');
   const [s1, s2, s3] = k.juuryoB.steps;
   src = replaceExact(src, /s1\*[\d.]+ \+ s2\*[\d.]+ \+ s3\*[\d.]+/g,
     `s1*${s1.toFixed(2)} + s2*${s2.toFixed(2)} + s3*${s3.toFixed(2)}`, 3, '従量電灯B 段階単価');
@@ -192,16 +251,20 @@ async function main() {
   const prev = JSON.parse(await readFile(DATA_PATH, 'utf8'));
   const pk = prev.kyushu;
 
-  const jb    = await tryOr('従量電灯B', fetchJuuryoB, { basicB: pk.juuryoB.basicB, steps: pk.juuryoB.steps, saieneLevy: pk.saieneLevy, saieneFiscalYear: pk.saieneFiscalYear });
+  const jb    = await tryOr('従量電灯B', fetchJuuryoB, pk.juuryoB);
+  const levy = await tryOr('再エネ賦課金',fetchNationalLevy,{saieneLevy:pk.saieneLevy,saieneFiscalYear:pk.saieneFiscalYear});
   const kiji  = await tryOr('季時別電灯', fetchKiji, pk.kiji);
   const ohi   = await tryOr('おひさま昼トク', fetchOhisama, pk.ohisama);
   const denka = await tryOr('電化でナイト・セレクト', fetchDenkaNight, pk.denkaNight);
-  const fuel  = await tryOr('燃料費調整単価', fetchFuel, pk.fuel);
-  if (warnings.length >= 5) throw new Error('全項目の取得に失敗しました（サイト構成変更の可能性）');
+  let fuel = await tryOr('九電燃料費調整単価', fetchFuel, pk.fuel);
+  let tf = await tryOr('東電燃料費調整単価', fetchTepcoFuel, prev.tepco.fuel);
+  if (fuel.month < pk.fuel.month) fuel=pk.fuel;
+  if (tf.month < prev.tepco.fuel.month) tf=prev.tepco.fuel;
+  const tepco = {fuel:tf};
+  if (warnings.length >= 7) throw new Error('全項目の取得に失敗しました（サイト構成変更の可能性）');
 
   // 国の支援割引は期間限定のため、長期シミュレーション用の FUEL_ADJUST には既定で含めない
-  const applyDiscount = prev.settings?.applyGovernmentDiscount === true;
-  const fuelAdjust = applyDiscount ? fuel.juuryo.net : fuel.juuryo.adjust;
+  const fuelAdjust = fuel.juuryo.adjust;
 
   // おひさま昼トクは公式の時間帯区分がアプリの区分と異なるため、既定では公式値を記録のみ（settings.updateOhisama=true で反映）
   const ohisama = prev.settings?.updateOhisama === true ? ohi : { ...pk.ohisama, raw: ohi.raw, official: ohi.tariff };
@@ -210,7 +273,7 @@ async function main() {
   }
 
   const kyushu = {
-    saieneLevy: jb.saieneLevy, saieneFiscalYear: jb.saieneFiscalYear,
+    ...levy,
     fuel, fuelAdjust,
     juuryoB: { basicB: jb.basicB, steps: jb.steps },
     kiji, ohisama, denkaNight: denka,
@@ -222,13 +285,14 @@ async function main() {
     plans[key] = { ...p, unitPrice: r2(p.basePrice + kyushu.saieneLevy + fuelAdjust) };
   }
 
-  const changed = JSON.stringify({ kyushu, plans }) !== JSON.stringify({ kyushu: prev.kyushu, plans: prev.shinDenryoku.plans });
+  const changed = JSON.stringify({ kyushu, tepco, plans }) !== JSON.stringify({ kyushu: prev.kyushu, tepco:prev.tepco, plans: prev.shinDenryoku.plans });
   const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   const next = {
     ...prev,
     lastChangedAt: changed ? today : prev.lastChangedAt,
     sources: { ...URLS, fuel: fuel.url },
     kyushu,
+    tepco,
     shinDenryoku: { ...prev.shinDenryoku, plans },
   };
 
@@ -242,6 +306,7 @@ async function main() {
     '| 項目 | 前回 | 今回 |', '|---|---|---|',
     `| 再エネ賦課金 | ${pk.saieneLevy} | ${kyushu.saieneLevy} |`,
     `| 燃料費調整（${fuel.month}分・従量電灯） | ${pk.fuelAdjust} | ${fuelAdjust} |`,
+    `| 東電（${tf.month}分、支援前） | ${prev.tepco.fuel.regulated} / ${prev.tepco.fuel.free} | ${tf.regulated} / ${tf.free} |`,
     `| 従量電灯B 段階単価 | ${pk.juuryoB.steps.join(' / ')} | ${kyushu.juuryoB.steps.join(' / ')} |`,
     `| 季時別電灯 | ${Object.values(pk.kiji).join(' / ')} | ${Object.values(kiji).join(' / ')} |`,
     `| おひさま昼トク（アプリ反映値） | ${Object.values(pk.ohisama.tariff).join(' / ')} | ${Object.values(ohisama.tariff).join(' / ')} |`,
@@ -257,4 +322,4 @@ async function main() {
   if (patched !== html) await writeFile(INDEX_PATH, patched);
 }
 
-main().catch(e => { console.error(`::error::${e.message}`); process.exit(1); });
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(e => { console.error(`::error::${e.message}`); process.exit(1); });
