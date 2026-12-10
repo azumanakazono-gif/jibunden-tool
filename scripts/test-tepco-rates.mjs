@@ -391,3 +391,16 @@ test('the public retailer roster is separate from the verified buy-plan IDs',()=
  assert.ok(c.matchingRetailers('Ｋ００９').includes('九州電力株式会社'));
  assert.equal(c.matchingRetailers('株式会社Ｌｏｏｏｐ')[0],'株式会社Ｌｏｏｏｐ');
 });
+
+test('real PPTX hearing slide separates the named retailer from the supplied network area',()=>{
+ const entries=[];
+ const select={options:[{value:'tepco',textContent:'関東｜東京電力パワーグリッド'},{value:'kyushu',textContent:'九州｜九州電力送配電'}]};
+ const c=vm.createContext({document:{getElementById:()=>select},C:{midGreen:'15803D',charcoal:'111827'}});
+ vm.runInContext(extract(html,'renderPptxUtilityIdentity'),c);
+ const sl={addText:spans=>entries.push(spans.map(i=>i.text).join(''))};
+ c.renderPptxUtilityIdentity(sl,{gridRegion:'tepco',utilityCompany:'架空新電力'});
+ assert.deepEqual(entries,['送配電事業者：関東｜東京電力パワーグリッド','契約電力会社：架空新電力']);
+ entries.length=0;
+ c.renderPptxUtilityIdentity(sl,{});
+ assert.deepEqual(entries,['送配電事業者：未設定','契約電力会社：未入力']);
+});

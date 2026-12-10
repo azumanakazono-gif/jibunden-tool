@@ -8421,6 +8421,20 @@ function renderPptxPlanCards(sl,pres,data,items) {
   return true;
 }
 
+function renderPptxUtilityIdentity(sl,data) {
+  const select = document.getElementById('grid-region');
+  const option = data.gridRegion && Array.from(select?.options || []).find(o=>o.value===data.gridRegion);
+  const area = option?.textContent.trim() || '未設定';
+  const retailer = String(data.utilityCompany || '').trim() || '未入力';
+  const y = 5.31;
+  const draw = (label,value,x,w) => sl.addText([
+    {text:label+'：',options:{bold:true,color:C.midGreen}},
+    {text:value,options:{color:C.charcoal}}
+  ],{x,y,w,h:0.20,fontSize:8.5,margin:0,fontFace:'Meiryo',valign:'middle',fit:'shrink'});
+  draw('送配電事業者',area,0.42,4.27);
+  draw('契約電力会社',retailer,4.80,3.75);
+}
+
 async function generatePPTX(mode) {
   const outModel = mode === 'model';
   const outReal  = mode === 'real';
@@ -8771,17 +8785,16 @@ async function generatePPTX(mode) {
         {label:'生活スタイル・備考',value:cfg.lifestyleNote},
       ];
       if (!renderPptxPlanCards(sl,presR,custData,hearingItems)) {
-      const companyName = custData.utilityCompany ? custData.utilityCompany : '電力会社';
       const isTokyo = [custData.kyudenPlan,custData.postKyudenPlan].some(hasTepco);
       const planLabel = `現在：${getOfficialPlanName(custData.kyudenPlan, custData.utilityCompany)}\n導入後：${getOfficialPlanName(custData.postKyudenPlan, custData.utilityCompany)}` +
-        (isTokyo ? '\n東電EP料金は月平均の概算（'+(custData.tepcoSettings?.version==='oct2026'?'2026年10月時点':'2026/11/1改定')+'）。最新取得分の燃料費調整・再エネ賦課金を使用（手入力優先）。一時支援・個別割引・日割りは未反映。' : '');
+        (isTokyo ? '\n東電EPの試算単価：'+(custData.tepcoSettings?.version==='oct2026'?'2026年10月時点':'2026/11/1改定') : '');
       const hItems=[
         {label:"ご提案名",       value:proposalName || '－'},
         {label:"家族構成",       value:cfg.familyComposition},
         {label:"月間電気代",     value:`¥${fmt(cfg.monthlyElectricBill)}`},
         {label:"現在の平均単価",  value:`${cfg.currentUnitPrice.toFixed(1)} 円/kWh`},
         {label:"年間消費量",     value:`${fmt(cfg.annualConsumptionKWh)} kWh`},
-        {label:"料金プラン",     value:planLabel, fontSize:11},
+        {label:"料金プラン",     value:planLabel, fontSize:9.5},
       ];
       hItems.forEach((item,i)=>{
         const col=i%2, row=Math.floor(i/2);
@@ -8800,6 +8813,7 @@ async function generatePPTX(mode) {
       sl.addShape(presR.ShapeType.rect,{x:0.4,y:4.95,w:9.2,h:0.35,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
       sl.addText("以降のスライドでは上記ヒアリング情報をもとに個別シミュレーションを行います",{x:0.5,y:4.95,w:9.1,h:0.35,fontSize:11,bold:true,color:C.accent,align:"center",valign:"middle",fontFace:"Meiryo"});
       }
+      renderPptxUtilityIdentity(sl,custData);
     }
 
     setProgress("実データシミュレーションスライドを作成中...");
