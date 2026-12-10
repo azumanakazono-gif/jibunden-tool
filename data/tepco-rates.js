@@ -29,6 +29,13 @@
     const [start,end]=nightWindow(plan).map(h=>60*h);
     return minutes>=0 && minutes<1440 && (start<end ? minutes>=start && minutes<end : minutes>=start || minutes<end);
   };
+  function energyRates(plan, version) {
+    if (!has(plan)) return null;
+    const r = version === 'oct2026' ? old : current;
+    const [, unit, timed] = plans[plan];
+    const rates = unit==='kW' ? (plan==='tepco_yorutoku_8'?r.night8:r.night12) : timed ? r.tou : r.tiers;
+    return [...rates];
+  }
   function quote(plan, kwh, settings={}) {
     if (!has(plan) || !Number.isFinite(kwh) || kwh < 0) return null;
     const [, unit, timed] = plans[plan];
@@ -39,7 +46,7 @@
     if (timed && (!Number.isFinite(share) || share < 0 || share > 1)) return null;
     const kwhs = timed ? [kwh * (1-share), kwh*share] :
       [Math.min(kwh,120), Math.max(0,Math.min(kwh,300)-120), Math.max(0,kwh-300)];
-    const rates = unit==='kW' ? (plan==='tepco_yorutoku_8'?r.night8:r.night12) : timed ? r.tou : r.tiers;
+    const rates = energyRates(plan, settings.version);
     const basic = (unit === 'A' ? r.amp[amps.indexOf(contract)] : (unit==='kW'?r.kw:r.kva)*contract) * (kwh===0?0.5:1);
     const energy = kwhs.reduce((sum, val, i) => sum + val*rates[i], 0);
     const base = Math.max(unit!=='kVA'?r.floor:0, basic+energy);
@@ -48,5 +55,5 @@
     return {basic, energy, kwhs, rates, share, contract, unit, timed, floorApplied:base>basic+energy,
             fuel:kwh*fuel, levy:kwh*levy, total:Math.max(0, Math.floor(base+kwh*(fuel+levy)+1e-8))};
   }
-  root.JibundenTepco = Object.freeze({plans,has,quote,night,nightWindow});
+  root.JibundenTepco = Object.freeze({plans,has,quote,night,nightWindow,energyRates});
 })(globalThis);

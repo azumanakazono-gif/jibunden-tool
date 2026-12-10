@@ -144,7 +144,24 @@ test('Yorutoku 8/12 use distinct overnight windows, kW and minimum charges',()=>
  assert.equal(g('tepco-post-night-hours').textContent,'夜間（21:00〜翌9:00）');
  assert.equal(g('tepco-pre-kw-label').hidden,false);
  assert.equal(g('tepco-post-kva-label').hidden,true);
+ assert.equal(g('tepco-pre-time-guide').hidden,false);
+ assert.equal(g('tepco-post-time-guide').hidden,false);
+ assert.equal(g('tepco-pre-time-day').textContent,'昼間 7:00〜23:00　42.65 円/kWh');
+ assert.equal(g('tepco-pre-time-night').textContent,'夜間 23:00〜翌7:00　31.69 円/kWh');
+ assert.equal(g('tepco-post-time-day').textContent,'昼間 9:00〜21:00　44.21 円/kWh');
+ assert.equal(g('tepco-post-time-night').textContent,'夜間 21:00〜翌9:00　33.38 円/kWh');
  const adjustment={fuel:master.tepco.fuel.free,levy:master.kyushu.saieneLevy};
  assert.equal(c._calcBeforeGrand(y8,300),quote(y8,300,{kw:3,nightShare:0.4,...adjustment}).total);
  assert.equal(c._calcPostMonthlyBill(y12,0,3600),quote(y12,300,{kw:5,nightShare:0.6,...adjustment}).total);
+});
+
+test('Yorutoku time guide follows the selected tariff revision and hides for non-Yorutoku plans',()=>{
+ const c=makeContext(html),g=c.document.getElementById;
+ g('kyuden-plan').value='tepco_yorutoku_8';g('post-kyuden-plan').value=smart;
+ g('tepco-version').value='oct2026';c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-time-day').textContent,'昼間 7:00〜23:00　42.60 円/kWh');
+ assert.equal(g('tepco-pre-time-night').textContent,'夜間 23:00〜翌7:00　31.64 円/kWh');
+ assert.equal(g('tepco-post-time-guide').hidden,true);
+ g('tepco-version').value='nov2026';c.updateTepcoPanels();
+ assert.equal(g('tepco-pre-time-night').textContent,'夜間 23:00〜翌7:00　31.69 円/kWh');
 });

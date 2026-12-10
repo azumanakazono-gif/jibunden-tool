@@ -813,6 +813,12 @@ canvas#mini-chart { height: 220px !important; }
             <label id="tepco-pre-amp-label">契約電流 <select id="tepco-pre-amp"><option>10</option><option>15</option><option>20</option><option selected>30</option><option>40</option><option>50</option><option>60</option></select> A</label>
             <label id="tepco-pre-kva-label">契約容量 <input id="tepco-pre-kva" type="number" value="6" min="6" step="any" style="width:5em"> kVA</label>
             <label id="tepco-pre-kw-label">契約電力 <input id="tepco-pre-kw" type="number" value="3" min="0.5" step="any" style="width:5em"> kW（初期値は仮。請求書記載の契約電力を入力）</label>
+            <div id="tepco-pre-time-guide" hidden style="margin-top:8px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155">
+              <div style="font-weight:700">時間帯別の電力量単価</div>
+              <div id="tepco-pre-time-day"></div>
+              <div id="tepco-pre-time-night" style="font-weight:700;color:#1e40af"></div>
+              <div style="font-size:11px">税込。燃料費調整・再エネ賦課金は別途反映します。</div>
+            </div>
             <label id="tepco-pre-night-label"><br><span id="tepco-pre-night-hours">夜間（1:00〜6:00）</span>の買電割合（仮定） <input id="tepco-pre-night" type="number" value="25" min="0" max="100" step="any" style="width:5em">%</label>
             <br><label>燃料費調整 <input id="tepco-pre-fuel" type="number" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
             <label>再エネ賦課金 <input id="tepco-pre-levy" type="number" min="0" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
@@ -896,6 +902,12 @@ canvas#mini-chart { height: 220px !important; }
             <label id="tepco-post-amp-label">契約電流 <select id="tepco-post-amp"><option>10</option><option>15</option><option>20</option><option selected>30</option><option>40</option><option>50</option><option>60</option></select> A</label>
             <label id="tepco-post-kva-label">契約容量 <input id="tepco-post-kva" type="number" value="6" min="6" step="any" style="width:5em"> kVA</label>
             <label id="tepco-post-kw-label">契約電力 <input id="tepco-post-kw" type="number" value="3" min="0.5" step="any" style="width:5em"> kW（初期値は仮。請求書記載の契約電力を入力）</label>
+            <div id="tepco-post-time-guide" hidden style="margin-top:8px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#334155">
+              <div style="font-weight:700">時間帯別の電力量単価</div>
+              <div id="tepco-post-time-day"></div>
+              <div id="tepco-post-time-night" style="font-weight:700;color:#1e40af"></div>
+              <div style="font-size:11px">税込。燃料費調整・再エネ賦課金は別途反映します。</div>
+            </div>
             <label id="tepco-post-night-label"><br><span id="tepco-post-night-hours">夜間（1:00〜6:00）</span>の買電割合（仮定） <input id="tepco-post-night" type="number" value="25" min="0" max="100" step="any" style="width:5em">%</label>
             <br><label>燃料費調整 <input id="tepco-post-fuel" type="number" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
             <label>再エネ賦課金 <input id="tepco-post-levy" type="number" min="0" step="any" placeholder="自動" style="width:6em"> 円/kWh</label>
@@ -4061,6 +4073,13 @@ function updateTepcoPanels() {
     byId('tepco-'+side+'-fuel').placeholder=tepcoDefaultFuel(plan).toFixed(2);
     byId('tepco-'+side+'-levy').placeholder=SAIENE_LEVY.toFixed(2);
     const [,unit,timed]=JibundenTepco.plans[plan];
+    byId('tepco-'+side+'-time-guide').hidden = unit!=='kW';
+    if (unit==='kW') {
+      const [start,end]=JibundenTepco.nightWindow(plan);
+      const [dayRate, nightRate]=JibundenTepco.energyRates(plan,byId('tepco-version').value);
+      byId('tepco-'+side+'-time-day').textContent='昼間 '+end+':00〜'+start+':00　'+dayRate.toFixed(2)+' 円/kWh';
+      byId('tepco-'+side+'-time-night').textContent='夜間 '+start+':00〜翌'+end+':00　'+nightRate.toFixed(2)+' 円/kWh';
+    }
     for (const [field,show] of [['amp',unit==='A'],['kva',unit==='kVA'],['kw',unit==='kW'],['night',timed]])
       byId('tepco-'+side+'-'+field+'-label').hidden=!show;
     if (timed) {
