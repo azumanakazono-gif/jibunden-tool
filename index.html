@@ -1201,7 +1201,7 @@ canvas#mini-chart { height: 220px !important; }
         <div class="field" id="field-ag-wrap"><label>年間発電量（kWh）<span style="font-size:10px;color:var(--mg);margin-left:4px">太陽光パネルの年間発電量</span></label><input type="number" id="ag" value="7700" min="2000" max="20000" step="100" oninput="calc()"></div>
         <div class="field">
           <label>補助金額（万円）<span style="font-size:10px;color:var(--mg);margin-left:4px">国・自治体補助金（任意）</span></label>
-          <input type="number" id="sub" value="0" min="0" max="500" step="1" oninput="calc()">
+          <input type="number" id="sub" value="0" min="0" max="500" step="0.1" oninput="calc()">
         </div>
         <div class="field"><label>保証年数（年）</label><input type="number" id="wy" value="20" min="10" max="25" step="5" oninput="calc()"></div>
       </div>
@@ -1277,7 +1277,7 @@ canvas#mini-chart { height: 220px !important; }
         <div class="field"><label>年間発電量（kWh）<span style="font-size:10px;color:#1d4ed8;margin-left:4px">太陽光パネルの年間発電量</span></label><input type="number" id="ag-so" value="7722" min="2000" max="20000" step="100" oninput="calc()"></div>
         <div class="field">
           <label>補助金額（万円）<span style="font-size:10px;color:#1d4ed8;margin-left:4px">国・自治体補助金（任意）</span></label>
-          <input type="number" id="sub-so" value="0" min="0" max="500" step="1" oninput="calc()">
+          <input type="number" id="sub-so" value="0" min="0" max="500" step="0.1" oninput="calc()">
         </div>
         <div class="field"><label>保証年数（年）</label><input type="number" id="wy-so" value="20" min="10" max="25" step="5" oninput="calc()"></div>
       </div>
@@ -9214,6 +9214,128 @@ function renderPptxUtilityIdentity(sl,data) {
   draw('契約電力会社',retailer,4.80,3.75);
 }
 
+function pptxHouseholdFigures(c, m, sellRevenueYen) {
+  const gross = Math.round(c.totalConstructionCost);
+  const net = Math.round(m.totalCost);
+  const generation = c.annualGenerationKWh;
+  const usage = c.annualConsumptionKWh;
+  const self = m.selfKWh;
+  const pct = total => total > 0 && self >= 0 && self <= total ? Math.round(100 * self / total) : null;
+  const totalWithout = gross + m.remain20Y_rise - sellRevenueYen;
+  const totalWith = net + m.remain20Y_rise - sellRevenueYen;
+  const unit = amount => generation > 0 && c.warrantyYears > 0 ? amount / (generation * c.warrantyYears) : null;
+  return {
+    gross, net, subsidy: gross - net, generation, usage, self,
+    useShare: pct(usage), generationShare: pct(generation),
+    baseline: m.bill20Y_rise, electricityAfter: m.remain20Y_rise,
+    electricitySavings: m.bill20Y_rise - m.remain20Y_rise,
+    sellRevenue: sellRevenueYen, totalWithout, totalWith,
+    savingsWithout: m.bill20Y_rise - totalWithout,
+    savingsWith: m.bill20Y_rise - totalWith,
+    unitWithout: unit(gross), unitWith: unit(net),
+  };
+}
+
+const pptxMan = (yen, digits=0) => (yen / 10000).toLocaleString('ja-JP',{maximumFractionDigits:digits})+'万円';
+function pptxHouseholdDifference(yen) {
+  const rounded = Math.round(Math.abs(yen) / 10000);
+  if (!yen) return '同額';
+  const money = rounded ? '約'+fmt(rounded)+'万円' : '1万円未満';
+  return money+(yen>0?'の負担減':'の負担増');
+}
+
+function pptxHouseholdSlide(pres, title, badge) {
+  const slide=pres.addSlide();
+  slide.background={color:C.offWhite};
+  const box=(x,y,w,h,color,line=color)=>slide.addShape(pres.ShapeType.rect,{x,y,w,h,fill:{color},line:{color:line}});
+  const txt=(s,x,y,w,h,opt={})=>slide.addText(s,{x,y,w,h,fontSize:13,fontFace:"Meiryo",color:C.charcoal,margin:0,valign:"middle",fit:"shrink",...opt});
+  box(0,0,10,0.9,C.darkGreen);
+  txt(title,0.35,0,7.6,0.9,{fontSize:21,bold:true,color:C.white});
+  box(8.2,0.17,1.55,0.56,C.midGreen);
+  txt(badge,8.2,0.17,1.55,0.56,{fontSize:11,bold:true,color:C.white,align:"center"});
+  addBrand(slide,pres);
+  return {slide,box,txt};
+}
+
+function renderPptxHouseholdUsage(pres,c,m,f,badge) {
+  const {box,txt}=pptxHouseholdSlide(pres,"ご家庭で使う電気のうち、自宅の発電でまかなえる割合",badge);
+  const cards=[
+    ["家で使う電気のうち","自宅の発電でまかなう割合",f.useShare,f.usage,"年間使用量"],
+    ["太陽光でつくる電気のうち","ご家庭で使う割合",f.generationShare,f.generation,"年間発電量"],
+  ];
+  cards.forEach(([top,label,share,total,basis],i)=>{
+    const x=0.4+i*4.66;
+    box(x,1.14,4.52,2.05,i===0?C.paleGreen:C.white,C.lightGreen);
+    txt(top,x+0.16,1.32,4.2,0.27,{align:"center",fontSize:13});
+    txt(share===null?"要確認":"約"+share+"％",x+0.16,1.63,4.2,0.60,{fontSize:30,bold:true,align:"center",color:C.darkGreen});
+    txt(label,x+0.16,2.26,4.2,0.30,{align:"center",fontSize:13,bold:true});
+    txt(fmt(f.self)+" kWh ÷ "+basis+" "+fmt(total)+" kWh",x+0.16,2.66,4.2,0.27,{align:"center",fontSize:10,color:C.gray});
+  });
+  const split="日中に直接使う分 "+fmt(c.directConsumptionKWh)+" kWh"+(c.batteryCapacityKWh>0?" ＋ 蓄電池から使う分 "+fmt(c.batteryConsumptionKWh)+" kWh":"");
+  txt(split,0.5,3.33,9,0.33,{align:"center",fontSize:11});
+  box(0.4,3.85,9.2,1.35,C.white,C.lightGray);
+  const monthly=c.monthlyElectricBill-m.remainBill;
+  txt("電力会社に支払う電気代（月平均）　現在 "+fmt(c.monthlyElectricBill)+"円 ／ 導入後 約"+fmt(m.remainBill)+"円",0.6,3.99,8.8,0.31,{fontSize:14,bold:true});
+  const period=f.electricitySavings===0?"累計の電気代は同額":c.warrantyYears+"年間で約"+pptxMan(Math.abs(f.electricitySavings))+(f.electricitySavings>0?"減":"増");
+  txt((monthly===0?"月平均は同額":"月 約"+fmt(Math.abs(monthly))+"円"+(monthly>0?"減":"増"))+" ／ "+period,0.6,4.36,8.8,0.32,{fontSize:13,color:C.midGreen,bold:true});
+  txt("上記は電気代だけの差です。工事費と売電収入は総支出の比較に含めます。",0.6,4.76,8.8,0.26,{fontSize:10,color:C.gray});
+}
+
+function renderPptxGrossComparison(pres,c,f,badge) {
+  const {box,txt}=pptxHouseholdSlide(pres,c.warrantyYears+"年間の総支出（補助金なし）","試算");
+  box(0.4,1.18,9.2,0.83,"FFF7ED");
+  txt("今のまま買い続けた場合",0.62,1.18,6,0.83,{fontSize:15,bold:true});
+  txt("約"+pptxMan(f.baseline),6.55,1.18,2.8,0.83,{fontSize:23,bold:true,align:"right",color:C.orange});
+  box(0.4,2.24,9.2,1.42,C.paleGreen);
+  txt("じぶん電気を導入した場合",0.62,2.36,6,0.39,{fontSize:15,bold:true});
+  txt("約"+pptxMan(f.totalWithout),6.55,2.36,2.8,0.39,{fontSize:23,bold:true,align:"right",color:C.darkGreen});
+  txt("工事費 "+pptxMan(f.gross,1)+" ＋ 導入後の電気代 約"+pptxMan(f.electricityAfter)+" − 売電収入 約"+pptxMan(f.sellRevenue),0.62,2.93,8.7,0.35,{fontSize:12});
+  txt("工事費と売電収入を含めると、今のままと比べて "+pptxHouseholdDifference(f.savingsWithout),0.57,4.09,8.86,0.52,{fontSize:17,bold:true,color:f.savingsWithout>=0?C.midGreen:C.orange});
+  txt((badge==="モデルケース"?"モデルケースによる試算。":"入力条件に基づく試算。")+(c.escalationRate?"電気代は年"+c.escalationRate+"％上昇する想定。":"電気代の上昇は見込んでいません。")+" 概算のため内訳の丸めと合計は一致しない場合があります。",0.43,5.02,9.14,0.24,{fontSize:8.5,color:C.gray});
+}
+
+function renderPptxSubsidyComparison(pres,c,f) {
+  if (!(f.subsidy>0)) return;
+  {
+    const {box,txt}=pptxHouseholdSlide(pres,"補助金を受け取れた場合の設備費","試算");
+    [["税込工事費",f.gross],["入力された補助金（見込み）",f.subsidy],["差引後の設備費の自己負担",f.net]].forEach(([label,yen],i)=>{
+      const y=1.20+i*1.07;
+      box(0.45,y,9.1,0.84,i===2?C.paleGreen:C.white,C.lightGray);
+      txt(label,0.65,y,6.0,0.84,{fontSize:15,bold:true});
+      txt(pptxMan(yen,1),6.7,y,2.6,0.84,{fontSize:22,align:"right",bold:true,color:C.midGreen});
+    });
+    txt("補助金は入力額に基づく試算です。対象機器・対象経費・申請時期・交付条件は制度ごとにご確認ください。",0.52,4.68,9,0.50,{fontSize:10,color:C.gray});
+  }
+  {
+    const {slide,txt}=pptxHouseholdSlide(pres,c.warrantyYears+"年間の総支出を比べる","試算");
+    const labels=["今のまま買い続ける","導入：補助金なし","導入：補助金あり"];
+    const netPower=f.electricityAfter-f.sellRevenue, scale=yen=>yen/10000;
+    slide.addChart(pres.charts.BAR,[
+      {name:"現状の電気代",labels,values:[scale(f.baseline),0,0]},
+      {name:"設備費の自己負担",labels,values:[0,scale(f.gross),scale(f.net)]},
+      {name:"導入後の電気代（売電差引後）",labels,values:[0,scale(netPower),scale(netPower)]},
+    ],{x:0.47,y:1.18,w:8.95,h:3.35,barDir:"bar",barGrouping:"stacked",catAxisOrientation:"maxMin",chartColors:[C.orange,C.midGreen,C.accent],showLegend:true,legendPos:"b",legendFontSize:10,catAxisLabelFontFace:"Meiryo",catAxisLabelFontSize:12,valAxisLabelFontSize:9,valAxisTitle:"万円",showValAxisTitle:true,showValue:false});
+    txt("総支出の目安　現状 約"+pptxMan(f.baseline)+" ／ 補助金なし 約"+pptxMan(f.totalWithout)+" ／ 補助金あり 約"+pptxMan(f.totalWith),0.46,4.62,9.08,0.34,{fontSize:13,bold:true});
+    txt("現状比　補助金なし："+pptxHouseholdDifference(f.savingsWithout)+" ／ 補助金あり："+pptxHouseholdDifference(f.savingsWith),0.46,5.00,9.08,0.28,{fontSize:11,bold:true,color:C.midGreen});
+  }
+}
+
+function renderPptxPerKwh(pres,c,f,badge,fitInfo) {
+  const {box,txt}=pptxHouseholdSlide(pres,"ご自宅でつくる電気1kWhあたりの設備費",badge);
+  txt(c.warrantyYears+"年間の想定発電量　年間 "+fmt(f.generation)+" kWh × "+c.warrantyYears+"年 ＝ "+fmt(f.generation*c.warrantyYears)+" kWh",0.5,1.17,9,0.47,{fontSize:14,bold:true});
+  const rows=[["補助金なし",f.gross,f.unitWithout],...(f.subsidy>0?[["補助金を受け取れた場合",f.net,f.unitWith]]:[])];
+  rows.forEach(([label,amount,rate],i)=>{
+    const y=1.88+i*1.03;
+    box(0.45,y,9.1,0.86,i?C.paleGreen:C.white,C.lightGray);
+    txt(label,0.65,y+0.09,5.0,0.27,{fontSize:14,bold:true});
+    txt(pptxMan(amount,1)+" ÷ "+fmt(f.generation*c.warrantyYears)+" kWh",0.65,y+0.43,5.0,0.24,{fontSize:11});
+    txt(rate===null?"算出できません":"約"+rate.toFixed(1)+" 円/kWh",5.85,y,3.48,0.86,{fontSize:22,align:"right",bold:true,color:C.midGreen});
+  });
+  txt("現在の買電単価は平均 "+c.currentUnitPrice.toFixed(1)+" 円/kWh（電気代 ÷ 使用量）。設備費単価との差は、そのまま節約額にはなりません。",0.48,4.08,9,0.40,{fontSize:10,color:C.gray});
+  txt("売電買取単価　"+fitInfo.label.replace(/\n/g," ")+" "+fitInfo.value+" "+fitInfo.sub.replace(/\n/g," "),0.48,4.58,9,0.34,{fontSize:10,color:C.gray});
+  if(fitInfo.note) txt(fitInfo.note,0.48,4.96,9,0.26,{fontSize:8.5,color:C.gray});
+}
+
 async function generatePPTX(mode) {
   if (RETAILER_TRIAL) { alert('新電力の試験モードでは提出用PPTXは出力できません。'); return; }
   const outModel = mode === 'model';
@@ -9251,6 +9373,14 @@ async function generatePPTX(mode) {
     ? Math.max(0, hCfg.annualGenerationKWh - hCfg.directConsumptionKWh - hCfg.batteryConsumptionKWh) : 0;
   const _ppSale20ManH = _ppSaleP > 0 ? Math.round(calcSellRevenueTotal(_ppSurplusKwhH, hCfg.warrantyYears) / 10000) : 0;
   const _ppCorrDiffH = hM.costDiff_with_rise + _ppSale20ManH;
+
+  const figs = pptxHouseholdFigures(cfg,m,_ppSaleP > 0 ? calcSellRevenueTotal(_ppSurplusKwh,cfg.warrantyYears) : 0);
+  const figsH = pptxHouseholdFigures(hCfg,hM,_ppSaleP > 0 ? calcSellRevenueTotal(_ppSurplusKwhH,hCfg.warrantyYears) : 0);
+  const selectedCfg=outModel?hCfg:cfg;
+  if (selectedCfg.subsidyAmount*10000 > selectedCfg.totalConstructionCost) {
+    alert('補助金額が税込工事費を超えています。入力額をご確認ください。');
+    return;
+  }
 
   const safeName = n => (n||'お客様').replace(/[\\/:*?"<>|]/g,'_');
   const aiClosingCommentRaw = (document.getElementById('ai-comment-text')?.value || '').trim();
@@ -9409,77 +9539,8 @@ async function generatePPTX(mode) {
         {text:`電力会社の${hCfg.currentUnitPrice.toFixed(1)}円より${Math.round(hCfg.currentUnitPrice - hM.costPerKWh)}円/kWh安く、売電より自家消費がおトク！`,options:{bold:true,color:C.midGreen,fontSize:13}},
       ],{x:0.5,y:4.62,w:9.0,h:0.65,fontFace:"Meiryo",valign:"middle"});
     }
-    // ── Slide 5 ──
-    {
-      const sl=presM.addSlide(); sl.background={color:C.offWhite};
-      sl.addShape(presM.ShapeType.rect,{x:0,y:0,w:10,h:0.9,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
-      sl.addText("じぶん電気、どのくらい使える？",{x:0.3,y:0,w:7.9,h:0.9,fontSize:22,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0});
-      sl.addShape(presM.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:"4B5563"},line:{color:"4B5563"}});
-      sl.addText("モデルケース",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:9,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
-      addBrand(sl,presM);
-      const bd=[{name:"年間発電量",val:hCfg.annualGenerationKWh,color:C.gold,label:`${fmt(hCfg.annualGenerationKWh)} kWh`},{name:"自家消費量",val:hM.selfKWh,color:C.lightGreen,label:`${fmt(hM.selfKWh)} kWh`}];
-      const barAreaH=2.5,barY=1.1;
-      bd.forEach((bar,i)=>{
-        const bH=(bar.val/hCfg.annualGenerationKWh)*barAreaH, x=0.4+i*2.3, y=barY+barAreaH-bH;
-        sl.addShape(presM.ShapeType.rect,{x,y,w:1.8,h:bH,fill:{color:bar.color},line:{color:bar.color}});
-        const spaceAbove = y - barY - 0.1;
-        if(spaceAbove >= 0.45){
-          sl.addText(bar.label,{x,y:y-0.5,w:1.8,h:0.45,fontSize:13,bold:true,color:C.darkGreen,align:"center",fontFace:"Meiryo"});
-        } else {
-          sl.addText(bar.label,{x,y:y+0.1,w:1.8,h:0.45,fontSize:13,bold:true,color:C.white,align:"center",fontFace:"Meiryo"});
-        }
-        sl.addText(bar.name,{x,y:barY+barAreaH+0.1,w:1.8,h:0.4,fontSize:12,color:C.gray,align:"center",fontFace:"Meiryo"});
-      });
-      sl.addShape(presM.ShapeType.rect,{x:5.3,y:1.0,w:4.3,h:2.8,fill:{color:C.white},line:{color:C.lightGreen},shadow:{type:"outer",blur:6,offset:2,angle:135,color:"000000",opacity:0.1}});
-      sl.addText([
-        {text:"自家消費率",options:{breakLine:true,fontSize:12,color:C.gray}},
-        {text:`${hM.selfRate}%`,options:{breakLine:true,fontSize:36,bold:true,color:C.midGreen}},
-        {text:`☀️ 昼間直接：${fmt(hCfg.directConsumptionKWh)} kWh`,options:{breakLine:true,fontSize:11,color:C.gray}},
-        {text:`🔋 蓄電池：${fmt(hCfg.batteryConsumptionKWh)} kWh`,options:{breakLine:true,fontSize:11,color:C.gray}},
-        {text:`残り購入：月平均 ¥${fmt(hM.remainBill)}`,options:{fontSize:12,bold:true,color:C.orange}},
-      ],{x:5.3,y:1.0,w:4.3,h:2.8,align:"center",valign:"middle",fontFace:"Meiryo"});
-      sl.addShape(presM.ShapeType.rect,{x:0.4,y:4.0,w:9.2,h:1.35,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
-      sl.addText([
-        {text:"📊 月々の残り電気代：",options:{color:C.darkGreen}},
-        {text:`約${fmt(hM.remainBill)}円`,options:{bold:true,fontSize:22,color:C.orange}},
-        {text:`　→　経済メリット 月${fmt(hM.annualSaving/12)}円・20年で約${hM.saving20YMan}万円${_ppSale20ManH>0?`（＋売電収入 約${_ppSale20ManH}万円${fitSteppedSegments(hCfg.warrantyYears).length?'・段階単価反映':''}）`:''}`,options:{color:C.charcoal,fontSize:13}},
-      ],{x:0.8,y:4.05,w:8.5,h:1.2,fontSize:16,fontFace:"Meiryo",valign:"middle"});
-    }
-    // ── Slide 6：トータルコスト比較（仮説モデル）──
-    {
-      const sl=presM.addSlide(); sl.background={color:C.offWhite};
-      sl.addShape(presM.ShapeType.rect,{x:0,y:0,w:10,h:0.9,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
-      sl.addText(`${hCfg.warrantyYears}年間トータルコスト比較`,{x:0.3,y:0,w:7.9,h:0.9,fontSize:22,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0});
-      sl.addShape(presM.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:"4B5563"},line:{color:"4B5563"}});
-      sl.addText("モデルケース",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:9,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
-      addBrand(sl,presM);
-      const erH=(hCfg.escalationRate||0)/100;
-      const bill20ShowH=erH>0?hM.bill20YMan_rise:hM.bill20YMan;
-      const remain20ManH=Math.round(hM.remain20Y_rise/10000);
-      const netRemain20ManH=Math.max(0,remain20ManH-_ppSale20ManH);
-      const mBW=6.0;
-      // Row 1: 電力会社
-      sl.addText("このまま電力会社の電気を買い続けた場合",{x:0.4,y:1.3,w:9.2,h:0.4,fontSize:13,color:C.charcoal,fontFace:"Meiryo"});
-      sl.addShape(presM.ShapeType.rect,{x:0.4,y:1.72,w:mBW,h:0.7,fill:{color:C.orange},line:{color:C.orange}});
-      sl.addText(`${fmt(bill20ShowH)} 万円`,{x:0.4+mBW+0.1,y:1.72,w:2.5,h:0.7,fontSize:18,bold:true,color:C.orange,valign:"middle",fontFace:"Meiryo"});
-      // Row 2: じぶん電気（積み上げ：初期費用＋残り電気代－売電収入）
-      const costWH=mBW*Math.min(hM.totalCostMan/bill20ShowH,1);
-      const remWH=mBW*Math.min(netRemain20ManH/bill20ShowH,Math.max(0,1-hM.totalCostMan/bill20ShowH));
-      sl.addText("じぶん電気（太陽光＋蓄電池）の総支出",{x:0.4,y:2.9,w:9.2,h:0.4,fontSize:13,color:C.charcoal,fontFace:"Meiryo"});
-      sl.addShape(presM.ShapeType.rect,{x:0.4,y:3.32,w:costWH,h:0.7,fill:{color:C.midGreen},line:{color:C.midGreen}});
-      if(costWH>0.9)sl.addText(`初期費用\n${hM.totalCostMan}万`,{x:0.4,y:3.32,w:costWH,h:0.7,fontSize:9,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo"});
-      sl.addShape(presM.ShapeType.rect,{x:0.4+costWH,y:3.32,w:remWH,h:0.7,fill:{color:C.accent},line:{color:C.accent}});
-      if(remWH>0.9)sl.addText(`残電気代\n${netRemain20ManH}万`,{x:0.4+costWH,y:3.32,w:remWH,h:0.7,fontSize:9,bold:true,color:C.darkGreen,align:"center",valign:"middle",fontFace:"Meiryo"});
-      sl.addText(`計 ${fmt(hM.totalCostMan+netRemain20ManH)} 万円`,{x:0.4+costWH+remWH+0.1,y:3.32,w:2.5,h:0.7,fontSize:18,bold:true,color:C.midGreen,valign:"middle",fontFace:"Meiryo"});
-      sl.addText(_ppSale20ManH>0
-        ?[{text:"■ ",options:{color:C.midGreen}},{text:`初期費用 ${hM.totalCostMan}万円　＋　`,options:{color:C.gray}},{text:"■ ",options:{color:C.lightGreen}},{text:`残り電気代 ${remain20ManH}万円　－　売電収入 ${_ppSale20ManH}万円${fitSteppedSegments(hCfg.warrantyYears).length?'（段階単価）':''}　＝　計 ${fmt(hM.totalCostMan+netRemain20ManH)}万円`,options:{color:C.gray}}]
-        :[{text:"■ ",options:{color:C.midGreen}},{text:`初期費用 ${hM.totalCostMan}万円　＋　`,options:{color:C.gray}},{text:"■ ",options:{color:C.lightGreen}},{text:`残り電気代 ${netRemain20ManH}万円　＝　計 ${fmt(hM.totalCostMan+netRemain20ManH)}万円`,options:{color:C.gray}}]
-      ,{x:0.4,y:4.08,w:8.8,h:0.28,fontSize:10,fontFace:"Meiryo",valign:"middle"});
-      const diff=_ppCorrDiffH;
-      sl.addShape(presM.ShapeType.rect,{x:0.4,y:4.46,w:9.2,h:0.9,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
-      sl.addText([{text:"💡  じぶん電気なら、",options:{color:C.white}},{text:`${hCfg.warrantyYears}年間で 約${fmt(diff)}万円`,options:{bold:true,fontSize:22,color:C.accent}},{text:"  のコスト差が生まれます",options:{color:C.white}}],{x:0.5,y:4.46,w:9.0,h:0.9,fontSize:16,fontFace:"Meiryo",valign:"middle"});
-      sl.addText("※本スライドはモデルケースによる試算です。実際のコストは設置条件等により異なります。",{x:0.3,y:5.4,w:8.2,h:0.22,fontSize:8,color:C.gray,fontFace:"Meiryo",italic:true,valign:"middle"});
-    }
+    renderPptxHouseholdUsage(presM,hCfg,hM,figsH,"モデルケース");
+    renderPptxGrossComparison(presM,hCfg,figsH,"モデルケース");
     // ── Slide 保証 ──
     {
       const sl=presM.addSlide(); sl.background={color:C.offWhite};
@@ -9500,6 +9561,7 @@ async function generatePPTX(mode) {
       sl.addShape(presM.ShapeType.rect,{x:0.4,y:3.65,w:9.2,h:1.7,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
       sl.addText([{text:"🏠 停電のときも、じぶん電気が守ってくれます\n",options:{bold:true,fontSize:15,color:C.darkGreen}},{text:"太陽光＋蓄電池があれば、停電中でも電気が使えます。\n冷蔵庫・照明・スマートフォン充電など、大切な日常生活を守ります。",options:{fontSize:13,color:C.charcoal}}],{x:0.8,y:3.7,w:8.5,h:1.55,fontFace:"Meiryo"});
     }
+    renderPptxSubsidyComparison(presM,hCfg,figsH);
     setProgress("モデルケース版：まとめスライドを作成中...");
     await new Promise(r=>setTimeout(r,30));
     // ── Slide まとめ（モデルケース版）──
@@ -9512,7 +9574,7 @@ async function generatePPTX(mode) {
       sl.addText("じぶん電気 モデルケースまとめ",{x:2.6,y:0.18,w:6.5,h:0.48,fontSize:18,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0});
       numberedSummaryItems([
         {num:"01",icon:"💡",text:`電力会社の${hCfg.currentUnitPrice.toFixed(1)}円/kWhを、じぶん電気なら約${hM.costPerKWh}円/kWhに`},
-        {num:"02",icon:"💰",hide:_ppCorrDiffH<0,text:_ppCorrDiffH>=10?`${hCfg.warrantyYears}年間で約${fmt(_ppCorrDiffH)}万円のコスト差が見込めます（モデルケース試算）`:`${hCfg.warrantyYears}年間のコスト差はほぼ同水準になる場合があります（条件次第）`},
+        {num:"02",icon:"💰",text:hCfg.warrantyYears+"年間の家計負担（工事費・売電を含む）　"+(figsH.subsidy?"補助金あり：":"補助金なし：")+pptxHouseholdDifference(figsH.subsidy?figsH.savingsWith:figsH.savingsWithout)},
         {num:"03",icon:"🔒",text:`全機器 ${hCfg.warrantyYears}年間保証で、ずっと安心して使い続けられます`},
         {num:"04",icon:"🏠",text:"停電時もじぶん電気で安心。大切なご家族を守る備えに"},
       ]).forEach((item,i)=>{
@@ -9653,122 +9715,12 @@ async function generatePPTX(mode) {
         sl.addText(card.desc,{x,y:2.9,w:2.8,h:0.65,fontSize:11,color:C.gray,align:"center",fontFace:"Meiryo"});
       });
       sl.addShape(presR.ShapeType.rect,{x:0.4,y:3.8,w:9.2,h:1.55,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
-      sl.addText([{text:"💰 税込総工事費用（目安）：",options:{bold:true,breakLine:true,color:C.darkGreen,fontSize:14}},{text:`約${m.totalCostMan}万円`,options:{bold:true,fontSize:28,color:C.darkGreen}},{text:`　（1kWhあたりの発電コスト：約${m.costPerKWh}円）`,options:{color:C.gray,fontSize:13}}],{x:0.8,y:3.85,w:8.5,h:1.4,fontSize:15,fontFace:"Meiryo",valign:"middle"});
+      sl.addText([{text:"💰 税込総工事費用（目安）：",options:{bold:true,breakLine:true,color:C.darkGreen,fontSize:14}},{text:`約${pptxMan(figs.gross,1)}`,options:{bold:true,fontSize:28,color:C.darkGreen}},{text:`　（補助金を差し引く前の金額）`,options:{color:C.gray,fontSize:13}}],{x:0.8,y:3.85,w:8.5,h:1.4,fontSize:15,fontFace:"Meiryo",valign:"middle"});
       sl.addText('※ヒアリング情報をもとにした試算です。実際の費用はお見積りにてご確認ください。',{x:0.3,y:5.35,w:8.2,h:0.24,fontSize:8,color:C.gray,fontFace:"Meiryo",italic:true,valign:"middle"});
     }
-    // ── 実データ C：発電コスト根拠 ──
-    {
-      const sl=presR.addSlide(); sl.background={color:C.offWhite};
-      sl.addShape(presR.ShapeType.rect,{x:0,y:0,w:10,h:0.9,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
-      sl.addText(`発電コスト 約${m.costPerKWh}円/kWh　その根拠`,{x:0.3,y:0,w:7.9,h:0.9,fontSize:22,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0});
-      sl.addShape(presR.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:C.midGreen},line:{color:C.midGreen}});
-      sl.addText("実データ",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:11,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
-      addBrand(sl,presR);
-      sl.addShape(presR.ShapeType.rect,{x:0.4,y:1.05,w:9.2,h:1.45,fill:{color:C.white},line:{color:C.lightGreen}});
-      sl.addText("💡 実質発電単価の計算式",{x:0.6,y:1.1,w:8.8,h:0.38,fontSize:13,bold:true,color:C.darkGreen,fontFace:"Meiryo"});
-      sl.addText([
-        {text:"税込総工事費 ",options:{color:C.charcoal,fontSize:13}},
-        {text:`${m.totalCostMan}万円`,options:{bold:true,fontSize:18,color:C.darkGreen}},
-        {text:"  ÷  （年間発電量 ",options:{color:C.charcoal,fontSize:13}},
-        {text:`${fmt(cfg.annualGenerationKWh)} kWh`,options:{bold:true,fontSize:14,color:C.midGreen}},
-        {text:"  ×  保証年数 ",options:{color:C.charcoal,fontSize:13}},
-        {text:`${cfg.warrantyYears}年`,options:{bold:true,fontSize:14,color:C.midGreen}},
-        {text:"）  ＝  ",options:{color:C.charcoal,fontSize:13}},
-      ],{x:0.5,y:1.5,w:7.5,h:0.9,fontSize:13,fontFace:"Meiryo",valign:"middle"});
-      sl.addText(`約${m.costPerKWh}円/kWh`,{x:7.3,y:1.45,w:2.2,h:0.7,fontSize:20,bold:true,color:C.midGreen,fontFace:"Meiryo",valign:"middle",shrinkText:true});
-      const fitInfoC = fitPeriodSaleCard(cfg.warrantyYears);
-      const compsC=[
-        {icon:"❌",label:"現在の平均単価\n（税込）",value:`${cfg.currentUnitPrice.toFixed(1)}円`,sub:"/kWh",color:C.orange},
-        {icon:"✅",label:"じぶん電気の\n発電コスト",value:`約${m.costPerKWh}円`,sub:"/kWh",color:C.midGreen},
-        {icon:"📋",...fitInfoC,color:C.gray},
-      ];
-      compsC.forEach((item,i)=>{
-        const x=0.4+i*3.1;
-        sl.addShape(presR.ShapeType.rect,{x,y:2.65,w:2.8,h:2.2,fill:{color:C.white},line:{color:C.lightGray},shadow:{type:"outer",blur:6,offset:2,angle:135,color:"000000",opacity:0.1}});
-        sl.addText(item.icon,{x,y:2.7,w:2.8,h:0.4,fontSize:18,align:"center",fontFace:"Meiryo"});
-        sl.addText(item.label,{x,y:3.1,w:2.8,h:0.6,fontSize:11,color:C.gray,align:"center",fontFace:"Meiryo"});
-        sl.addText(item.value,{x,y:3.63,w:2.8,h:0.54,fontSize:i===2?16:20,bold:true,color:item.color,align:"center",fontFace:"Meiryo"});
-        sl.addText(item.sub,{x,y:4.17,w:2.8,h:0.53,fontSize:9,color:C.gray,align:"center",fontFace:"Meiryo"});
-      });
-      sl.addShape(presR.ShapeType.rect,{x:0.4,y:4.62,w:9.2,h:0.65,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
-      sl.addText([
-        {text:"✅  ",options:{fontSize:14}},
-        {text:`じぶん電気の発電コストは約${m.costPerKWh}円/kWh。`,options:{color:C.darkGreen,fontSize:13}},
-        {text:`電力会社の${cfg.currentUnitPrice.toFixed(1)}円より${Math.round(cfg.currentUnitPrice - m.costPerKWh)}円/kWh安く、売電より自家消費がおトク！`,options:{bold:true,color:C.midGreen,fontSize:13}},
-      ],{x:0.5,y:4.62,w:9.0,h:0.65,fontFace:"Meiryo",valign:"middle"});
-      if (fitInfoC.note) sl.addText(fitInfoC.note,{x:0.4,y:5.33,w:8.2,h:0.20,fontSize:8,color:C.gray,fontFace:"Meiryo",margin:0,valign:"middle",fit:"shrink"});
-    }
-    // ── 実データ D：自家消費 ──
-    {
-      const sl=presR.addSlide(); sl.background={color:C.offWhite};
-      sl.addShape(presR.ShapeType.rect,{x:0,y:0,w:10,h:0.9,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
-      sl.addText("じぶん電気、どのくらい使える？",{x:0.3,y:0,w:7.9,h:0.9,fontSize:22,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0});
-      sl.addShape(presR.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:C.midGreen},line:{color:C.midGreen}});
-      sl.addText("実データ",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:11,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
-      addBrand(sl,presR);
-      const bdD=[{name:"年間発電量",val:cfg.annualGenerationKWh,color:C.gold,label:`${fmt(cfg.annualGenerationKWh)} kWh`},{name:"自家消費量",val:m.selfKWh,color:C.lightGreen,label:`${fmt(m.selfKWh)} kWh`}];
-      const barAreaHD=2.5,barYD=1.1;
-      bdD.forEach((bar,i)=>{
-        const bH=(bar.val/cfg.annualGenerationKWh)*barAreaHD, x=0.4+i*2.3, y=barYD+barAreaHD-bH;
-        sl.addShape(presR.ShapeType.rect,{x,y,w:1.8,h:bH,fill:{color:bar.color},line:{color:bar.color}});
-        const spaceAbove=y-barYD-0.1;
-        if(spaceAbove>=0.45){
-          sl.addText(bar.label,{x,y:y-0.5,w:1.8,h:0.45,fontSize:13,bold:true,color:C.darkGreen,align:"center",fontFace:"Meiryo"});
-        } else {
-          sl.addText(bar.label,{x,y:y+0.1,w:1.8,h:0.45,fontSize:13,bold:true,color:C.white,align:"center",fontFace:"Meiryo"});
-        }
-        sl.addText(bar.name,{x,y:barYD+barAreaHD+0.1,w:1.8,h:0.4,fontSize:12,color:C.gray,align:"center",fontFace:"Meiryo"});
-      });
-      sl.addShape(presR.ShapeType.rect,{x:5.3,y:1.0,w:4.3,h:2.8,fill:{color:C.white},line:{color:C.lightGreen},shadow:{type:"outer",blur:6,offset:2,angle:135,color:"000000",opacity:0.1}});
-      sl.addText([
-        {text:"自家消費率",options:{breakLine:true,fontSize:12,color:C.gray}},
-        {text:`${m.selfRate}%`,options:{breakLine:true,fontSize:36,bold:true,color:C.midGreen}},
-        {text:`☀️ 昼間直接：${fmt(cfg.directConsumptionKWh)} kWh`,options:{breakLine:true,fontSize:11,color:C.gray}},
-        ...(proposalMode !== 'pv_only' ? [{text:`🔋 蓄電池：${fmt(cfg.batteryConsumptionKWh)} kWh`,options:{breakLine:true,fontSize:11,color:C.gray}}] : []),
-        {text:`残り購入：月平均 ¥${fmt(m.remainBill)}`,options:{fontSize:12,bold:true,color:C.orange}},
-      ],{x:5.3,y:1.0,w:4.3,h:2.8,align:"center",valign:"middle",fontFace:"Meiryo"});
-      sl.addShape(presR.ShapeType.rect,{x:0.4,y:4.0,w:9.2,h:1.35,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
-      sl.addText([
-        {text:"📊 月々の残り電気代：",options:{color:C.darkGreen}},
-        {text:`約${fmt(m.remainBill)}円`,options:{bold:true,fontSize:22,color:C.orange}},
-        {text:`　→　経済メリット 月${fmt(m.annualSaving/12)}円・20年で約${m.saving20YMan}万円${_ppSale20Man>0?`（＋売電収入 約${_ppSale20Man}万円${fitSteppedSegments(cfg.warrantyYears).length?'・段階単価反映':''}）`:''}`,options:{color:C.charcoal,fontSize:13}},
-      ],{x:0.8,y:4.05,w:8.5,h:1.2,fontSize:16,fontFace:"Meiryo",valign:"middle"});
-    }
-    // ── 実データ E：コスト比較 ──
-    {
-      const sl=presR.addSlide(); sl.background={color:C.offWhite};
-      sl.addShape(presR.ShapeType.rect,{x:0,y:0,w:10,h:0.9,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
-      sl.addText(`${cfg.warrantyYears}年間トータルコスト比較`,{x:0.3,y:0,w:7.9,h:0.9,fontSize:22,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0});
-      sl.addShape(presR.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:C.midGreen},line:{color:C.midGreen}});
-      sl.addText("実データ",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:11,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
-      addBrand(sl,presR);
-      const erE=(cfg.escalationRate||0)/100;
-      const bill20ShowE=erE>0?m.bill20YMan_rise:m.bill20YMan;
-      const remain20ManE=Math.round(m.remain20Y_rise/10000);
-      const netRemain20ManE=Math.max(0,remain20ManE-_ppSale20Man);
-      const mBWE=6.0;
-      // Row 1: 電力会社
-      sl.addText("このまま電力会社の電気を買い続けた場合",{x:0.4,y:1.3,w:9.2,h:0.4,fontSize:13,color:C.charcoal,fontFace:"Meiryo"});
-      sl.addShape(presR.ShapeType.rect,{x:0.4,y:1.72,w:mBWE,h:0.7,fill:{color:C.orange},line:{color:C.orange}});
-      sl.addText(`${fmt(bill20ShowE)} 万円`,{x:0.4+mBWE+0.1,y:1.72,w:2.5,h:0.7,fontSize:18,bold:true,color:C.orange,valign:"middle",fontFace:"Meiryo"});
-      // Row 2: じぶん電気（積み上げ：初期費用＋残り電気代－売電収入）
-      const costWE=mBWE*Math.min(m.totalCostMan/bill20ShowE,1);
-      const remWE=mBWE*Math.min(netRemain20ManE/bill20ShowE,Math.max(0,1-m.totalCostMan/bill20ShowE));
-      sl.addText("じぶん電気（太陽光＋蓄電池）の総支出",{x:0.4,y:2.9,w:9.2,h:0.4,fontSize:13,color:C.charcoal,fontFace:"Meiryo"});
-      sl.addShape(presR.ShapeType.rect,{x:0.4,y:3.32,w:costWE,h:0.7,fill:{color:C.midGreen},line:{color:C.midGreen}});
-      if(costWE>0.9)sl.addText(`初期費用\n${m.totalCostMan}万`,{x:0.4,y:3.32,w:costWE,h:0.7,fontSize:9,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo"});
-      sl.addShape(presR.ShapeType.rect,{x:0.4+costWE,y:3.32,w:remWE,h:0.7,fill:{color:C.accent},line:{color:C.accent}});
-      if(remWE>0.9)sl.addText(`残電気代\n${netRemain20ManE}万`,{x:0.4+costWE,y:3.32,w:remWE,h:0.7,fontSize:9,bold:true,color:C.darkGreen,align:"center",valign:"middle",fontFace:"Meiryo"});
-      sl.addText(`計 ${fmt(m.totalCostMan+netRemain20ManE)} 万円`,{x:0.4+costWE+remWE+0.1,y:3.32,w:2.5,h:0.7,fontSize:18,bold:true,color:C.midGreen,valign:"middle",fontFace:"Meiryo"});
-      sl.addText(_ppSale20Man>0
-        ?[{text:"■ ",options:{color:C.midGreen}},{text:`初期費用 ${m.totalCostMan}万円　＋　`,options:{color:C.gray}},{text:"■ ",options:{color:C.lightGreen}},{text:`残り電気代 ${remain20ManE}万円　－　売電収入 ${_ppSale20Man}万円${fitSteppedSegments(cfg.warrantyYears).length?'（段階単価）':''}　＝　計 ${fmt(m.totalCostMan+netRemain20ManE)}万円`,options:{color:C.gray}}]
-        :[{text:"■ ",options:{color:C.midGreen}},{text:`初期費用 ${m.totalCostMan}万円　＋　`,options:{color:C.gray}},{text:"■ ",options:{color:C.lightGreen}},{text:`残り電気代 ${netRemain20ManE}万円　＝　計 ${fmt(m.totalCostMan+netRemain20ManE)}万円`,options:{color:C.gray}}]
-      ,{x:0.4,y:4.08,w:8.8,h:0.28,fontSize:10,fontFace:"Meiryo",valign:"middle"});
-      const diffE=_ppCorrDiff;
-      sl.addShape(presR.ShapeType.rect,{x:0.4,y:4.46,w:9.2,h:0.9,fill:{color:C.darkGreen},line:{color:C.darkGreen}});
-      sl.addText([{text:"💡  じぶん電気なら、",options:{color:C.white}},{text:`${cfg.warrantyYears}年間で 約${fmt(diffE)}万円`,options:{bold:true,fontSize:22,color:C.accent}},{text:"  のコスト差が生まれます",options:{color:C.white}}],{x:0.5,y:4.46,w:9.0,h:0.9,fontSize:16,fontFace:"Meiryo",valign:"middle"});
-      sl.addText('※ヒアリング情報をもとにした試算です。実際のコストは設置条件等により異なります。',{x:0.3,y:5.4,w:8.2,h:0.22,fontSize:8,color:C.gray,fontFace:"Meiryo",italic:true,valign:"middle"});
-    }
+    renderPptxPerKwh(presR,cfg,figs,"試算",fitPeriodSaleCard(cfg.warrantyYears));
+    renderPptxHouseholdUsage(presR,cfg,m,figs,"試算");
+    renderPptxGrossComparison(presR,cfg,figs,"実データ");
 
     // ── Slide 7・8（ローン） ──
     if (cfg.monthlyLoanPayment > 0) {
@@ -10005,6 +9957,7 @@ async function generatePPTX(mode) {
       ,{x:0.8,y:3.7,w:8.5,h:1.55,fontFace:"Meiryo"});
     }
 
+    renderPptxSubsidyComparison(presR,cfg,figs);
     setProgress("実データ版：まとめスライドを作成中...");
     await new Promise(r=>setTimeout(r,30));
     // ── Slide まとめ（実データ版）──
@@ -10015,7 +9968,12 @@ async function generatePPTX(mode) {
       sl.addShape(presR.ShapeType.rect,{x:0.5,y:0.18,w:2.0,h:0.48,fill:{color:C.lightGreen},line:{color:C.lightGreen}});
       sl.addText("じぶん電気",{x:0.5,y:0.18,w:2.0,h:0.48,fontSize:15,bold:true,color:C.darkGreen,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
       sl.addText(proposalHeading('ご提案まとめ'),{x:2.6,y:0.18,w:6.5,h:0.48,fontSize:18,bold:true,color:C.white,fontFace:"Meiryo",valign:"middle",margin:0,fit:'shrink'});
-      numberedSummaryItems([{num:"01",icon:"💡",text:`電力会社の${cfg.currentUnitPrice.toFixed(1)}円/kWhを、じぶん電気なら約${m.costPerKWh}円/kWhに`},{num:"02",icon:"💰",hide:_ppCorrDiff<0,text:`${cfg.warrantyYears}年間のコスト差　約${fmt(_ppCorrDiff)}万円（電力会社より安い）`},{num:"03",icon:"🔒",text:`全機器 ${cfg.warrantyYears}年間保証で、ずっと安心して使い続けられます`},{num:"04",icon:"🏠",text:"停電時もじぶん電気で安心。大切なご家族を守る備えに"}]).forEach((item,i)=>{
+      numberedSummaryItems([
+        {icon:"☀️",text:figs.useShare===null?"ご家庭の年間使用量と自家消費量は要確認":"ご家庭で使う電気の約"+figs.useShare+"％を、自宅の発電でまかなえる見込み"},
+        {icon:"💰",text:cfg.warrantyYears+"年間の家計負担（工事費・売電を含む）　補助金なし："+pptxHouseholdDifference(figs.savingsWithout)},
+        {icon:"📋",hide:!figs.subsidy,text:"補助金 "+pptxMan(figs.subsidy,1)+"を受給できた場合："+pptxHouseholdDifference(figs.savingsWith)},
+        {icon:"🔒",text:"保証の対象・条件と、停電時に使える回路はご契約前にご確認ください"},
+      ]).forEach((item,i)=>{
         const y=1.0+i*0.86;
         sl.addShape(presR.ShapeType.rect,{x:0.4,y,w:0.6,h:0.7,fill:{color:C.lightGreen},line:{color:C.lightGreen}});
         sl.addText(item.num,{x:0.4,y,w:0.6,h:0.7,fontSize:14,bold:true,color:C.darkGreen,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
