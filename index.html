@@ -2391,18 +2391,16 @@ function setupRetailerTrial() {
       if(typeof code!=='string'||!/^K\d{3,}$/.test(code)) return;
       const row=(globalThis.JibundenRetailerMaster?.rows||[]).find(r=>r[0]===code);
       const name=row&&(row[2]||row[1]);
+      const result=message=>event.source.postMessage({type:'jibunden-retailer-company-result',code,message},event.origin);
       if(!name) {
         status.textContent='買電先を反映できませんでした。会社名を直接入力してください。';
+        result(status.textContent);
         return;
       }
-      sources.open=false;
       chooseRetailer(name);
-      const input=document.getElementById('utility-company');
-      input.focus();
-      closeRetailerSuggestions();
       document.getElementById('retailer-manual-choice').hidden=true;
-      input.scrollIntoView?.({block:'center'});
       status.textContent='買電先に「'+name+'」を反映しました。供給エリアと料金プランは変更していません。';
+      result(status.textContent);
       return;
     }
     if(event.data?.type==='jibunden-retailer-fallback') {
