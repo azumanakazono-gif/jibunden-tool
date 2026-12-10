@@ -223,7 +223,7 @@ test('unchecked defaults stand out; manual and confirmed values only clear the a
 
 
 test('slide 5 shows the contract-period average and separates the graduated FIT assumption',()=>{
- const c=vm.createContext({document:{getElementById:()=>({value:'6.5'})}});
+ const c=vm.createContext({document:{getElementById:id=>({value:id==='post-fit-provider'?'kyushu':id==='sale-price'?'6.5':''})}});
  vm.runInContext(html.slice(html.indexOf('const FIT_MASTER ='),html.indexOf('function fitAutoNote')),c);
  for (const f of ['fitSlideSaleInfo','fitPeriodSaleCard']) vm.runInContext(extract(html,f),c);
  const card=(mode,period,capacity,years)=>vm.runInContext(
@@ -232,11 +232,42 @@ test('slide 5 shows the contract-period average and separates the graduated FIT 
  assert.equal(under10.label,'FIT買取10年間の平均');
  assert.equal(under10.value,'約14.6円/kWh');
  assert.equal(under10.sub,'1〜4年目：24円/kWh\n5〜10年目：8.3円/kWh');
- assert.match(under10.note,/11年目以降 7円\/kWh（試算上の想定）/);
+ assert.match(under10.note,/11年目以降 7円\/kWh（九州電力・試算条件）/);
  assert.doesNotMatch(card('fit','fy2026','under10',10).note,/卒FIT後/);
  assert.equal(card('fit','fy2025_h2','over10_roof',20).value,'約11.0円/kWh');
  assert.equal(card('fit','fy2026','over10_roof',20).value,'9.9円/kWh');
  assert.equal(card('fit','fy2025_h2','mid10_50',20).value,'---');
  assert.equal(card('manual','fy2026','under10',20).sub,'/kWh（手動設定）');
  assert.equal(card('post_fit','fy2026','under10',20).sub,'/kWh（非FIT）');
+});
+
+
+test('post-FIT purchase looks up the regional purchaser, allows a contract override, and leaves the FIT average intact',()=>{
+ const vals={'post-fit-provider':'auto','kyuden-plan':'tepco_yorutoku_8','post-kyuden-plan':'tepco_yorutoku_12'};
+ const c=vm.createContext({document:{getElementById:id=>({value:vals[id]??''})}});
+ vm.runInContext(html.slice(html.indexOf('const FIT_MASTER ='),html.indexOf('function fitAutoNote')),c);
+ vm.runInContext("saleMode='fit'",c);
+ assert.equal(c.getSellPriceForYear(10),8.3);
+ assert.equal(c.getSellPriceForYear(11),8.5);
+ assert.equal(c.calcSellRevenueTotal(1000,20),230800);
+ vals['post-fit-provider']='kyushu';
+ assert.equal(c.getSellPriceForYear(11),7);
+ assert.equal(c.calcSellRevenueTotal(1000,20),215800);
+ vals['post-fit-provider']='manual'; vals['post-fit-unit']='6.25';
+ assert.equal(c.getSellPriceForYear(11),6.25);
+ vals['post-fit-unit']='0'; assert.equal(c.postFitPurchase().unit,0);
+ vals['post-fit-unit']=''; assert.equal(c.postFitPurchase(),null);
+ vals['post-fit-provider']='auto'; vals['utility-company']='関西電力';
+ assert.equal(c.getSellPriceForYear(11),0);
+ assert.match(c.postFitSuffix(),/未設定/);
+});
+
+test('payment-options uses the proposal post-FIT assumption and does not reinterpret a manual sale price as FIT',()=>{
+ const po=readFileSync(new URL('../payment-options.html',import.meta.url),'utf8');
+ const c=vm.createContext({ _urlParams:new URLSearchParams('postFitUnit=8.5&startingSaleUnit=24'),_fitPeriodId:'fy2026',_fitCapacity:'under10',_saleMode:'fit',_surplusKwhYear:1000,_urlSaleIncome:'2000'});
+ vm.runInContext(po.slice(po.indexOf('const FIT_MASTER ='),po.indexOf('function setMode(')),c);
+ assert.equal(c.getSellPriceForYear(11),8.5);
+ assert.equal(c.getCumulativeSaleIncomeYen(20),230800);
+ c._saleMode='manual';
+ assert.equal(c.getCumulativeSaleIncomeYen(20),480000);
 });

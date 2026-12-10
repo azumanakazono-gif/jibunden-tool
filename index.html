@@ -698,7 +698,7 @@ canvas#mini-chart { height: 220px !important; }
       <!-- 電力会社名（全幅） -->
       <div style="margin-bottom:12px">
         <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px">電力会社名</label>
-        <input type="text" id="utility-company" placeholder="電力会社名（任意）例：○○電力" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-size:14px;background:#fff;font-family:inherit;box-sizing:border-box">
+        <input type="text" id="utility-company" onchange="calc()" placeholder="電力会社名（任意）例：○○電力" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-size:14px;background:#fff;font-family:inherit;box-sizing:border-box">
       </div>
 
       <!-- ⚡ 現在の電気使用状況（全幅・独立カード） -->
@@ -1238,9 +1238,21 @@ canvas#mini-chart { height: 220px !important; }
             <span class="sale-edited-badge" id="sale-edited-badge">手動変更</span>
             <button id="sale-reset-btn" onclick="resetSalePrice()" style="display:none;margin-left:6px;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;border:1px solid #fed7aa;background:#fff7ed;color:#c2410c;cursor:pointer;font-family:inherit">自動値に戻す</button>
           </label>
-          <input type="number" id="sale-price" value="24" min="0" max="50" step="0.5"
+          <input type="number" id="sale-price" value="24" min="0" max="50" step="any"
             style="border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-size:15px;background:#fff;font-family:inherit;max-width:160px;margin-top:4px"
             oninput="onSalePriceInput()">
+          <div id="post-fit-terms" class="field" style="margin:10px 0 6px;padding:8px 10px;border:1px solid #bbf7d0;border-radius:8px;background:#fff">
+            <label for="post-fit-provider" style="font-size:12px;font-weight:700">卒FIT後の買取先（試算用）</label>
+            <select id="post-fit-provider" onchange="calc()" style="max-width:100%;display:block;margin:4px 0">
+              <option value="auto">自動（買電プランから推定）</option>
+              <option value="kyushu">九州電力（標準）</option>
+              <option value="tepco">東京電力EP（再エネ買取標準）</option>
+              <option value="manual">その他・契約単価を手入力</option>
+            </select>
+            <label id="post-fit-unit-label" hidden>卒FIT後の契約単価 <input type="number" id="post-fit-unit" min="0" step="any" inputmode="decimal" oninput="calc()" style="width:6em"> 円/kWh（税込）</label>
+            <div id="post-fit-note" style="font-size:11px" aria-live="polite"></div>
+            <a id="post-fit-source" hidden target="_blank" rel="noopener noreferrer" style="font-size:11px">電力会社の買取条件</a>
+          </div>
           <div id="sale-price-note" style="font-size:11px;color:var(--muted);margin-top:3px"></div>
           <div id="fit-stepped-note" style="display:none;margin-top:6px;padding:6px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:11px;color:#1e40af;line-height:1.7"></div>
         </div>
@@ -1875,7 +1887,50 @@ const FIT_MASTER = [
     }
   },
 ];
-const POST_FIT_DEFAULT = 7;
+// Published retail purchase tariffs, not guaranteed future prices.
+const POST_FIT_PURCHASERS = Object.freeze({
+  kyushu:{name:'九州電力',unit:7,source:'https://customer.kyuden.co.jp/ja/electricity/fit/after.html'},
+  tepco:{name:'東京電力EP',unit:8.5,source:'https://www.tepco.co.jp/ep/renewable_energy/plan/standard.html'}
+});
+function postFitPurchase() {
+  const read = id => document.getElementById(id)?.value ?? '';
+  const selected = read('post-fit-provider');
+  if (selected === 'manual') {
+    const text = read('post-fit-unit').trim(), unit = Number(text);
+    return text && Number.isFinite(unit) && unit>=0 ? {name:'契約単価（手入力）',unit} : null;
+  }
+  if (Object.hasOwn(POST_FIT_PURCHASERS,selected)) return POST_FIT_PURCHASERS[selected];
+  const utility = read('utility-company').trim();
+  const named = /^(?:東京電力|東電|TEPCO)/i.test(utility) ? 'tepco' : /^(?:九州電力|九電|KYUDEN)/i.test(utility) ? 'kyushu' : '';
+  const region = plan => plan.startsWith('tepco_')?'tepco':plan.startsWith('kyushu_')?'kyushu':'';
+  const before = region(read('kyuden-plan')), after = region(read('post-kyuden-plan'));
+  if (/^(?:北海道電力|東北電力|中部電力|北陸電力|関西電力|中国電力|四国電力|沖縄電力)/.test(utility)
+    || (before && after && before!==after) || (named && ((before && before!==named)||(after && after!==named)))) return null;
+  return POST_FIT_PURCHASERS[named||before||after] || null;
+}
+function postFitSuffix() {
+  const purchase = postFitPurchase();
+  return purchase ? `${purchase.unit}円/kWh（${purchase.name}・試算条件）` : '単価未設定（売電収入に含めない）';
+}
+function refreshPostFitPurchaseUI() {
+  const el = id => document.getElementById(id);
+  const panel = el('post-fit-terms');
+  if (!panel) return;
+  panel.hidden = saleMode === 'manual';
+  const select = el('post-fit-provider'), note = el('post-fit-note'), link = el('post-fit-source');
+  el('post-fit-unit-label').hidden = select.value!=='manual';
+  const price = postFitPurchase();
+  if (saleMode==='post_fit' && !salePriceEdited) el('sale-price').value = price?.unit ?? '';
+  const label = price ? `${select.value==='auto'?'自動推定：':''}${price.name} ${price.unit.toFixed(2)}円/kWh（税込・現行単価を用いた試算）`
+    : '⚠ 買取先または契約単価を設定してください。未設定分の売電収入は試算に含めません。';
+  if (note.textContent!==label) note.textContent=label;
+  note.style.color = price?'#475569':'#9a3412';
+  note.style.fontWeight = price?'normal':'700';
+  link.hidden = !price?.source;
+  if (price?.source) link.href = price.source;
+  else link.removeAttribute('href');
+  _updateFitSteppedNote();
+}
 
 let saleMode        = 'post_fit';
 let fitPeriodId     = 'fy2026';
@@ -1898,9 +1953,9 @@ function getSellPriceForYear(year) {
   if (rate.earlyPrice !== undefined) {
     if (year <= rate.earlyYears) return rate.earlyPrice;
     if (year <= rate.years)      return rate.latePrice;
-    return POST_FIT_DEFAULT;
+    return postFitPurchase()?.unit ?? 0;
   }
-  return year <= rate.years ? rate.price : POST_FIT_DEFAULT;
+  return year <= rate.years ? rate.price : (postFitPurchase()?.unit ?? 0);
 }
 // 余剰電力量×年別売電単価（FIT段階単価・卒FIT単価を反映）の累計売電収入（円）
 function calcSellRevenueTotal(surplusKwh, years) {
@@ -1921,7 +1976,7 @@ function fitSteppedSegments(horizon = 20) {
   } else {
     seg.push(`1〜${rate.years}年目${rate.price}円`);
   }
-  if (rate.years < horizon) seg.push(`${rate.years + 1}年目以降${POST_FIT_DEFAULT}円（卒FIT）`);
+  if (rate.years < horizon) seg.push(`${rate.years + 1}年目以降${postFitSuffix()}（卒FIT）`);
   return seg.length > 1 ? seg : [];
 }
 function fitSteppedNoteText(horizon = 20) {
@@ -1930,11 +1985,12 @@ function fitSteppedNoteText(horizon = 20) {
 }
 function fitYear1NoteText(horizon = 20) {
   if (!fitSteppedSegments(horizon).length) return '';
-  return `※売電収入は1年目単価（${getSellPriceForYear(1)}円/kWh）で算出。以降は年数により単価が下がります`;
+  return `※売電収入は1年目単価（${getSellPriceForYear(1)}円/kWh）で算出。以降は年数により単価が変わります`;
 }
 // 売電単価の表示ラベル（段階的FIT時は「24→8.3→7円/kWh（段階）」）
 function sellPriceLabel(saleP, horizon = 20) {
   if (!fitSteppedSegments(horizon).length) return `${saleP}円/kWh`;
+  if (!postFitPurchase() && fitPeriodRate()?.years < horizon) return `${[...new Set(Array.from({length:fitPeriodRate().years},(_,i)=>getSellPriceForYear(i+1)))].join('→')}円/kWh（卒FIT後未設定）`;
   const prices = [];
   for (let y = 1; y <= horizon; y++) { const v = getSellPriceForYear(y); if (prices[prices.length - 1] !== v) prices.push(v); }
   return `${prices.join('→')}円/kWh（段階）`;
@@ -1960,7 +2016,7 @@ function setSalePrice(price, isAuto) {
 
 function resetSalePrice() {
   if (saleMode === 'fit')      setSalePrice(fitAutoPrice(), true);
-  else if (saleMode === 'post_fit') setSalePrice(POST_FIT_DEFAULT, true);
+  else if (saleMode === 'post_fit') setSalePrice(postFitPurchase()?.unit ?? '', true);
 }
 
 function onSalePriceInput() {
@@ -1985,8 +2041,8 @@ function onSaleModeChange(mode) {
     noteEl.textContent = fitAutoNote();
     _updateFitSteppedNote();
   } else if (mode === 'post_fit') {
-    setSalePrice(POST_FIT_DEFAULT, true);
-    noteEl.textContent = '非FIT（卒FIT含む）の買取目安単価（電力会社によって異なります）';
+    setSalePrice(postFitPurchase()?.unit ?? '', true);
+    noteEl.textContent = '非FITは選んだ買取先の単価を使用します。売電先は買電契約と異なる場合があります。';
     _updateFitSteppedNote();
   } else {
     document.getElementById('sale-price').value = 0;
@@ -2044,7 +2100,7 @@ function _updateFitSteppedNote() {
       `<b>${p ? p.label : ''}・年別売電単価（シミュレーション反映）</b><br>` +
       `1〜${rate.earlyYears}年目：${rate.earlyPrice}円/kWh<br>` +
       `${rate.earlyYears + 1}〜${rate.years}年目：${rate.latePrice}円/kWh<br>` +
-      `${rate.years + 1}〜20年目：${POST_FIT_DEFAULT}円/kWh（FIT終了後）`;
+      `${rate.years < 20 ? `${rate.years + 1}〜20年目：${postFitSuffix()}（FIT終了後）` : ''}`;
   }
 }
 
@@ -2053,7 +2109,7 @@ function fitSlideSaleInfo() {
   const rate = fitPeriodRate();
   const salePVal = parseFloat(document.getElementById('sale-price').value) || 0;
   if (saleMode === 'manual') return { value: `${salePVal}円`, sub: '/kWh（手動設定）' };
-  if (saleMode === 'post_fit') return { value: `${salePVal}円`, sub: '/kWh（非FIT）' };
+  if (saleMode === 'post_fit') return {value: !salePriceEdited && !postFitPurchase() ? '未設定' : `${salePVal}円`, sub: '/kWh（非FIT）'};
   if (!rate) return { value: '---', sub: '/kWh（対象外）' };
   if (rate.earlyPrice !== undefined)
     return { value: `${rate.earlyPrice}→${rate.latePrice}円`, sub: `/kWh（${p.label}）\n1〜${rate.earlyYears}年目→${rate.earlyYears+1}〜${rate.years}年目` };
@@ -2072,7 +2128,7 @@ function fitPeriodSaleCard(horizon) {
     : `1〜${rate.years}年目：固定`;
   const notes = [];
   if (stepped) notes.push('平均は年間売電量が同じ前提');
-  if (horizon>rate.years) notes.push(`卒FIT後：${rate.years+1}年目以降 ${POST_FIT_DEFAULT}円/kWh（試算上の想定）`);
+  if (horizon>rate.years) notes.push(`卒FIT後：${rate.years+1}年目以降 ${postFitSuffix()}`);
   return {label:`FIT買取${rate.years}年間の平均`,value:`${stepped?'約':''}${stepped?average.toFixed(1):rate.price}円/kWh`,sub,note:notes.length?'※ '+notes.join(' ／ '):''};
 }
 
@@ -3724,9 +3780,11 @@ function saveFormToData(data) {
   data.saleMode     = saleMode;
   data.fitPeriodId  = fitPeriodId;
   data.fitCapacity  = fitCapacity;
+  data.postFitProvider = document.getElementById('post-fit-provider').value;
+  data.postFitManualUnit = document.getElementById('post-fit-unit').value;
   // 手動入力モードの 0円 はそのまま保存（FIT単価・24円へのフォールバックで上書きしない）
   const _salePSave  = parseFloat(document.getElementById('sale-price').value);
-  data.salePrice    = saleMode === 'manual' ? (_salePSave || 0) : (_salePSave || fitAutoPrice() || 24);
+  data.salePrice    = Number.isFinite(_salePSave) ? _salePSave : (saleMode==='fit' ? fitAutoPrice() : null);
   data.salePriceEdited = salePriceEdited;
   data.bcManualEdited = bcManualEdited;
   data.dcManualEdited = dcManualEdited;
@@ -3860,6 +3918,8 @@ function loadDataToForm(data) {
   toggleLoan();
   onHearingChange(data);
   // 売電設定の復元
+  document.getElementById('post-fit-provider').value = ['auto','kyushu','tepco','manual'].includes(data.postFitProvider) ? data.postFitProvider : 'auto';
+  document.getElementById('post-fit-unit').value = data.postFitManualUnit ?? '';
   saleMode      = data.saleMode     || 'post_fit';
   fitPeriodId   = data.fitPeriodId  || 'fy2026';
   fitCapacity   = data.fitCapacity  || 'under10';
@@ -3868,7 +3928,8 @@ function loadDataToForm(data) {
   document.getElementById('fit-period').value = fitPeriodId;
   onFitCapacityChange(fitCapacity);
   onSaleModeChange(saleMode);
-  if (data.salePriceEdited && data.salePrice) {
+  if (data.salePriceEdited && data.salePrice != null) {
+    salePriceEdited = true;
     document.getElementById('sale-price').value = data.salePrice;
     document.getElementById('sale-auto-badge').style.display   = 'none';
     document.getElementById('sale-edited-badge').style.display = 'inline-block';
@@ -6263,6 +6324,8 @@ function updateSelfSummary(dc, bc, ag, mb, up, remainKWh, remainBill, bk) {
       _poParams.set('fitPeriodId',    fitPeriodId);
       _poParams.set('fitCapacity',    fitCapacity);
       _poParams.set('saleMode',       saleMode);
+      _poParams.set('postFitUnit', String(postFitPurchase()?.unit ?? ''));
+      _poParams.set('startingSaleUnit', String(v('sale-price')));
     }
     _poLink.href = 'payment-options.html?' + _poParams.toString();
   }
@@ -6494,6 +6557,7 @@ function calcMetrics(c) {
 }
 
 function calc() {
+  refreshPostFitPurchaseUI();
   updateRateDefaultLabels();
   const mb=v('mb'),mkwh=v('mkwh'),ag=v('ag'),sk=v('sk'),wy=v('wy');
   const bk=v('bk'), er=v('er');
@@ -7311,6 +7375,8 @@ function clearForm() {
   document.getElementById('lr').value=4.1;
   document.getElementById('lc').value=180;
   document.getElementById('le').checked=false; document.getElementById('lp-manual').value=0; setLoanInputMode('auto'); setLoanMethod('zansai'); toggleLoan();
+  document.getElementById('post-fit-provider').value = 'auto';
+  document.getElementById('post-fit-unit').value = '';
   salePriceEdited = false; fitPeriodId = 'fy2026'; fitCapacity = 'under10';
   document.getElementById('fit-period').value = 'fy2026';
   onFitCapacityChange('under10');
