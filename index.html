@@ -1480,11 +1480,12 @@ canvas#mini-chart { height: 220px !important; }
               <span id="bc-manual-badge" style="display:none;font-size:10px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 6px">手動入力中</span>
               <button id="bc-reset-btn" onclick="resetBcManual()" style="display:none;font-size:10px;padding:2px 7px;border:1px solid var(--border);border-radius:5px;background:#fff;color:var(--muted);cursor:pointer;font-family:inherit">自動計算に戻す</button>
             </label>
-            <input type="number" id="bc" value="2520" min="0" max="15000" step="10" oninput="onBcInput()">
+            <input type="number" id="bc" value="2520" min="0" max="15000" step="1" oninput="onBcInput()">
             <span id="bc-monthly-hint" style="font-size:11px;color:var(--muted)"></span>
             <div id="bc-limit-hint" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:11px;color:var(--muted)">
               <span>上限目安：<b id="bc-limit-val" style="color:#15803d">-</b> <span id="bc-limit-reason"></span></span>
-              <button type="button" onclick="applyBcLimit()" style="font-size:10px;padding:2px 7px;border:1px solid #16a34a;border-radius:5px;background:#f0fdf4;color:#15803d;cursor:pointer;font-family:inherit;font-weight:700">上限値を適用</button>
+              <span id="bc-recommended-val"></span>
+              <button type="button" onclick="applyRecommendedBc()" style="font-size:10px;padding:2px 7px;border:1px solid #16a34a;border-radius:5px;background:#f0fdf4;color:#15803d;cursor:pointer;font-family:inherit;font-weight:700">推奨値を適用</button>
             </div>
             <span id="bc-warn" style="display:none;font-size:11px;color:#dc2626;font-weight:600"></span>
           </div>
@@ -3738,7 +3739,12 @@ function _updateBcLimitUI(ag, dc, bk, bc) {
   hintEl.style.display = 'flex';
   document.getElementById('bc-limit-val').textContent = `${lim.limit.toLocaleString()} kWh/年`;
   document.getElementById('bc-limit-reason').textContent = lim.reason;
-  bcEl.placeholder = `上限目安 ${lim.limit.toLocaleString()}`;
+  const bcRecommended=_computeBcForAg(ag,dc,bk);
+  const recommendation=document.getElementById('bc-recommended-val');
+  const target80=Math.round(lim.limit * BC_AUTO_LIMIT_FRACTION);
+  const basisLabel=bcRecommended<target80?'上限目安の80％以内・需要や発電で調整':'上限目安の80％';
+  if (recommendation) recommendation.textContent=`推奨値：${bcRecommended.toLocaleString()} kWh/年（${basisLabel}）`;
+  bcEl.placeholder = `推奨値 ${bcRecommended.toLocaleString()}`;
   const over = bc > lim.limit;
   bcEl.style.borderColor = over ? '#dc2626' : '';
   bcEl.style.boxShadow   = over ? '0 0 0 2px rgba(220,38,38,.2)' : '';
@@ -3750,11 +3756,8 @@ function _updateBcLimitUI(ag, dc, bk, bc) {
   }
 }
 
-function applyBcLimit() {
-  const lim = _bcLimit(v('ag'), v('dc'), v('bk'));
-  if (!lim) return;
-  document.getElementById('bc').value = lim.limit;
-  bcManualEdited = true;
+function applyRecommendedBc() {
+  bcManualEdited = false;
   _updateBcManualUI();
   calc();
 }
@@ -5603,14 +5606,19 @@ function _computeDcForAg(agVal) {
   const annualConsumption = (parseFloat(document.getElementById('mkwh').value) || 0) * 12;
   return Math.round(Math.min(agVal * basis.capFactor, annualConsumption * basis.ratio));
 }
-// 太陽光＋蓄電池：蓄電池放電消費量（bc）＝ min(直接消費後の余剰発電, 昼間帯以外の需要 × 80%)
-// 昼間帯比率は朝夕（平日朝夕・シフトタイム等）の部分発電を含む _daytimeDemandBasis と共通
-function _computeBcForAg(agVal, dcVal) {
+// Auto discharge targets 80% of the displayed upper guide, subject to the existing demand/solar constraints.
+const BC_AUTO_LIMIT_FRACTION = 0.8;
+function _computeBcForAg(agVal, dcVal, bkVal = v('bk')) {
+  const guide = _bcLimit(agVal,dcVal,bkVal);
+  if (!guide || !guide.limit) return 0;
+  const target = Math.round(guide.limit * BC_AUTO_LIMIT_FRACTION);
+  const annualConsumption = Math.max(0, Number(document.getElementById('mkwh').value) || 0) * 12;
+  const remainingDemand = Math.max(0, annualConsumption - Math.max(0,dcVal));
   const basis = _daytimeDemandBasis();
-  if (!basis) return null;
-  const annualConsumption = (parseFloat(document.getElementById('mkwh').value) || 0) * 12;
-  const bcMax = Math.max(0, agVal * basis.capFactor - dcVal);
-  return Math.round(Math.min(bcMax, annualConsumption * Math.max(0, 1 - basis.ratio) * 0.80));
+  if (!basis) return Math.min(target,Math.floor(remainingDemand));
+  const solarAvailable = Math.max(0,agVal*basis.capFactor-dcVal);
+  const nightDemand = annualConsumption*Math.max(0,1-basis.ratio)*0.80;
+  return Math.min(target,Math.floor(Math.min(solarAvailable,nightDemand,remainingDemand)));
 }
 // ── 太陽光のみ専用：昼間直接消費量（蓄電池の充放電は一切考慮しない）──
 // 導入後の「時間帯別使用比率」の昼間帯（発電時間帯）割合を基準に、
@@ -5669,9 +5677,8 @@ function applyDaytimeRate() {
   const dc  = Math.round(Math.min(ag * 0.65, annualConsumption * rate));
   if (!dcManualEdited) document.getElementById('dc').value = dc;
   if (!bcManualEdited) {
-    const bcMax = Math.max(0, ag * 0.65 - dc);
-    const bc  = Math.round(Math.min(bcMax, annualConsumption * (1 - rate) * 0.80));
-    document.getElementById('bc').value = bc;
+    const direct = Number(document.getElementById('dc').value) || 0;
+    document.getElementById('bc').value = _computeBcForAg(ag,direct);
   }
   var agSo = parseFloat(document.getElementById('ag-so').value) || 0;
   _applyDcSo();
@@ -7574,9 +7581,8 @@ function calc() {
   }
   const dc = v('dc');
   // 蓄電池放電消費量（bc）も自動算出中は ag・dc から都度再計算（太陽光のみ側 dc-so とは独立）
-  if (!bcManualEdited && bk > 0) {
-    const _bcCalc = _computeBcForAg(ag, dc);
-    if (_bcCalc !== null) document.getElementById('bc').value = _bcCalc;
+  if (!bcManualEdited) {
+    document.getElementById('bc').value = _computeBcForAg(ag,dc,bk);
   }
   let bc = v('bc');
   // 太陽光のみ側：モードに関わらず「導入後の昼間帯比率 × ag-so」の直接消費のみで個別算出（蓄電池値 dc/bc は流用しない）
