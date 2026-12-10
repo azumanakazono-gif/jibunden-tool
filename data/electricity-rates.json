@@ -1,11 +1,13 @@
 {
-  "description": "九州電力・新電力の単価マスタ。scripts/update-electricity-rates.mjs が毎週月曜6時(JST)に自動更新し、index.html の単価定数へ反映する。",
-  "lastChangedAt": "2026-12-07",
+  "description": "九州電力・東京電力EP・全国新電力参考プランの単価。既存の週次更新で index.html に反映。",
+  "lastChangedAt": "2026-12-10",
   "settings": {
     "applyGovernmentDiscount": false,
     "updateOhisama": false
   },
   "sources": {
+    "levy": "https://www4.tepco.co.jp/ep/renewable_energy/institution/impost.html",
+    "tepcoFuel": "https://www.tepco.co.jp/ep/private/fuelcost2/newlist/index-j.html",
     "juuryoB": "https://customer.kyuden.co.jp/ja/electricity/home-plan/jyuryo-b.html",
     "kiji": "https://customer.kyuden.co.jp/ja/electricity/home-plan/kijibetsu.html",
     "ohisama": "https://customer.kyuden.co.jp/ja/electricity/home-plan/ohisama.html",
@@ -23,8 +25,8 @@
         "net": 1.86
       },
       "denka": {
-        "adjust": 1.86,
-        "net": 1.86
+        "adjust": 2.76,
+        "net": 2.76
       }
     },
     "fuelAdjust": 1.86,
@@ -96,6 +98,14 @@
         "basePrice": 26.43,
         "unitPrice": 32.47
       }
+    }
+  },
+  "tepco": {
+    "fuel": {
+      "month": "202612",
+      "regulated": -4.65,
+      "free": -4.65,
+      "url": "https://www.tepco.co.jp/ep/private/fuelcost2/newlist/index-j.html"
     }
   }
 }
