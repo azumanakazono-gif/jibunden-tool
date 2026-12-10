@@ -441,7 +441,7 @@ canvas#mini-chart { height: 220px !important; }
   }
 }
 
-  /* Phone/tablet: a single scrolling document, no stacked pinned cards. */
+  /* Phone/tablet: a single scrolling document with compact pinned controls. */
   @media (max-width:900px) {
     body { height:auto; min-height:100vh; overflow:visible; }
     .app { display:block; height:auto; min-height:100vh; }
@@ -456,9 +456,20 @@ canvas#mini-chart { height: 220px !important; }
     .main-header > div { min-width:0; max-width:100%; }
     .main-header > div > div { flex-wrap:wrap; }
     .main-header .gen-btn { min-height:44px; padding:8px 13px; white-space:normal; }
-    /* Pin the compact live rates only; controls and the cost warning still scroll normally. */
-    .proposal-mode-card { position:static; top:auto; z-index:auto; }
-    #solar-util-card { top:0; z-index:11; padding:6px 10px; }
+    /* Only the mode buttons and live rates stick. Expanded warnings stay in the page flow. */
+    .proposal-mode-card { display:contents; }
+    .proposal-mode-toolbar {
+      position:-webkit-sticky; position:sticky; top:0; z-index:12;
+      background:var(--card); border:1px solid var(--border); border-radius:10px;
+      padding:4px 8px; scroll-margin-top:0;
+    }
+    .proposal-mode-toolbar .section-title { font-size:11px; margin-bottom:2px; padding-bottom:2px; }
+    .proposal-mode-toolbar .proposal-mode-bar { margin-bottom:0; }
+    .proposal-mode-toolbar .pm-btn { min-height:44px; min-width:0; font-size:11px; }
+    .proposal-mode-card.is-negative .proposal-mode-toolbar { border-color:#f87171; background:#fef2f2; }
+    .proposal-mode-details { margin:0 0 12px; padding:4px 8px; background:var(--card); }
+    .form-locked .proposal-mode-toolbar,.form-locked .proposal-mode-details { opacity:.25; pointer-events:none; user-select:none; }
+    #solar-util-card { top:var(--pm-sticky-h, 0px); z-index:11; padding:6px 10px; }
     #solar-util-card .section-title { margin-bottom:4px; padding-bottom:3px; }
     #solar-util-card .solar-note { display:none; }
     #solar-util-card #self-rate-card,
@@ -603,12 +614,15 @@ canvas#mini-chart { height: 220px !important; }
 
     <!-- ── 提案モード選択 ── -->
     <div class="section-card proposal-mode-card">
+      <div class="proposal-mode-toolbar">
       <div class="section-title">🏗️ 提案モード</div>
       <div class="proposal-mode-bar">
         <button class="pm-btn active" id="pm-btn-pv_battery" onclick="setProposalMode('pv_battery')">☀️ 太陽光<br>＋蓄電池</button>
         <button class="pm-btn" id="pm-btn-pv_only" onclick="setProposalMode('pv_only')">☀️ 太陽光<br>のみ</button>
         <button class="pm-btn" id="pm-btn-battery_only" onclick="onWipModeClick('battery_only')" style="position:relative;cursor:not-allowed;opacity:.55">🔋 蓄電池<br>のみ（後付け）<br><span style="font-size:9px;background:#f59e0b;color:#fff;border-radius:3px;padding:1px 4px;font-weight:700">🚧 製作中</span></button>
       </div>
+      </div>
+      <div class="proposal-mode-details">
       <div id="proposal-mode-desc" style="font-size:12px;color:var(--muted);padding:4px 12px;background:var(--pg);border-radius:8px;border:1px solid var(--border)">
         太陽光発電と蓄電池を組み合わせた、最適な自家消費と経済メリットを算出します。
       </div>
@@ -633,6 +647,7 @@ canvas#mini-chart { height: 220px !important; }
           </div>
           <div id="unlock-msg" style="font-size:11px"></div>
         </div>
+      </div>
       </div>
     </div>
 
@@ -9602,10 +9617,19 @@ async function generatePPTX(mode) {
 (function initStickyStack(){
   const pmCard = document.querySelector('.proposal-mode-card');
   if (!pmCard) return;
-  const sync = () => document.documentElement.style.setProperty('--pm-sticky-h', pmCard.offsetHeight + 'px');
+  const toolbar = pmCard.querySelector('.proposal-mode-toolbar');
+  const mobile = window.matchMedia('(max-width:900px)');
+  const sync = () => {
+    const pinned = mobile.matches && toolbar ? toolbar : pmCard;
+    document.documentElement.style.setProperty('--pm-sticky-h', pinned.offsetHeight + 'px');
+  };
   sync();
-  if (window.ResizeObserver) new ResizeObserver(sync).observe(pmCard);
-  else window.addEventListener('resize', sync);
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(sync);
+    observer.observe(pmCard);
+    if (toolbar) observer.observe(toolbar);
+  }
+  window.addEventListener('resize', sync);
 })();
 
 // ── 初期化 ──
