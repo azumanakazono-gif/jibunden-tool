@@ -507,9 +507,9 @@ canvas#mini-chart { height: 220px !important; }
   .retailer-trial-blocked #unit-price-compare-card { display:none!important }
   .retailer-trial-box { margin:6px 0 10px;padding:9px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#713f12;font-size:12px }
   .retailer-trial-box input { width:6em }
-  .retailer-trial .power-identity-grid { grid-template-columns:minmax(0,1fr); gap:10px; }
-  .retailer-trial .power-identity-grid > * { min-width:0; }
-  .retailer-trial #trial-intro { margin:0; }
+   .rate-reference-mode .power-identity-grid { grid-template-columns:minmax(0,1fr); gap:10px; }
+   .rate-reference-mode .power-identity-grid > * { min-width:0; }
+   .rate-reference-mode #trial-intro { margin:0; }
   .trial-source-panel { margin:10px 0 8px; }
   .trial-source-panel iframe { width:100%; display:block; border:0; border-radius:8px; margin-top:8px; }
   .trial-source-panel > summary {
@@ -952,7 +952,7 @@ canvas#mini-chart { height: 220px !important; }
           <div id="juuryo-contract-row" style="display:none;margin-bottom:8px;padding:6px 10px;background:#fff;border-radius:6px;border:1px solid #cbd5e1">
             <div id="juuryo-contract-b" style="display:flex;align-items:center;gap:6px">
               <span style="font-size:11px;color:var(--muted)">契約アンペア：</span>
-              <select id="juuryo-amp" onchange="updateJuuryoPanel();autoEstimateJyuryoKwh()" style="font-size:12px;padding:2px 6px;border:1px solid var(--border);border-radius:4px">
+              <select id="juuryo-amp" onchange="onKyushuRegulatedTermsChange()" style="font-size:12px;padding:2px 6px;border:1px solid var(--border);border-radius:4px">
                 <option value="10">10A</option><option value="15">15A</option><option value="20">20A</option>
                 <option value="30">30A</option><option value="40">40A</option>
                 <option value="50">50A</option><option value="60" selected>60A</option>
@@ -961,10 +961,12 @@ canvas#mini-chart { height: 220px !important; }
             <div id="juuryo-contract-c" style="display:none;align-items:center;gap:6px">
               <span style="font-size:11px;color:var(--muted)">契約容量：</span>
               <input type="number" id="juuryo-kva" value="10" min="6" step="0.5" placeholder="例：10"
-                oninput="updateJuuryoPanel();autoEstimateJyuryoKwh()"
+                oninput="onKyushuRegulatedTermsChange()"
                 style="width:60px;padding:2px 6px;border:1px solid var(--border);border-radius:4px;font-size:12px">
               <span style="font-size:11px;color:var(--muted)">kVA</span>
             </div>
+            <label style="font-size:11px"><input type="checkbox" id="juuryo-bank-discount" onchange="onKyushuRegulatedTermsChange()"> 口座振替割引55円を適用（対象の契約のみ）</label>
+            <small style="font-size:11px;color:var(--muted)">従量電灯B/C：同じ契約容量で導入前後を試算します。<a href="https://customer.kyuden.co.jp/download/pdf/rate-adj-electricity/rate-adjustment_electricity_202612.pdf#page=2" target="_blank" rel="noopener">2026年12月分の公式計算例</a></small>
           </div>
           <!-- 導入前 時間帯別使用比率パネル（TOUプラン選択時のみ表示） -->
           <div id="before-ratio-panel" style="display:none;margin-top:8px;padding:10px 12px;background:rgba(255,255,255,0.85);border-radius:6px;border:1px solid #cbd5e1">
@@ -2375,6 +2377,11 @@ function undoKyushuCheckSample() {
     return;
   }
   const prior=snapshot.prior;
+  const liveContract=currentKyushuContract();
+  if(liveContract.juuryoAmp==='60'&&!liveContract.juuryoBankDiscount&&liveContract.juuryoKva===snapshot.contract.juuryoKva) {
+    el('juuryo-amp').value=snapshot.contract.juuryoAmp;
+    el('juuryo-bank-discount').checked=snapshot.contract.juuryoBankDiscount;
+  }
   el('grid-region').value=prior['grid-region'];
   fillMasterBuyOptions({kyudenPlan:prior['kyuden-plan'],postKyudenPlan:prior['post-kyuden-plan']});
   for(const id of sampleInputIds) el(id).value=prior[id];
@@ -2393,7 +2400,6 @@ function undoKyushuCheckSample() {
   status.textContent='サンプルを読み込む前の買電条件に戻しました。';
 }
 function loadKyushuCheckSample() {
-  if(!RETAILER_TRIAL) return;
   const el=id=>document.getElementById(id), detail=KYUSHU_CHECK_SAMPLE;
   const status=el('trial-transfer-status'), area=el('grid-region').value;
   const current=activeTab==='hypothesis'?hypData:custData;
@@ -2411,7 +2417,7 @@ function loadKyushuCheckSample() {
     status.textContent='このサンプルは読み込み済みです。下の「サンプルを解除」で元の買電条件に戻せます。';
     return;
   }
-  const snapshot={prior:before,rates:readSampleInputs(sampleRateIds),mkwhManual:mkwhManualEdited,billManual:billManuallyEntered};
+  const snapshot={prior:before,rates:readSampleInputs(sampleRateIds),contract:currentKyushuContract(),mkwhManual:mkwhManualEdited,billManual:billManuallyEntered};
   el('grid-region').value=detail.region;
   el('utility-company').value=detail.company;
   closeRetailerSuggestions();
@@ -2419,6 +2425,8 @@ function loadKyushuCheckSample() {
   el('kyuden-plan').value=detail.plan;
   el('post-kyuden-plan').value=detail.plan;
   el('mkwh').value=String(detail.kwh);
+  el('juuryo-amp').value='60';
+  el('juuryo-bank-discount').checked=false;
   onKyudenPlanChange();
   onPostKyudenPlanChange();
   onMkwhInput();
@@ -2431,16 +2439,18 @@ function loadKyushuCheckSample() {
   status.textContent='確認用サンプル：九州電力・従量電灯B（60A）、月670kWh。供給エリア・会社名・料金プランはあとから変更できます。';
 }
 function setupRetailerTrial() {
-  if (!RETAILER_TRIAL) return;
-  document.body.classList.add('retailer-trial');
-  document.getElementById('trial-history-note').hidden=false;
+  document.body.classList.add('rate-reference-mode');
+  if(RETAILER_TRIAL) {
+    document.body.classList.add('retailer-trial');
+    document.getElementById('trial-history-note').hidden=false;
+  }
   const intro=document.createElement('div');
   intro.id='trial-intro';
   intro.className='retailer-trial-box';
   const label=document.createElement('strong');
-  label.textContent='新電力の試験モード｜架空データで確認';
+  label.textContent=RETAILER_TRIAL?'新電力の試験モード｜架空データで確認':'買電先と公式料金表';
   const hint=document.createElement('div');
-  hint.textContent='供給エリアを「九州」か「東京（関東）」にし、導入前・導入後の料金欄で「試算用」を選択。顧客履歴との連携、提出用PPTXは無効です。';
+  hint.textContent=RETAILER_TRIAL?'新電力の試算を架空データで確認できます。顧客履歴・AIコメント・提出用PPTXは利用できません。':'公式資料を確認するか、実際の請求書・契約に基づいて入力してください。';
   const sample=document.createElement('button');
   sample.type='button';
   sample.className='trial-sample-button';
@@ -2469,7 +2479,7 @@ function setupRetailerTrial() {
     if(sources.open&&iframe.hasAttribute('src')) iframe.contentWindow?.postMessage({type:'jibunden-retailer-company-context',code:contextCompany()},location.origin);
   };
   sources.addEventListener('toggle',()=>{
-    if(sources.open&&!iframe.hasAttribute('src')) iframe.src='retailer-rate-trial.html';
+    if(sources.open&&!iframe.hasAttribute('src')) iframe.src=RETAILER_TRIAL?'retailer-rate-trial.html':'retailer-rate-trial.html?referenceOnly=1';
     else sendCompanyContext();
   });
   const buyerInput=document.getElementById('utility-company');
@@ -2512,7 +2522,7 @@ function setupRetailerTrial() {
       }
       return;
     }
-    if(event.data?.type!=='jibunden-retailer-apply') return;
+    if(!RETAILER_TRIAL||event.data?.type!=='jibunden-retailer-apply') return;
     const plans=event.data.values;
     const expected=typeof plans?.plan==='string'&&Object.hasOwn(TRIAL_RATES,plans.plan)
       ? (plans.plan.startsWith('au_')?'K087':'K899') : '';
@@ -2542,6 +2552,7 @@ function setupRetailerTrial() {
   undo.addEventListener('click',undoKyushuCheckSample);
   change.addEventListener('click',focusSampleArea);
   document.getElementById('utility-company-field').before(intro);
+  if(!RETAILER_TRIAL) return;
   for (const [side,caption] of [['pre','導入前'],['post','導入後']]) {
     const field=document.createElement('fieldset');
     field.className='retailer-trial-box';
@@ -2580,7 +2591,7 @@ function renderRetailerTrialSettings() {
   for (const [side,caption,plan] of [['pre','導入前',beforePlan],['post','導入後',afterPlan]]) {
     if (!plan) {
       if(hasKyushuB&&codes[side==='pre'?0:1]==='kyushu_juuryo_b')
-        add('div',caption+'：九州電力 従量電灯B｜九州'+(usage>0?'｜'+_juuryoBAmpFromKwh(usage)+'A（試算上の契約電流）':''));
+        add('div',caption+'：九州電力 従量電灯B｜九州'+(usage>0?'｜'+el('juuryo-amp').value+'A（契約電流）':''));
       else add('div',caption+'：この欄に表示する試験条件なし');
       continue;
     }
@@ -2596,7 +2607,7 @@ function renderRetailerTrialSettings() {
   if(afterPlan||(hasKyushuB&&codes[1]==='kyushu_juuryo_b')) add('small','導入後は自家消費を差し引いた買電量で試算します。');
 }
 function syncRetailerTrialCards() {
-  if (!RETAILER_TRIAL) return false;
+  if (!RETAILER_TRIAL) { renderRetailerTrialSettings(); return false; }
   let blocked=false;
   for (const [side,id] of [['pre','kyuden-plan'],['post','post-kyuden-plan']]) {
     const select=document.getElementById(id), field=document.getElementById('trial-'+side);
@@ -3215,48 +3226,58 @@ const JUURYO_B_KOZA_DISCOUNT = 55; // 従量電灯B 口座振替割引（一律�
 const BEFORE_FIXED_UP = 33.29;
 
 // ── 九州電力 従量電灯B・C 段階料金マスタ ──
-const KYUSHU_JUURYO = {
-  basicB: {10:316.24,15:474.36,20:632.48,30:948.72,40:1264.96,50:1581.20,60:1897.44},
-  basicCPerKva: 316.24,
-};
-// 従量電灯B 基本料金：使用量(kWh)に応じた契約アンペアの自動スライド
-function _juuryoBAmpFromKwh(mkwh) {
-  if (mkwh >= 450) return 60;
-  if (mkwh >= 375) return 50;
-  if (mkwh >= 250) return 40;
-  return 30;
+const KYUSHU_JUURYO = Object.freeze({
+  version:'kyushu-regulated-2026-12',
+  basicSen:{10:44169,15:66254,20:88338,30:132507,40:176676,50:220845,60:265014},
+  rateSen:[1833,2393,2693], basicCSen:44169, fuelSen:186, islandSen:8, levySen:418, minimumBSen:39758,
+});
+function isKyushuRegulated(plan){return plan==='kyushu_juuryo_b'||plan==='kyushu_juuryo_c';}
+function currentKyushuContract() {
+  const get=id=>document.getElementById(id);
+  return {juuryoAmp:get('juuryo-amp').value,juuryoKva:get('juuryo-kva').value,juuryoBankDiscount:get('juuryo-bank-discount').checked};
+}
+function kyushuRegulatedBasicSen(plan,settings) {
+  if(plan==='kyushu_juuryo_b') return KYUSHU_JUURYO.basicSen[Number(settings.juuryoAmp)]??null;
+  const capacity=Number(settings.juuryoKva);
+  return plan==='kyushu_juuryo_c'&&Number.isFinite(capacity)&&capacity>=6&&capacity<50 ? Math.round(capacity*KYUSHU_JUURYO.basicCSen):null;
 }
 function calcJuuryoSteps(mkwh) {
-  const s1 = Math.min(mkwh, 120);
-  const s2 = Math.min(Math.max(mkwh-120, 0), 180);
-  const s3 = Math.max(mkwh-300, 0);
-  const energy = Math.round((s1*18.37 + s2*18.33 + s3*23.97)*100)/100;
-  const base   = mkwh > 0 ? Math.round(energy/mkwh*100)/100 : 0;
-  const eff    = Math.round((base + ADJUSTMENT_UNIT_PRICE)*100)/100;
-  return { s1, s2, s3, energy, base, eff };
+  const use=Math.max(0,Math.round(Number(mkwh)||0));
+  const s1=Math.min(use,120),s2=Math.min(Math.max(0,use-120),180),s3=Math.max(0,use-300);
+  const energySen=[s1,s2,s3].reduce((a,n,i)=>a+n*KYUSHU_JUURYO.rateSen[i],0);
+  const energy=energySen/100;
+  const base=use>0?energy/use:0;
+  return {use,s1,s2,s3,energySen,energy,base,eff:base+(KYUSHU_JUURYO.fuelSen+KYUSHU_JUURYO.islandSen+KYUSHU_JUURYO.levySen)/100};
+}
+function kyushuRegulatedQuote(plan,mkwh,settings) {
+  if(!isKyushuRegulated(plan)||!Number.isFinite(Number(mkwh))||Number(mkwh)<0)return null;
+  const fixed=kyushuRegulatedBasicSen(plan,settings);
+  if(fixed===null)return null;
+  const steps=calcJuuryoSteps(mkwh),use=steps.use;
+  const basicSen=use===0?Math.floor(fixed/2):fixed;
+  const fuelSen=use*KYUSHU_JUURYO.fuelSen,islandSen=use*KYUSHU_JUURYO.islandSen;
+  const levy=Math.floor(use*KYUSHU_JUURYO.levySen/100);
+  const discount=settings.juuryoBankDiscount===true?JUURYO_B_KOZA_DISCOUNT:0;
+  const raw=basicSen+steps.energySen+fuelSen+islandSen;
+  const minimumAdj=plan==='kyushu_juuryo_b'?Math.max(0,KYUSHU_JUURYO.minimumBSen-raw):0;
+  return {...steps,basic:basicSen/100,fuel:fuelSen/100,island:islandSen/100,levy,discount,minimumAdj:minimumAdj/100,
+    total:Math.floor((raw+minimumAdj-discount*100)/100)+levy};
 }
 function _juuryoBasicCharge(kp) {
-  if (kp === 'kyushu_juuryo_b') {
-    const mkwh = parseFloat(document.getElementById('mkwh').value) || 0;
-    return KYUSHU_JUURYO.basicB[_juuryoBAmpFromKwh(mkwh)];
-  }
-  if (kp === 'kyushu_juuryo_c') {
-    const kva = parseFloat(document.getElementById('juuryo-kva').value) || 0;
-    return kva > 0 ? Math.round(kva * KYUSHU_JUURYO.basicCPerKva*100)/100 : 0;
-  }
+  if(isKyushuRegulated(kp)) return (kyushuRegulatedBasicSen(kp,currentKyushuContract())??0)/100;
   if (kp === 'kyushu_kiji') return 1320.00;
   if (kp === 'kyushu_denka_night' || kp === 'kyushu_ohisama') return 1888.80;
   return 0;
 }
-// 従量電灯B/C 合計額：各項目（基本/電力量/燃料/再エネ）を個別に Math.round() した上で合算（Bのみ口座振替割引 -55円）
-function _juuryoGrandTotal(kp, mkwh) {
-  const { s1, s2, s3 } = calcJuuryoSteps(mkwh);
-  const energyAmt = Math.round(s1*18.37 + s2*18.33 + s3*23.97);
-  const fuelAmt   = Math.round(mkwh * FUEL_ADJUST);
-  const saieneAmt = Math.round(mkwh * SAIENE_LEVY);
-  const basicAmt  = Math.round(_juuryoBasicCharge(kp));
-  const discount  = kp === 'kyushu_juuryo_b' ? JUURYO_B_KOZA_DISCOUNT : 0;
-  return basicAmt + energyAmt + fuelAmt + saieneAmt - discount;
+function _juuryoGrandTotal(kp,mkwh,settings=currentKyushuContract()) {
+  return kyushuRegulatedQuote(kp,mkwh,settings)?.total??null;
+}
+function validKyushuRegulatedForOutput(data) {
+  return [data.kyudenPlan,data.postKyudenPlan].every(p=>!isKyushuRegulated(p)||kyushuRegulatedBasicSen(p,data)!==null);
+}
+function onKyushuRegulatedTermsChange(){
+  if(!mkwhManualEdited) autoEstimateJyuryoKwh();
+  calc();
 }
 
 let mkwhManualEdited = false;
@@ -3265,20 +3286,14 @@ let bcManualEdited = false;
 let dcManualEdited = false;
 let dcSoManualEdited = false; // 太陽光のみ側の昼間直接使用量（dc-so）が独立編集されたか
 
-function estimateJyuryoKwhFromBill(monthlyBill, kp, kvaBasicCharge) {
-  const isB = kp === 'kyushu_juuryo_b';
-  let bestKwh = 0, bestDiff = Infinity;
-  for (let kwh = 0; kwh <= 3000; kwh++) {
-    const { s1, s2, s3 } = calcJuuryoSteps(kwh);
-    const energyAmt = Math.round(s1*18.37 + s2*18.33 + s3*23.97);
-    const fuelAmt   = Math.round(kwh * FUEL_ADJUST);
-    const saieneAmt = Math.round(kwh * SAIENE_LEVY);
-    const basicAmt  = isB ? KYUSHU_JUURYO.basicB[_juuryoBAmpFromKwh(kwh)] : kvaBasicCharge;
-    const discount  = isB ? JUURYO_B_KOZA_DISCOUNT : 0;
-    const calc = Math.round(basicAmt) + energyAmt + fuelAmt + saieneAmt - discount;
-    const diff = Math.abs(calc - monthlyBill);
-    if (diff < bestDiff) { bestDiff = diff; bestKwh = kwh; }
-    if (calc > monthlyBill + 2000) break;
+function estimateJyuryoKwhFromBill(monthlyBill,kp,settings=currentKyushuContract()) {
+  let bestKwh=0,bestDiff=Infinity;
+  for(let kwh=0;kwh<=5000;kwh++){
+    const total=_juuryoGrandTotal(kp,kwh,settings);
+    if(total===null) return 0;
+    const diff=Math.abs(total-monthlyBill);
+    if(diff<bestDiff){bestDiff=diff;bestKwh=kwh;}
+    if(total>monthlyBill+2000)break;
   }
   return bestKwh;
 }
@@ -3298,7 +3313,7 @@ function autoEstimateKwhFromBill(force) {
   if (isJuuryo) {
     const basic = _juuryoBasicCharge(kp);
     if (kp === 'kyushu_juuryo_c' && basic <= 0) return; // kVA未入力
-    est = estimateJyuryoKwhFromBill(mb, kp, basic);
+    est = estimateJyuryoKwhFromBill(mb, kp);
   } else {
     const isTOU = kp === 'kyushu_denka_night' || kp === 'kyushu_kiji' || kp === 'kyushu_ohisama';
     const planUp = isTOU ? (calcBeforeEffectiveUnitPrice(kp) || 30) : (numericPlanUp(kp) || 30);
@@ -3802,22 +3817,14 @@ function resetBcManual() {
 
 function updateJuuryoPanel() {
   const kp = document.getElementById('kyuden-plan').value;
-  const isJuuryoB = kp === 'kyushu_juuryo_b';
-  const isJuuryoC = kp === 'kyushu_juuryo_c';
-  const contractRow = document.getElementById('juuryo-contract-row');
-  if (contractRow) {
-    contractRow.style.display = (isJuuryoB || isJuuryoC) ? '' : 'none';
-    document.getElementById('juuryo-contract-b').style.display = isJuuryoB ? 'flex' : 'none';
-    document.getElementById('juuryo-contract-c').style.display = isJuuryoC ? 'flex' : 'none';
-  }
-  if (isJuuryoB) {
-    const mkwh = parseFloat(document.getElementById('mkwh').value) || 0;
-    const ampEl = document.getElementById('juuryo-amp');
-    if (ampEl) {
-      ampEl.value = String(_juuryoBAmpFromKwh(mkwh));
-      ampEl.disabled = true;
-      ampEl.title = '使用量(kWh)に応じて自動判定されます';
-    }
+  const post=document.getElementById('post-kyuden-plan').value;
+  const isJuuryoB=kp==='kyushu_juuryo_b'||post==='kyushu_juuryo_b';
+  const isJuuryoC=kp==='kyushu_juuryo_c'||post==='kyushu_juuryo_c';
+  const contractRow=document.getElementById('juuryo-contract-row');
+  if(contractRow){
+    contractRow.style.display=isJuuryoB||isJuuryoC?'':'none';
+    document.getElementById('juuryo-contract-b').style.display=isJuuryoB?'flex':'none';
+    document.getElementById('juuryo-contract-c').style.display=isJuuryoC?'flex':'none';
   }
   document.getElementById('juuryo-panel').style.display = 'none';
   if (isJuuryoB || isJuuryoC) {
@@ -4157,7 +4164,7 @@ let loanAmountEdited = false;
 
 // Use one billing basis for the comparison, costs and exports. Never divide
 // amounts and usage from different months or label a tariff estimate as actual.
-function beforeBillBasis({mb,mkwh,monthly,actualEntry,plan,savedTariff}) {
+function beforeBillBasis({mb,mkwh,monthly,actualEntry,plan,savedTariff,kyushu}) {
   const kwh = Number(mkwh)||0, enteredBill = Number(mb)||0;
   const positive = x => Number.isFinite(Number(x)) && Number(x)>0;
   const rows = Array.isArray(monthly) ? monthly.filter(m=>m && (positive(m.bill)||positive(m.kwh))) : [];
@@ -4170,9 +4177,10 @@ function beforeBillBasis({mb,mkwh,monthly,actualEntry,plan,savedTariff}) {
   }
   if (!rows.length && actualEntry && positive(enteredBill) && positive(kwh))
     return basis(enteredBill,kwh,'請求実績');
-  const quote = hasTepco(plan) ? tepcoQuote('pre',plan,kwh,savedTariff)?.total : _calcBeforeGrand(plan,kwh);
+  const quote = hasTepco(plan) ? tepcoQuote('pre',plan,kwh,savedTariff)?.total
+    : isKyushuRegulated(plan)?(kwh>0?_juuryoGrandTotal(plan,kwh,kyushu):null):_calcBeforeGrand(plan,kwh);
   return positive(quote) ? basis(quote,kwh,trialProfile(plan)?'新電力の概算（試験）':'プラン試算')
-    : (hasTepco(plan)||plan.startsWith('master:')) ? basis(0,kwh,'契約条件を要確認')
+    : (hasTepco(plan)||isKyushuRegulated(plan)||plan.startsWith('master:')) ? basis(0,kwh,'契約条件を要確認')
     : basis(enteredBill,kwh,'入力値による概算');
 }
 
@@ -4184,10 +4192,11 @@ function buildCfg(data, lp, ly, useSavedTariffs = false) {
   const prePlan = useSavedTariffs ? (data.kyudenPlan ?? '') : document.getElementById('kyuden-plan').value;
   const postPlan = useSavedTariffs ? (data.postKyudenPlan ?? '') : document.getElementById('post-kyuden-plan').value;
   const saved = useSavedTariffs ? (data.tepcoSettings ?? {}) : null;
+  const kyushuContract=useSavedTariffs?{juuryoAmp:data.juuryoAmp??'60',juuryoKva:data.juuryoKva??'10',juuryoBankDiscount:data.juuryoBankDiscount===true}:currentKyushuContract();
   const actualEntry = data.hasBill && (data.tariffCards?.billManual===undefined ||
     (data.tariffCards.billManual && data.tariffCards.usageManual));
   const before = beforeBillBasis({mb:data.mb,mkwh:data.mkwh,monthly:data.monthly,
-    actualEntry,plan:prePlan,savedTariff:saved});
+    actualEntry,plan:prePlan,savedTariff:saved,kyushu:kyushuContract});
   return {
     customerName: data.cn || '○○様○○システム',
     familyComposition: data.fm || '',
@@ -4197,6 +4206,7 @@ function buildCfg(data, lp, ly, useSavedTariffs = false) {
     beforeBillLabel: before.label,
     postPlan,
     tepcoSettings: saved,
+    kyushuContract,
     postUnitPrice: (() => {
       if (postPlan === 'kyushu_juuryo_b' || postPlan === 'kyushu_juuryo_c') return calcJuuryoSteps(data.mkwh||0).eff;
       if (['kyushu_ohisama','kyushu_denka_night','kyushu_kiji'].includes(postPlan)) return calcEffectiveUnitPrice(postPlan);
@@ -4226,11 +4236,26 @@ function buildCfg(data, lp, ly, useSavedTariffs = false) {
  * Response: { comment: string }
  */
 async function generateAIComment() {
+  if(RETAILER_TRIAL) return;
   const btn = document.getElementById('ai-comment-btn');
   const statusEl = document.getElementById('ai-comment-status');
-  saveFormToData(activeTab === 'hypothesis' ? hypData : custData);
-  const cfg = buildCfg(custData, custData.lp, custData.ly);
-  calc(); // 画面の表示値を最新化してから、その実測値をそのままAIへ渡す（独自の再計算はしない）
+  const missing=updatePowerRequiredWarning(true);
+  if(missing){missing.focus();return;}
+  const selected=activeTab==='hypothesis'?hypData:custData;
+  calc(); // 画面に反映された数値を渡す
+  saveFormToData(selected);
+  if(document.body.classList.contains('master-buy-blocked')||!selected.kyudenPlan||!selected.postKyudenPlan||
+      !buyerPlanApproved(selected.kyudenPlan)||!buyerPlanApproved(selected.postKyudenPlan)||!validTepcoForExport(selected)||!validKyushuRegulatedForOutput(selected)){
+    statusEl.textContent='⚠️ 導入前・導入後の料金プラン・契約条件を確認してください。';
+    updateRealPptxBtnState();
+    return;
+  }
+  const cfg=buildCfg(selected,selected.lp,selected.ly);
+  if(!(cfg.currentUnitPrice>0)){
+    statusEl.textContent='⚠️ 月間使用量と料金条件を確認してください。';
+    updateRealPptxBtnState();
+    return;
+  }
 
   // 「20年間のコスト差」は、画面に実際に表示されているバナーの値をそのまま使う
   // （ローンON時はローン活用バナー、太陽光のみモードでは太陽光のみバナーに準拠）
@@ -4322,6 +4347,7 @@ async function generateAIComment() {
  * Response: { comment: string }
  */
 async function polishAIComment() {
+  if(RETAILER_TRIAL) return;
   const textEl = document.getElementById('ai-comment-text');
   const btn = document.getElementById('ai-comment-polish-btn');
   const statusEl = document.getElementById('ai-comment-status');
@@ -4665,6 +4691,8 @@ function saveTariffInputs(data) {
   data.gridRegion=read('grid-region');
   data.juuryoAmp=read('juuryo-amp');
   data.juuryoKva=read('juuryo-kva');
+  data.juuryoBankDiscount=document.getElementById('juuryo-bank-discount').checked;
+  data.kyushuRateBasis=KYUSHU_JUURYO.version;
   data.tariffCards={
     version:1, usageManual:mkwhManualEdited, billManual:billManuallyEntered,
     before:{plan:data.kyudenPlan, ratios:isBeforeCustomRatio?{...beforeCustomRatios}:null, changed:_prePlanUserChanged},
@@ -4683,6 +4711,7 @@ function tariffFieldsForRestore(record) {
     gridRegion:VALID_GRID_REGIONS.includes(record.gridRegion) ? record.gridRegion : '',
     juuryoAmp:record.juuryoAmp ?? '60',
     juuryoKva:record.juuryoKva ?? '10',
+    juuryoBankDiscount:record.juuryoBankDiscount===true,
     beforeRatios:record.beforeRatios ?? null,
     afterRatioDay:record.afterRatioDay ?? null, afterRatioHol:record.afterRatioHol ?? null,
     afterRatioLiving:record.afterRatioLiving ?? null, afterRatioNgt:record.afterRatioNgt ?? null,
@@ -4822,6 +4851,7 @@ function loadDataToForm(data) {
   document.getElementById('post-kyuden-plan').value = data.postKyudenPlan;
   document.getElementById('juuryo-amp').value = data.juuryoAmp;
   document.getElementById('juuryo-kva').value = data.juuryoKva;
+  document.getElementById('juuryo-bank-discount').checked=data.juuryoBankDiscount===true;
   restoreTariffRatios(data);
   for (const key of tepcoFields) {
     const el=document.getElementById('tepco-'+key);
@@ -5225,6 +5255,11 @@ function updateRateDefaultLabels() {
     el.hidden = !code;
     if (!code) continue;
     if (trialProfile(code)) { el.hidden=true; continue; }
+    if (isKyushuRegulated(code)) {
+      const amp=code.endsWith('_b')?document.getElementById('juuryo-amp').value+'A':document.getElementById('juuryo-kva').value+'kVA';
+      el.textContent='九州電力 2026年12月の参考条件・契約容量 '+amp+'固定。調整合計 +1.94円/kWh、再エネ賦課金 4.18円/kWh。対象月の明細・契約条件をご確認ください。';
+      continue;
+    }
     if (code.startsWith('avg:')) {
       el.textContent = '請求書の実績単価を使用。燃料費調整・再エネ賦課金は二重加算しません。';
       continue;
@@ -5254,7 +5289,6 @@ function onKyudenPlanChange() {
   _prePlanUserChanged = true;
   const data = activeTab === 'hypothesis' ? hypData : custData;
   const _kpNew = document.getElementById('kyuden-plan').value;
-  if (_kpNew === 'kyushu_juuryo_b') document.getElementById('juuryo-amp').value = '60';
   if (_kpNew === 'kyushu_juuryo_c') { const _kvaEl = document.getElementById('juuryo-kva'); if (!parseFloat(_kvaEl.value)) _kvaEl.value = '10'; }
   _ratioPanelPlan     = null;
   isCustomRatio       = false;
@@ -5316,7 +5350,7 @@ function renderPostPlanBreakdown() {
  * 売電収入・設備購入費・ローン返済額は含めない。
  * 戻り値 null は料金プラン未指定を意味する。
  */
-function _calcPostMonthlyBill(postKp, postUnitPrice, annualRemainKwh, saved = null) {
+function _calcPostMonthlyBill(postKp, postUnitPrice, annualRemainKwh, saved = null, kyushu = currentKyushuContract()) {
   if (!postKp) return null;
   if (trialProfile(postKp)) return trialBuyQuote(postKp,Math.max(0,Number(annualRemainKwh)||0)/12,'post')?.total ?? null;
   if (postKp.startsWith('master:')) return masterBuyQuote(postKp,Math.max(0,Number(annualRemainKwh)||0)/12) ?? 0;
@@ -5326,14 +5360,7 @@ function _calcPostMonthlyBill(postKp, postUnitPrice, annualRemainKwh, saved = nu
   if (numericPlanUp(postKp) > 0) return Math.round(monthly * numericPlanUp(postKp));
   if (postKp.startsWith('avg:')) return Math.round(monthly * (Number(postUnitPrice)||0));
   const adjustAnnual = Math.round(annual * SAIENE_LEVY / 12) + Math.round(annual * fuelForPlan(postKp) / 12);
-  if (postKp === 'kyushu_juuryo_b' || postKp === 'kyushu_juuryo_c') {
-    const { s1, s2, s3 } = calcJuuryoSteps(monthly);
-    const energy = Math.round(s1 * 18.37 + s2 * 23.97 + s3 * 26.97);
-    // 段階料金は既存の月間使用量・各調整額の丸め規則を維持する
-    return energy + Math.round(monthly * SAIENE_LEVY) + Math.round(monthly * fuelForPlan(postKp))
-      + Math.round(_juuryoBasicCharge(postKp))
-      - (postKp === 'kyushu_juuryo_b' ? JUURYO_B_KOZA_DISCOUNT : 0);
-  }
+  if (isKyushuRegulated(postKp)) return _juuryoGrandTotal(postKp,monthly,kyushu);
   let zones;
   if (postKp === 'kyushu_ohisama') {
     const ratios = getEffectiveRatios(postKp) || { ohisama:0.35, peak:0.35, ngt:0.30 };
@@ -5491,29 +5518,12 @@ function _updatePostPlanBreakdown(postKp, post_up, remainKwh) {
       );
     setTotal(_calcPostMonthlyBill(postKp, post_up, remainKwh));
 
-  } else if (postKp === 'kyushu_juuryo_b' || postKp === 'kyushu_juuryo_c') {
-    const isB = postKp === 'kyushu_juuryo_b';
-    const { s1, s2, s3, base, eff } = calcJuuryoSteps(monthlyRemain);
-    const basicCharge = Math.round(_juuryoBasicCharge(postKp));
-    const saieneAmt = Math.round(monthlyRemain * SAIENE_LEVY);
-    const fuelAmt   = Math.round(monthlyRemain * fuelForPlan(postKp));
-    const energyAmt = Math.round(s1*18.37 + (s2>0 ? s2*23.97 : 0) + (s3>0 ? s3*26.97 : 0));
-    const discount  = isB ? JUURYO_B_KOZA_DISCOUNT : 0;
-    const totalAmt  = energyAmt + saieneAmt + fuelAmt + basicCharge - discount;
-    body.innerHTML =
-      fxTitle(isB ? '従量電灯B' : '従量電灯C', '（3段階）') +
-      fxSubtitle(`残り購入電力量 ${fr(remainKwh)} kWh/年（月平均 ${fr(monthlyRemain)} kWh）の段階料金`) +
-      fxContainer(
-        fxRow('第1段階 〜120kWh',       `${s1}kWh × 18.37円`, f2(s1*18.37)) +
-        (s2>0 ? fxRow('第2段階 121〜300kWh', `${s2}kWh × 23.97円`, f2(s2*23.97)) : '') +
-        (s3>0 ? fxRow('第3段階 301kWh〜',    `${s3}kWh × 26.97円`, f2(s3*26.97)) : '') +
-        (fuelAmt !== 0 ? fxRow('燃料費調整額', `${fr(monthlyRemain)}kWh × ${fuelForPlan(postKp)}円/kWh`, f2(fuelAmt)) : '') +
-        fxRow('再エネ賦課金', `${fr(monthlyRemain)}kWh × ${SAIENE_LEVY}円/kWh`, f2(saieneAmt)) +
-        fxRow('基本料金', '', f2(basicCharge)) +
-        (isB ? fxRow('口座振替割引', '', '-' + JUURYO_B_KOZA_DISCOUNT) : '')
-      ) +
-      `<div style="font-size:10px;color:var(--muted)">電力量のみ平均：${base}円/kWh　／　調整済み：${eff}円/kWh</div>`;
-    setTotal(_calcPostMonthlyBill(postKp, post_up, remainKwh));
+  } else if (isKyushuRegulated(postKp)) {
+    const quote=kyushuRegulatedQuote(postKp,monthlyRemain,currentKyushuContract());
+    body.innerHTML=quote?fxTitle(postKp.endsWith('_b')?'従量電灯B':'従量電灯C','（2026年12月条件）')+
+      fxSubtitle('残り買電量 月平均 '+fr(quote.use)+' kWh・同じ契約容量')+
+      fxContainer(kyushuRegulatedDetailRows(quote,fxRow,f2)):'契約容量を確認してください。';
+    setTotal(quote?.total??null);
 
   } else if (postKp.startsWith('avg:')) {
     body.textContent = '請求書ベースの平均単価（燃料費調整・再エネ賦課金込み）';
@@ -6154,6 +6164,19 @@ function _updateBeforePriceBreakdown(kp) {
   }
 }
 
+function kyushuRegulatedDetailRows(quote,fxRow,f2) {
+  const [r1,r2,r3]=KYUSHU_JUURYO.rateSen.map(x=>x/100);
+  const {s1,s2,s3,use}=quote;
+  return fxRow('基本料金',use===0?'使用量0kWh・半額':'契約容量固定',f2(quote.basic))+
+    fxRow('第1段階 〜120kWh',s1+'kWh × '+r1+'円',f2(s1*r1))+
+    (s2?fxRow('第2段階 121〜300kWh',s2+'kWh × '+r2+'円',f2(s2*r2)):'')+
+    (s3?fxRow('第3段階 301kWh〜',s3+'kWh × '+r3+'円',f2(s3*r3)):'')+
+    fxRow('燃料費調整＋離島調整',use+'kWh × 1.94円',f2(quote.fuel+quote.island))+
+    (quote.minimumAdj?fxRow('最低月額料金の調整','',f2(quote.minimumAdj)):'')+
+    (quote.discount?fxRow('口座振替割引','','−'+quote.discount):'')+
+    fxRow('再エネ賦課金',use+'kWh × 4.18円',f2(quote.levy));
+}
+
 function _updateBeforePlanBreakdown(kp) {
   const bodyEl = document.getElementById('before-plan-breakdown-body');
   if (!bodyEl) return;
@@ -6194,26 +6217,11 @@ function _updateBeforePlanBreakdown(kp) {
       `<div style="font-size:10px;color:var(--muted);margin-top:2px">※本単価および内訳は、<a href="https://pps-net.org/unit" target="_blank" rel="noopener" style="color:var(--muted)">新電力ネット</a>が公表している全国の電力平均販売単価（電灯）の実績値、および適用中の再エネ賦課金と九電従量電灯の燃料費調整（参考値）をもとに算出しています。</div>`;
     return;
   }
-  if (kp === 'kyushu_juuryo_b' || kp === 'kyushu_juuryo_c') {
-    const isB = kp === 'kyushu_juuryo_b';
-    const { s1, s2, s3, base, eff } = calcJuuryoSteps(mkwh);
-    const basicCharge = Math.round(_juuryoBasicCharge(kp));
-    const saieneAmt = Math.round(mkwh * SAIENE_LEVY);
-    const fuelAmt   = Math.round(mkwh * fuelForPlan(kp));
-    const grandAmt  = _calcBeforeGrand(kp, mkwh);
-    bodyEl.innerHTML =
-      fxTitle(isB ? '従量電灯B' : '従量電灯C', '（3段階）') +
-      fxSubtitle(`月間使用量 ${fr(mkwh)} kWh / 年間 ${fr(annualKwh)} kWh の段階料金`) +
-      fxContainer(
-        fxRow('第1段階 〜120kWh',       `${s1}kWh × 18.37円`, f2(s1*18.37)) +
-        (s2>0 ? fxRow('第2段階 121〜300kWh', `${s2}kWh × 23.97円`, f2(s2*23.97)) : '') +
-        (s3>0 ? fxRow('第3段階 301kWh〜',    `${s3}kWh × 26.97円`, f2(s3*26.97)) : '') +
-        (fuelAmt !== 0 ? fxRow('燃料費調整額', `${fr(mkwh)}kWh × ${fuelForPlan(kp)}円/kWh`, f2(fuelAmt)) : '') +
-        fxRow('再エネ賦課金', `${fr(mkwh)}kWh × ${SAIENE_LEVY}円/kWh`, f2(saieneAmt)) +
-        fxRow('基本料金', '', f2(basicCharge)) +
-        (isB ? fxRow('口座振替割引', '', '-' + JUURYO_B_KOZA_DISCOUNT) : '')
-      ) +
-      `<div style="font-size:10px;color:var(--muted)">電力量のみ平均：${base}円/kWh　／　調整済み：${eff}円/kWh</div>`;
+  if (isKyushuRegulated(kp)) {
+    const quote=kyushuRegulatedQuote(kp,mkwh,currentKyushuContract());
+    bodyEl.innerHTML=quote?fxTitle(kp.endsWith('_b')?'従量電灯B':'従量電灯C','（2026年12月条件）')+
+      fxSubtitle('月間使用量 '+fr(quote.use)+' kWhの段階料金')+
+      fxContainer(kyushuRegulatedDetailRows(quote,fxRow,f2)):'契約容量を確認してください。';
     return;
   }
   const ratios = getBeforeEffectiveRatios(kp);
@@ -7499,7 +7507,7 @@ function calcMetrics(c) {
   const annualConsumptionKWh = hasTepco(c.postPlan) ? Math.max(0, Number(c.annualConsumptionKWh)||0)
     : c.annualConsumptionKWh || (c.monthlyElectricBill / c.currentUnitPrice * 12);
   const remainKWh  = Math.max(0, annualConsumptionKWh - selfKWh);
-  const planBill = _calcPostMonthlyBill(c.postPlan || '', c.postUnitPrice, remainKWh, c.tepcoSettings);
+  const planBill = _calcPostMonthlyBill(c.postPlan || '', c.postUnitPrice, remainKWh, c.tepcoSettings,c.kyushuContract||currentKyushuContract());
   const remainBill = planBill != null ? planBill
     : Math.round(remainKWh * (c.postUnitPrice || c.currentUnitPrice) / 12) + (c.postBasicCharge || 0);
   const monthlySaving = c.monthlyElectricBill - remainBill;
@@ -8976,6 +8984,7 @@ function saveCustomer(paymentPlanOverride = null) {
 // AIクロージングコメント欄の「💾 データ保存」ボタン：履歴保存＋スプレッドシートへ即時Upsert
 let _aiSaveStatusTimer = null;
 function saveFromAIComment() {
+  if(RETAILER_TRIAL) return;
   const btn = document.getElementById('ai-comment-save-btn');
   const st  = document.getElementById('ai-save-status');
   const show = (msg, color) => {
@@ -9216,6 +9225,10 @@ async function generatePPTX(mode) {
   if (![exportData.kyudenPlan,exportData.postKyudenPlan].every(code=>buyerPlanApproved(code) &&
        (!code?.startsWith('master:') || masterBuyPlan(code)?.region===exportData.gridRegion))) {
     alert('選択中の買電プランは確認済みの反映対象外です。提案書の出力前にプランを選び直してください。');
+    return;
+  }
+  if(!validKyushuRegulatedForOutput(exportData)){
+    alert('九州電力 従量電灯B/Cの契約容量を確認してください。');
     return;
   }
   if (!validTepcoForExport(exportData)) {
@@ -10209,7 +10222,14 @@ function setFormData(data) {
   if (data.aiClosingComment !== undefined) {
     const _restoreAI = () => {
       const el = document.getElementById('ai-comment-text');
-      if (el) { el.value = data.aiClosingComment || ''; autoResizeAIComment(); updateRealPptxBtnState(); }
+      if (el) {
+        el.value=data.aiClosingComment||'';
+        autoResizeAIComment();
+        const status=document.getElementById('ai-comment-status');
+        if(status && el.value.trim() && data.kyushuRateBasis!==KYUSHU_JUURYO.version && [tariff.kyudenPlan,tariff.postKyudenPlan].some(isKyushuRegulated))
+          status.textContent='⚠️ 旧単価で保存したコメントです。最新の試算で再生成するか、数値を確認して編集してください。';
+        updateRealPptxBtnState();
+      }
     };
     _restoreAI();
     setTimeout(_restoreAI, 0);
