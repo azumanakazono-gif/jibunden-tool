@@ -187,32 +187,14 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 @media (prefers-reduced-motion: reduce) {
   .diff-banner.is-negative { animation: none; }
 }
-/* カード右上の角から浮き出す吹き出し。上方向にはみ出すと親.mainのoverflow:autoで
-   スクロール位置によりクリップされるため、Y方向は常に0以上（右方向のみ張り出す）に限定 */
-.cost-advice-popup {
-  position: absolute; top: 0; right: 0; transform: translate(18px, 0);
-  width: 300px; max-width: calc(100vw - 48px);
-  padding: 12px 14px; background: #fff; border: 2px solid #f87171; border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(127,29,29,.28); font-size: 12px; color: #7f1d1d;
-  z-index: 1002; animation: costAdviceIn .2s ease;
-}
-.cost-advice-popup::before {
-  content: ''; position: absolute; top: 16px; left: -7px; width: 14px; height: 14px;
-  background: #fff; border-left: 2px solid #f87171; border-bottom: 2px solid #f87171;
-  transform: rotate(45deg); border-radius: 0 0 0 2px;
-}
-.cost-advice-head { font-weight:700; font-size:13px; margin-bottom:6px; }
-.cost-advice-section { margin-top:6px; }
+/* The cost warning remains in document flow, not above interactive controls. */
+.cost-advice { margin-top:8px; padding:0 12px; background:#fff7f7; color:#7f1d1d; border:1px solid #f87171; border-radius:8px; font-size:12px; }
+.cost-advice > summary { padding:10px 0; cursor:pointer; font-weight:700; line-height:1.4; }
+.cost-advice > summary:focus-visible { outline:2px solid #991b1b; outline-offset:3px; }
+.cost-advice-section { margin:0 0 9px; }
 .cost-advice-label { font-weight:700; margin-bottom:2px; }
-.cost-advice-popup ul { margin:0; padding-left:18px; }
-.cost-advice-popup li { margin-bottom:2px; }
-@keyframes costAdviceIn { from{opacity:0; transform:translate(18px,-4px);} to{opacity:1; transform:translate(18px,0);} }
-@media (max-width: 900px) {
-  /* 横に張り出す余白が無い画面幅では、カード直下に全幅で表示する形に切り替える */
-  .cost-advice-popup { top: 100%; right: 0; transform: none; margin-top: 8px; width: 100%; max-width: none; }
-  .cost-advice-popup::before { top: -7px; left: auto; right: 24px; border-left: none; border-bottom: none; border-top: 2px solid #f87171; border-right: 2px solid #f87171; border-radius: 2px 0 0 0; }
-  @keyframes costAdviceIn { from{opacity:0; transform:translateY(-4px);} to{opacity:1; transform:translateY(0);} }
-}
+.cost-advice ul { margin:0; padding-left:18px; }
+.cost-advice li { margin-bottom:2px; }
 .proposal-mode-card.is-negative { border-color: #f87171 !important; background: #fef2f2; animation: diffBannerBlink 1.4s ease-in-out infinite; }
 .pm-btn.is-negative:not(.active) { background: #fee2e2; color: #b91c1c; }
 .pm-btn.active.is-negative { background: #7f1d1d !important; color: #fecaca; animation: diffBannerBlink 1.4s ease-in-out infinite; }
@@ -459,6 +441,26 @@ canvas#mini-chart { height: 220px !important; }
   }
 }
 
+  /* Phone/tablet: a single scrolling document, no stacked pinned cards. */
+  @media (max-width:900px) {
+    body { height:auto; min-height:100vh; overflow:visible; }
+    .app { display:block; height:auto; min-height:100vh; }
+    .main,.sidebar { height:auto; min-width:0; overflow:visible; }
+    .sidebar { position:static; }
+    #sidebar-recent-history { display:none; }
+    .sidebar-logo { padding:10px 14px; }
+    .sidebar-nav { display:flex; flex-wrap:wrap; gap:4px; padding:6px 10px; }
+    .sidebar-nav .nav-section { display:none; }
+    .sidebar-nav .nav-btn { width:auto; min-height:44px; padding:6px 10px; }
+    .main-header { flex-wrap:wrap; align-items:flex-start; padding:12px; gap:8px; }
+    .main-header > div { min-width:0; max-width:100%; }
+    .main-header > div > div { flex-wrap:wrap; }
+    .main-header .gen-btn { min-height:44px; padding:8px 13px; white-space:normal; }
+    .proposal-mode-card,#solar-util-card { position:static; top:auto; z-index:auto; }
+    .proposal-mode-card.is-negative,.pm-btn.active.is-negative { animation:none; }
+    .cost-advice > summary { min-height:44px; }
+  }
+
   .rate-review-warning{background:#fff7e6;border:1px solid #dc8a21;border-left:5px solid #af4e00;border-radius:8px;padding:9px 11px;margin:8px 0;color:#733309;font-size:13px;line-height:1.5}
   .rate-review-warning strong{display:block;font-size:14px;margin-bottom:3px}
   .rate-review-warning button{margin-top:7px;padding:5px 10px;background:#fff;color:#733309;border:1px solid #af4e00;border-radius:6px;font:inherit;font-weight:700;cursor:pointer}
@@ -466,6 +468,22 @@ canvas#mini-chart { height: 220px !important; }
   .rate-review-warning button:disabled{opacity:.6;cursor:not-allowed}
   input.rate-review-needed{border:2px solid #af4e00!important;background:#fff7e6!important}
   .rate-review-done{font-weight:700;color:#166534;margin:4px 0}
+  .retailer-trial #ai-comment-btn,
+  .retailer-trial #ai-comment-polish-btn,
+  .retailer-trial #ai-comment-save-btn,
+  .retailer-trial #header-data-save,
+  .retailer-trial #real-pptx-btn,
+  .retailer-trial #payment-options-link,
+  .retailer-trial #sidebar-history,
+  .retailer-trial #current-user-badge,
+  .retailer-trial-blocked #cost-advice,
+  .retailer-trial-blocked #mc-savings,
+  .retailer-trial-blocked #result-area,
+  .retailer-trial-blocked #result-area-so,
+  .retailer-trial-blocked #dual-breakdown-section,
+  .retailer-trial-blocked #unit-price-compare-card { display:none!important }
+  .retailer-trial-box { margin:6px 0 10px;padding:9px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#713f12;font-size:12px }
+  .retailer-trial-box input { width:6em }
   .master-buy-blocked #dual-breakdown-section,
   .master-buy-blocked #unit-price-compare-card,
   .master-buy-blocked #payment-options-link { display:none!important }
@@ -504,7 +522,7 @@ canvas#mini-chart { height: 220px !important; }
     </button>
   </div>
   <!-- 履歴プレビュー（サイドバー内） -->
-  <div style="flex: 1; overflow-y: auto; padding: 0 12px 8px; border-top: 1px solid rgba(255,255,255,.1); margin-top: 8px;">
+  <div id="sidebar-recent-history" style="flex: 1; overflow-y: auto; padding: 0 12px 8px; border-top: 1px solid rgba(255,255,255,.1); margin-top: 8px;">
     <div class="nav-section" style="padding-left:8px; margin-bottom:6px;">最近の履歴</div>
     <div id="sidebar-history"></div>
   </div>
@@ -522,13 +540,13 @@ canvas#mini-chart { height: 220px !important; }
       <div class="sub">入力内容をもとにPPTXを自動生成します</div>
     </div>
     <div style="display:flex;gap:10px">
-      <button class="gen-btn" onclick="exportFormData()" type="button">
+      <button id="header-data-save" class="gen-btn" onclick="exportFormData()" type="button">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
         データ保存
       </button>
-      <button class="gen-btn" onclick="importFormData()" type="button">
+      <button id="import-trigger" class="gen-btn" onclick="importFormData()" type="button">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
         </svg>
@@ -573,17 +591,6 @@ canvas#mini-chart { height: 220px !important; }
 
     <!-- ── 提案モード選択 ── -->
     <div class="section-card proposal-mode-card">
-      <div id="cost-advice-popup" class="cost-advice-popup" style="display:none">
-        <div class="cost-advice-head">💡 AI分析：コスト差改善アドバイス</div>
-        <div class="cost-advice-section">
-          <div class="cost-advice-label">① 入力値の編集ポイント</div>
-          <ul id="cost-advice-edit"></ul>
-        </div>
-        <div class="cost-advice-section">
-          <div class="cost-advice-label">② システム構成・プラン見直し例</div>
-          <ul id="cost-advice-plan"></ul>
-        </div>
-      </div>
       <div class="section-title">🏗️ 提案モード</div>
       <div class="proposal-mode-bar">
         <button class="pm-btn active" id="pm-btn-pv_battery" onclick="setProposalMode('pv_battery')">☀️ 太陽光<br>＋蓄電池</button>
@@ -593,6 +600,17 @@ canvas#mini-chart { height: 220px !important; }
       <div id="proposal-mode-desc" style="font-size:12px;color:var(--muted);padding:4px 12px;background:var(--pg);border-radius:8px;border:1px solid var(--border)">
         太陽光発電と蓄電池を組み合わせた、最適な自家消費と経済メリットを算出します。
       </div>
+      <details id="cost-advice" class="cost-advice" hidden>
+        <summary>⚠️ 費用面の注意・見直しのヒント</summary>
+        <div class="cost-advice-section">
+          <div class="cost-advice-label">入力条件の確認</div>
+          <ul id="cost-advice-edit"></ul>
+        </div>
+        <div class="cost-advice-section">
+          <div class="cost-advice-label">構成・プランの見直し例</div>
+          <ul id="cost-advice-plan"></ul>
+        </div>
+      </details>
       <div id="wip-unlock-area" style="margin-top:2px;text-align:right">
         <button onclick="toggleUnlockPanel()" style="font-size:11px;color:var(--muted);background:none;border:none;cursor:pointer;text-decoration:underline;padding:2px 4px">🔒 編集ロック解除</button>
         <div id="unlock-panel" style="display:none;margin-top:6px;padding:8px 10px;background:#fefce8;border:1px solid #fde68a;border-radius:8px;flex-direction:column;gap:6px;align-items:flex-start">
@@ -1821,6 +1839,7 @@ canvas#mini-chart { height: 220px !important; }
 
   <!-- ── 履歴セクション ── -->
   <div class="form-body" id="section-history" style="display:none">
+    <p id="trial-history-note" hidden class="retailer-trial-box">試験モードではクラウドの顧客履歴を読み込みません。手元にある保存済みJSONは、画面上部の「データ読込」でこの画面だけに読み込めます。</p>
     <div class="section-card">
       <div class="section-title">📋 お客様履歴</div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
@@ -2066,7 +2085,168 @@ function onRetailerSearchKey(event) {
   active.scrollIntoView?.({block:'nearest'});
 }
 
+// Opt-in trial. Never published as a verified master profile or saved to history.
+const RETAILER_TRIAL = new URLSearchParams(location.search).get('retailerTrial')==='1';
+const TRIAL_AMPS=[10,15,20,30,40,50,60];
+const AU_TRIAL_FUEL_SOURCE='https://www.au.com/energy/denki/other/adjust/detail/';
+const ENEOS_TRIAL_FUEL_SOURCE='https://eneospower-co.wjopen.jp/cmsdata/filelib/denki_charge_fuelcost_2701.pdf';
+const TRIAL_FUEL_REGION={
+  kyushu:{unit:276,label:'九州電力・低圧自由料金 2026年12月分',url:'https://www.kyuden.co.jp/press/2026/h261029-1.html'},
+  tepco:{unit:-465,label:'東京電力EP・低圧 2026年12月分',url:'https://www.tepco.co.jp/ep/private/fuelcost2/newlist/index-j.html'}
+};
+const TRIAL_RATES={
+  au_kyushu: {region:"kyushu",retailer:"K087",name:'auでんきM（九州）',base:[44168,66253,88337,132506,176675,220844,265013],rates:[1832,2392,2692],fuel:{unit:186,label:'au 2026年12月利用分（政府支援反映後）',url:AU_TRIAL_FUEL_SOURCE}},
+  au_tokyo: {region:"tepco",retailer:"K003",name:'auでんきM（東京D）',base:[39205,58809,78411,117617,156823,196029,235235],rates:[2984,3644,4053],fuel:{unit:-565,label:'au 2026年12月利用分（政府支援反映後）',url:AU_TRIAL_FUEL_SOURCE}},
+  eneos_kyushu: {region:"kyushu",retailer:"K899",name:'ENEOSでんき 九州V',base:[44124,66187,88248,132372,176496,220620,264744],rates:[1826,2323,2495],fuel:{unit:184,label:'ENEOS 2027年1月分（政府支援反映後）',url:ENEOS_TRIAL_FUEL_SOURCE},island:8},
+  eneos_tokyo: {region:"tepco",retailer:"K899",name:'ENEOSでんき 東京V',base:[39206,58810,78412,117618,156824,196030,235236],rates:[2985,3490,3695],fuel:{unit:-532,label:'ENEOS 2027年1月分（政府支援反映後）',url:ENEOS_TRIAL_FUEL_SOURCE}},
+};
+const TRIAL_PREFIX='master:trial_202612_';
+function trialProfile(code) {
+  if (!RETAILER_TRIAL || !String(code).startsWith(TRIAL_PREFIX)) return null;
+  const key=code.slice(TRIAL_PREFIX.length);
+  return Object.hasOwn(TRIAL_RATES,key) ? TRIAL_RATES[key] : null;
+}
+function trialFuelBasis(plan,field) {
+  if (!field || !field.validity.valid) return null;
+  if (field.value!=='') return {unit:Math.round(Number(field.value)*100),kind:'manual'};
+  if (Number.isInteger(plan.fuel?.unit)) return {...plan.fuel,kind:'official'};
+  const regional=Object.hasOwn(TRIAL_FUEL_REGION,plan.region)?TRIAL_FUEL_REGION[plan.region]:null;
+  return regional ? {...regional,kind:'regional'} : null;
+}
+function trialBuyQuote(code,kwh,side) {
+  const plan=trialProfile(code), input=id=>document.getElementById('trial-'+side+'-'+id);
+  if (!plan || !Number.isFinite(kwh) || kwh<0 || kwh>20000) return null;
+  const a=TRIAL_AMPS.indexOf(Number(input('amps')?.value));
+  const cents=(key)=>{
+    const field=input(key);
+    return field && field.value!=='' && field.validity.valid ? Math.round(Number(field.value)*100) : NaN;
+  };
+  const fuel=trialFuelBasis(plan,input('fuel'))?.unit,levy=cents('levy');
+  const islandField=input('island');
+  const island=plan.island===undefined?0:islandField?.value===''&&islandField.validity.valid ? plan.island:cents('island');
+  if (a<0 || ![fuel,levy,island].every(Number.isFinite) || plan.rates.some(rate=>rate+fuel+levy+island<0)) return null;
+  const energy=Math.min(kwh,120)*plan.rates[0]+Math.max(0,Math.min(kwh,300)-120)*plan.rates[1]+Math.max(0,kwh-300)*plan.rates[2];
+  const base=plan.base[a]/100, usage=energy/100, adjustment=kwh*fuel/100, surcharge=kwh*levy/100;
+  // 0kWh after installation uses the full basic charge as a conservative trial assumption.
+  return {base,usage,adjustment,surcharge,island:plan.island===undefined?null:kwh*island/100,total:Math.round((plan.base[a]+energy+kwh*(fuel+levy+island))/100)};
+}
+function trialBreakdown(quote,kwh) {
+  const money=value=>value.toLocaleString('ja-JP',{minimumFractionDigits:2,maximumFractionDigits:2})+'円';
+  return '概算 '+money(quote.total)+'／月（'+Number(kwh.toFixed(1))+'kWh）｜基本 '+money(quote.base)
+    +'・電力量 '+money(quote.usage)+'・燃調 '+money(quote.adjustment)+(quote.island===null?'':'・離島調整 '+money(quote.island))+'・賦課金 '+money(quote.surcharge);
+}
+function setupRetailerTrial() {
+  if (!RETAILER_TRIAL) return;
+  document.body.classList.add('retailer-trial');
+  document.getElementById('trial-history-note').hidden=false;
+  const intro=document.createElement('div');
+  intro.id='trial-intro';
+  intro.className='retailer-trial-box';
+  const label=document.createElement('strong');
+  label.textContent='新電力の試験モード｜架空データで確認';
+  const hint=document.createElement('div');
+  hint.textContent='供給エリアを「九州」か「東京（関東）」にし、導入前・導入後の料金欄で「試算用」を選択。顧客履歴との連携、提出用PPTXは無効です。';
+  const sample=document.createElement('button');
+  sample.type='button';
+  sample.textContent='九州30A・300kWhの例をセット';
+  const sources=document.createElement('a');
+  sources.href='retailer-rate-trial.html';
+  sources.target='_blank';
+  sources.rel='noopener';
+  sources.textContent='公式料金表へのリンク・試算の前提';
+  intro.append(label,hint,sample,document.createTextNode('　'),sources);
+  sample.addEventListener('click',()=>{
+    const byId=id=>document.getElementById(id);
+    const code=TRIAL_PREFIX+'au_kyushu';
+    byId('grid-region').value='kyushu';
+    fillMasterBuyOptions({kyudenPlan:code,postKyudenPlan:code});
+    byId('kyuden-plan').value=code;
+    byId('post-kyuden-plan').value=code;
+    // Change handlers set the same UI state as manual selection.
+    onKyudenPlanChange();
+    onPostKyudenPlanChange();
+    byId('mkwh').value='300';
+    for(const side of ['pre','post']) {
+      byId('trial-'+side+'-amps').value='30';
+      byId('trial-'+side+'-fuel').value='';
+      byId('trial-'+side+'-levy').value='4.18';
+    }
+    onMkwhInput();
+    calc();
+  });
+  document.getElementById('utility-plan-master-status').before(intro);
+  for (const [side,caption] of [['pre','導入前'],['post','導入後']]) {
+    const field=document.createElement('fieldset');
+    field.className='retailer-trial-box';
+    field.id='trial-'+side;
+    field.hidden=true;
+    const pref='trial-'+side+'-';
+    field.innerHTML='<legend>'+caption+'：新電力の概算条件</legend>'
+      +'<label>契約電流 <select id="'+pref+'amps">'+TRIAL_AMPS.map(a=>'<option'+(a===30?' selected':'')+'>'+a+'</option>').join('')+'</select> A</label> '
+      +'<label>燃料費調整 <input id="'+pref+'fuel" type="number" step="0.01" min="-100" max="100"> 円/kWh</label> '
+      +'<label>再エネ賦課金 <input id="'+pref+'levy" type="number" step="0.01" min="0" max="100" value="4.18"> 円/kWh</label>'
+      +'<div id="'+pref+'island-wrap" hidden><label>離島ユニバーサルサービス調整 <input id="'+pref+'island" type="number" step="0.01" min="-100" max="100"> 円/kWh</label>（空欄は公表値）</div>'
+      +'<div id="'+pref+'fuel-basis"></div><a id="'+pref+'fuel-source" target="_blank" rel="noopener">燃料費調整の公式出典</a>'
+      +'<div id="'+pref+'guide"></div><div id="'+pref+'result" aria-live="polite"></div>';
+    document.getElementById('rate-defaults-'+side).after(field);
+    field.addEventListener('input',()=>{ calc(); });
+  }
+}
+function syncRetailerTrialCards() {
+  if (!RETAILER_TRIAL) return false;
+  let blocked=false;
+  for (const [side,id] of [['pre','kyuden-plan'],['post','post-kyuden-plan']]) {
+    const select=document.getElementById(id), field=document.getElementById('trial-'+side);
+    if (!field) continue;
+    const plan=trialProfile(select.value), pref='trial-'+side+'-';
+    const get=id=>document.getElementById(pref+id);
+    field.hidden=!plan;
+    if (!plan) { field.dataset.plan=''; continue; }
+    if (field.dataset.plan!==select.value) {
+      field.dataset.plan=select.value;
+      get('fuel').value='';
+      get('island').value='';
+      get('island-wrap').hidden=plan.island===undefined;
+      if (plan.island!==undefined) get('island').placeholder=(plan.island/100).toFixed(2);
+      get('guide').textContent='燃調は明細の値で上書きできます。賦課金の初期値は2026年度。別月の比較時は各調整単価を揃えてください。端数・割引・日割りは未検算。導入後0kWhは基本料金を全額計上する試算です。'
+        +(select.value.endsWith('_au_tokyo')?' 東京Dは電源調達等調整の対象外。旧「東京」はこの試算の対象外です。':'');
+    }
+    const fuelDefault=trialFuelBasis(plan,{value:'',validity:{valid:true}});
+    const fuel=trialFuelBasis(plan,get('fuel'));
+    const display=rate=>((rate>0?'+':'')+(rate/100).toFixed(2)+'円/kWh');
+    get('fuel').placeholder=fuelDefault?(fuelDefault.unit/100).toFixed(2):'要入力';
+    get('fuel-basis').textContent=!fuel?'有効な燃料費調整単価を確認してください。'
+      :fuel.kind==='manual'?'手入力を使用：'+display(fuel.unit)
+      :(fuel.kind==='official'?'公式参考値：':'仮試算の代表値（契約先の値ではありません）：')
+        +display(fuel.unit)+'｜'+fuel.label;
+    get('fuel-source').hidden=!fuelDefault;
+    if(fuelDefault) get('fuel-source').href=fuelDefault.url;
+    const usage=Number(document.getElementById('mkwh').value);
+    const reason=select.value && plan.region!==document.getElementById('grid-region').value?'供給エリアとプランを合わせてください。'
+      : !Number.isFinite(usage)||usage<=0||usage>20000?'月間使用量を0超〜20,000 kWhで入力してください。'
+      : !trialBuyQuote(select.value,usage,side)?'対象月の燃料費調整と再エネ賦課金の入力値を確認してください。':'';
+    if (reason) {
+      get('result').textContent=reason;
+      blocked=true;
+    } else if (side==='pre') {
+      get('result').textContent=trialBreakdown(trialBuyQuote(select.value,usage,side),usage);
+    }
+  }
+  if(blocked) {
+    for (const id of ['up-auto','annual-bill-disp','before-plan-total-val','after-plan-total-val','mc-before','mc-after']) {
+      document.getElementById(id).textContent='—';
+    }
+    for(const side of ['pre','post']) {
+      const result=document.getElementById('trial-'+side+'-result');
+      if (result.textContent.startsWith('概算 ')) result.textContent='';
+    }
+  }
+  document.body.classList.toggle('retailer-trial-blocked',blocked);
+  return blocked;
+}
+
 function masterBuyPlan(code) {
+  const trial=trialProfile(code); if(trial) return trial;
   const entry=globalThis.JibundenBuyPlanMaster?.flatAndTier?.[code];
   if (!entry) return null;
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
@@ -2091,7 +2271,7 @@ function masterRetailer(code) {
 
 function fillMasterBuyOptions(selected={}) {
   const region=document.getElementById('grid-region').value;
-  const data=globalThis.JibundenBuyPlanMaster?.flatAndTier || {};
+  const data={...(globalThis.JibundenBuyPlanMaster?.flatAndTier || {}), ...(RETAILER_TRIAL ? Object.fromEntries(Object.entries(TRIAL_RATES).map(([key,plan])=>[TRIAL_PREFIX+key,plan])) : {})};
   for(const [id,requested] of [['kyuden-plan',selected.kyudenPlan],['post-kyuden-plan',selected.postKyudenPlan]]) {
     const select=document.getElementById(id), prior=requested??select.value;
     let group=select.querySelector('optgroup[data-plan-master]');
@@ -2099,7 +2279,7 @@ function fillMasterBuyOptions(selected={}) {
     if (!group && (keys.length || prior.startsWith('master:'))) {
       group=document.createElement('optgroup');
       group.dataset.planMaster='yes';
-      group.label='会社別プラン（検算済み）';
+      group.label=RETAILER_TRIAL?'会社別プラン（試算用を含む）':'会社別プラン（検算済み）';
       select.append(group);
     }
     if (!group) continue;
@@ -2110,7 +2290,7 @@ function fillMasterBuyOptions(selected={}) {
     for(const key of keys) {
       const plan=data[key], option=document.createElement('option');
       option.value=key;
-      option.textContent=masterRetailer(plan.retailer)+'｜'+plan.name;
+      option.textContent=trialProfile(key)?'【試算用】'+plan.name:masterRetailer(plan.retailer)+'｜'+plan.name;
       option.disabled=region!==plan.region || !masterBuyPlan(key);
       group.append(option);
     }
@@ -2146,6 +2326,10 @@ function updateBuyPlanMasterStatus() {
   document.body.classList.toggle('master-buy-blocked',invalid);
   if (invalid) {
     out.textContent='選択した会社別プランは現在の供給エリアまたは適用期間と一致しません。プランを選び直してください。';
+    return;
+  }
+  if (RETAILER_TRIAL && selectors.some(select=>trialProfile(select.value))) {
+    out.textContent='会社別プランを試算中です。請求実績がある場合は導入前の比較に実績を優先します。';
     return;
   }
   if (selectors.some(select=>!buyerPlanApproved(select.value))) {
@@ -3582,7 +3766,7 @@ function beforeBillBasis({mb,mkwh,monthly,actualEntry,plan,savedTariff}) {
   if (!rows.length && actualEntry && positive(enteredBill) && positive(kwh))
     return basis(enteredBill,kwh,'請求実績');
   const quote = hasTepco(plan) ? tepcoQuote('pre',plan,kwh,savedTariff)?.total : _calcBeforeGrand(plan,kwh);
-  return positive(quote) ? basis(quote,kwh,'プラン試算')
+  return positive(quote) ? basis(quote,kwh,trialProfile(plan)?'新電力の概算（試験）':'プラン試算')
     : (hasTepco(plan)||plan.startsWith('master:')) ? basis(0,kwh,'契約条件を要確認')
     : basis(enteredBill,kwh,'入力値による概算');
 }
@@ -3774,14 +3958,15 @@ async function polishAIComment() {
   }
 }
 
-// ☀️🔋太陽光＋蓄電池：20年コスト差がマイナスの間だけ表示する動的アドバイスポップアップ。
+// ☀️🔋太陽光＋蓄電池：20年コスト差がマイナスの間だけ表示する折りたたみ式の注意。
 // 現在の入力値からヒューリスティックで①編集ポイント／②プラン見直し例を都度生成し、
 // プラスに改善された時点で自動的に非表示へ戻す。
-function updateCostAdvicePopup(diffShow, ctx) {
-  const popup = document.getElementById('cost-advice-popup');
-  if (!popup) return;
-  // 「太陽光＋蓄電池」の20年コスト差専用のアドバイスのため、太陽光のみモード表示中は対象外
-  if (proposalMode === 'pv_only' || diffShow >= 0) { popup.style.display = 'none'; return; }
+function updateCostAdvice(diffShow, ctx) {
+  const advice = document.getElementById('cost-advice');
+  if (!advice) return;
+  const show=proposalMode!=='pv_only' && Number.isFinite(diffShow) && diffShow<0;
+  if (!show) { advice.hidden=true; advice.open=false; return; }
+  // Preserve the user's choice across recalculations; never expand automatically.
 
   const { sk, bk, bc, ck, sub, er, ag, dc, sale20Man } = ctx;
   const yenPerKw = sk > 0 ? Math.round(ck / sk) : 0;
@@ -3802,7 +3987,7 @@ function updateCostAdvicePopup(diffShow, ctx) {
 
   document.getElementById('cost-advice-edit').innerHTML = edits.map(t => `<li>${t}</li>`).join('');
   document.getElementById('cost-advice-plan').innerHTML = plans.map(t => `<li>${t}</li>`).join('');
-  popup.style.display = '';
+  advice.hidden = false;
 }
 
 // 直近に生成したAIコメントのコスト差がマイナスだったか（テキストエリアの警告枠の維持に使う）
@@ -4191,6 +4376,7 @@ function saveFormToData(data) {
 // 自動保存: 両モードの全データをLocalStorageに一括保存
 let _autoSaveTimer = null;
 function autoSaveToCurrent() {
+  if (RETAILER_TRIAL) return;
   if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
   _autoSaveTimer = setTimeout(() => {
     try {
@@ -4200,6 +4386,7 @@ function autoSaveToCurrent() {
   }, 300);
 }
 function autoSaveImmediate() {
+  if (RETAILER_TRIAL) return;
   if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
   try {
     saveFormToData(custData);
@@ -4633,6 +4820,7 @@ function updateRateDefaultLabels() {
     const el = document.getElementById('rate-defaults-'+side);
     el.hidden = !code;
     if (!code) continue;
+    if (trialProfile(code)) { el.hidden=true; continue; }
     if (code.startsWith('avg:')) {
       el.textContent = '請求書の実績単価を使用。燃料費調整・再エネ賦課金は二重加算しません。';
       continue;
@@ -4727,6 +4915,7 @@ function renderPostPlanBreakdown() {
  */
 function _calcPostMonthlyBill(postKp, postUnitPrice, annualRemainKwh, saved = null) {
   if (!postKp) return null;
+  if (trialProfile(postKp)) return trialBuyQuote(postKp,Math.max(0,Number(annualRemainKwh)||0)/12,'post')?.total ?? null;
   if (postKp.startsWith('master:')) return masterBuyQuote(postKp,Math.max(0,Number(annualRemainKwh)||0)/12) ?? 0;
   if (hasTepco(postKp)) return tepcoQuote('post',postKp,Math.max(0,Number(annualRemainKwh)||0)/12,saved)?.total ?? null;
   const annual = Math.max(0, Number(annualRemainKwh) || 0);
@@ -5490,6 +5679,7 @@ function _numericPlanLabel(kp) {
 }
 
 function _calcBeforeGrand(kp, mkwh) {
+  if (trialProfile(kp)) return trialBuyQuote(kp,Number(mkwh),'pre')?.total ?? 0;
   if (kp.startsWith('master:')) return masterBuyQuote(kp,mkwh) ?? 0;
   if (hasTepco(kp)) return tepcoQuote('pre',kp,mkwh)?.total ?? 0;
   if (!mkwh || mkwh <= 0) return 0;
@@ -6308,7 +6498,7 @@ function onHearingChange(data) {
       calc();
     } else if (kp.startsWith('master:')) {
       guide.style.display='';
-      guide.textContent='検算済みの会社別プランです。電気明細の月間使用量を入力してください。契約期間・エリアも確認してください。';
+      guide.textContent=trialProfile(kp)?'概算試験用です。月間使用量と契約条件を入力してください。':'検算済みの会社別プランです。電気明細の月間使用量を入力してください。契約期間・エリアも確認してください。';
       noteEl.textContent='';
       document.getElementById('estimated-price-disp').style.display='none';
       updateJuuryoPanel();updatePriceStatus(data);calc();
@@ -6654,7 +6844,7 @@ function updateSelfSummary(dc, bc, ag, mb, up, remainKWh, remainBill, bk) {
   document.getElementById('sell-revenue-card').style.opacity   = hasRevenue ? '1' : '0.4';
   const _monthlySaleIncome = hasRevenue ? Math.round(annualSurplusRevenue / 12) : 0;
   const _poLink = document.getElementById('payment-options-link');
-  localStorage.setItem('jibunden_subsidy', v('sub'));
+  if (!RETAILER_TRIAL) localStorage.setItem('jibunden_subsidy', v('sub'));
   if (_poLink) {
     const _rawCn = (custData.cn || document.getElementById('cn')?.value || '').trim();
     const _cnRateMatch = _rawCn.match(/金利\s*(\d+\.?\d*)\s*[%％]/);
@@ -6938,7 +7128,8 @@ function calcMetrics(c) {
 
 function calc() {
   updateBuyPlanMasterStatus();
-  if (document.body.classList.contains('master-buy-blocked')) return;
+  const trialBlocked=syncRetailerTrialCards();
+  if (trialBlocked || document.body.classList.contains('master-buy-blocked')) return;
   refreshPostFitPurchaseUI();
   updateRateDefaultLabels();
   const _kpCalc = document.getElementById('kyuden-plan').value;
@@ -7186,7 +7377,7 @@ function calc() {
   document.getElementById('rd').textContent = '約'+diffShow+'万円';
   document.getElementById('diff-banner-main')?.classList.toggle('is-negative', diffShow < 0);
   window._simCostDiffPB = diffShow;
-  updateCostAdvicePopup(diffShow, { sk, bk, bc, ck: v('ck'), sub: subsidyAmount, er, ag, dc, sale20Man: _sale20Man });
+  updateCostAdvice(diffShow, { sk, bk, bc, ck: v('ck'), sub: subsidyAmount, er, ag, dc, sale20Man: _sale20Man });
 
   // ── Solar Only バー計算 ──
   (function calcSolarOnlyBar() {
@@ -7507,6 +7698,11 @@ function calc() {
   }
   // 導入後：内訳grand優先、なければm.remainBill（売電収入は含まない純粋な買電コスト）
   const _afterDisplay = mActive.remainBill; // 詳細内訳・20年比較・PPTXと同一の計算結果
+  if (trialProfile(_postKpRP)) {
+    const monthly=mActive.remainKWh/12;
+    const quote=trialBuyQuote(_postKpRP,monthly,'post');
+    document.getElementById('trial-post-result').textContent=quote?trialBreakdown(quote,monthly):'導入後の契約条件を確認してください。';
+  }
   const _afterNet = _afterDisplay; // 売電収入は年間売電収入・経済メリット側のみで扱う
   // after-plan-total-val を _afterNet で上書き（savings と辻褄を合わせるため）
   const _afterTotalEl = document.getElementById('after-plan-total-val');
@@ -7710,6 +7906,7 @@ function _updateFormDefaultBtn() {
   if (el) el.style.display = _getFormDefault() ? '' : 'none';
 }
 function saveFormAsDefault() {
+  if (RETAILER_TRIAL) return;
   if (!confirm('現在の入力内容・設定を初期値として保存しますか？\n（以後「フォームをリセット」でこの内容に戻ります）')) return;
   const d = {};
   saveFormToData(d);
@@ -7792,11 +7989,11 @@ function clearForm() {
 // ══════════════════════════════════════════
 // 履歴管理
 // ══════════════════════════════════════════
-function getHistory() { try{ return JSON.parse(localStorage.getItem('jibunden_history')||'[]'); } catch(e){ return []; } }
+function getHistory() { if(RETAILER_TRIAL) return []; try{ return JSON.parse(localStorage.getItem('jibunden_history')||'[]'); } catch(e){ return []; } }
 function saveHistory(h) { localStorage.setItem('jibunden_history', JSON.stringify(h)); }
 
 // ── クラウド履歴（スプレッドシート）読込 ──
-let _cloudHistory = (() => { try { return JSON.parse(localStorage.getItem('jibunden_cloud_cache') || '[]'); } catch (e) { return []; } })();
+let _cloudHistory = RETAILER_TRIAL ? [] : (() => { try { return JSON.parse(localStorage.getItem('jibunden_cloud_cache') || '[]'); } catch (e) { return []; } })();
 let _cloudFetchedAt = 0;
 let _cloudFetching = null;
 function _escHtml(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -7860,6 +8057,7 @@ function clearPaymentSaveRequired() {
 }
 // 導入手段は保存済み提案だけを開く。保存直後も再読込不要でIDを反映。
 function openPaymentOptionsIfSaved(event,link) {
+  if (RETAILER_TRIAL) { event?.preventDefault(); return false; }
   if (document.body.classList.contains('master-buy-blocked')) { event?.preventDefault(); return false; }
   const p=new URL(link.href,location.href);
   const currentName=String(document.getElementById('cn')?.value||'').trim();
@@ -7923,6 +8121,7 @@ function updateCloudNewBadge() {
 }
 // 最新状態を確認済みにする（履歴を開いた／再読込したとき）
 function markCloudHistorySeen() {
+  if (RETAILER_TRIAL) return;
   const latest = _cloudHistory.reduce((m, c) => Math.max(m, Number(c && c.updatedAt) || 0), 0);
   try { localStorage.setItem('jibunden_cloud_seen_at', String(Math.max(latest, _getCloudSeenAt()))); } catch (e) { /* noop */ }
   updateCloudNewBadge();
@@ -7935,6 +8134,7 @@ function _setCloudStatus(msg, color) {
 }
 
 function fetchCloudHistory(force) {
+  if (RETAILER_TRIAL) return Promise.resolve();
   if (!GAS_SHEET_ENDPOINT) { _setCloudStatus('☁ クラウド連携は未設定です'); return Promise.resolve(); }
   if (_cloudFetching) return _cloudFetching;
   if (!force && Date.now() - _cloudFetchedAt < 30000) return Promise.resolve();
@@ -8043,6 +8243,7 @@ function _setCurrentUserBadge(user, source) {
   el.style.color = name === GUEST_USER_LABEL ? '#b45309' : '#334155';
 }
 function fetchCurrentUser() {
+  if (RETAILER_TRIAL) return Promise.resolve();
   const local = _localAuthor();
   const fallback = () => _setCurrentUserBadge(local, local ? '端末の担当者名' : 'フォールバック');
   if (!GAS_SHEET_ENDPOINT || (typeof navigator !== 'undefined' && navigator.onLine === false)) { fallback(); return Promise.resolve(); }
@@ -8122,6 +8323,7 @@ function _remapHistoryId(oldId, newId) {
 }
 
 function syncCustomerToSheet(entry) {
+  if (RETAILER_TRIAL) return Promise.resolve(false);
   if (!GAS_SHEET_ENDPOINT || !entry) return Promise.resolve(false);
   try {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -8172,6 +8374,7 @@ function syncCustomerToSheet(entry) {
 }
 
 function saveCustomer(paymentPlanOverride = null) {
+    if (RETAILER_TRIAL) return null;
     if (!ensureCurrentUser(() => saveCustomer(paymentPlanOverride))) return null; // 担当者未設定・ゲストは保存ブロック
     let base = {};
     try {
@@ -8546,6 +8749,7 @@ function renderPptxUtilityIdentity(sl,data) {
 }
 
 async function generatePPTX(mode) {
+  if (RETAILER_TRIAL) { alert('新電力の試験モードでは提出用PPTXは出力できません。'); return; }
   const outModel = mode === 'model';
   const outReal  = mode === 'real';
   saveFormToData(activeTab === 'hypothesis' ? hypData : custData);
@@ -9384,6 +9588,7 @@ async function generatePPTX(mode) {
 })();
 
 // ── 初期化 ──
+setupRetailerTrial();
 onPkgChange();       // 7+7パッケージのデフォルト値を適用
 initSaleSetting();   // 売電設定UIを初期化
 applyProposalMode(); // 提案モードUIを初期化（内部でcalc()を呼ぶ）
@@ -9411,16 +9616,16 @@ function scrollToTopHandler(e) {
 window.addEventListener('DOMContentLoaded', () => {
     // 自動保存データがあれば復元
     try {
-      const saved = localStorage.getItem('jibunden_current');
+      const saved = RETAILER_TRIAL ? null : localStorage.getItem('jibunden_current');
       if (saved) { Object.assign(custData, JSON.parse(saved)); }
     } catch(e) {}
     setLoanMethod('zansai');
     loadDataToForm(custData); // 初期表示 or 復元データ
     _applyMonthlyData(custData.monthly); // 12ヶ月詳細入力の復元
     _updateFormDefaultBtn();      // 保存済み初期値があれば「標準に戻す」ボタンを表示
-    loadPackagesFromSheet();      // システムパッケージ表をスプレッドシートから取得（失敗時は組込み値）
+    if (!RETAILER_TRIAL) loadPackagesFromSheet();      // システムパッケージ表をスプレッドシートから取得（失敗時は組込み値）
     // ヘッダーに現在の使用者を表示。未設定・ゲストなら担当者設定モーダルを自動表示
-    fetchCurrentUser().then(() => { if (!_isValidUser(_currentUser)) openAuthorModal('はじめにあなたの名前を入力してください。保存データと使用者ログに記録されます。'); });
+    if (!RETAILER_TRIAL) fetchCurrentUser().then(() => { if (!_isValidUser(_currentUser)) openAuthorModal('はじめにあなたの名前を入力してください。保存データと使用者ログに記録されます。'); });
     _styleKyudenSelect('kyushu_juuryo_b');
     _applyWipLock();
     updateJuuryoPanel();          // 従量電灯B 段階料金パネルを初期表示
@@ -9498,6 +9703,7 @@ function getFormData() {
 }
 
 function _syncPaymentOptionsLS(d) {
+  if (RETAILER_TRIAL) return;
   localStorage.setItem('jibunden_po', JSON.stringify({
     selectedPayment: d.selectedPlan || 'cash',
     mode:   (d.loanInputMode === 'manual') ? 'manual' : 'preset',
@@ -9544,6 +9750,7 @@ function setFormData(data) {
 }
 
 function exportFormData() {
+  if (RETAILER_TRIAL) return;
   if (!ensureCurrentUser(exportFormData)) return;
   const saved=saveCustomer();
   if (!saved) return; // 担当者未設定などで保存できない場合は書き出しも中止
@@ -9563,6 +9770,11 @@ function exportFormData() {
 }
 
 function importFormData() {
+  // On mobile, open the OS file chooser directly under the originating tap.
+  if (window.matchMedia?.('(max-width: 900px)').matches) {
+    document.getElementById('import-file-input').click();
+    return;
+  }
   const zone = document.getElementById('json-drop-zone');
   zone.style.display = zone.style.display === 'none' ? '' : 'none';
 }
@@ -9581,6 +9793,9 @@ function _loadJsonFile(file) {
   reader.onload = (e) => {
     try {
       setFormData(JSON.parse(e.target.result));
+      showSection('form');
+      document.querySelector('.main').scrollTop=0;
+      window.scrollTo(0,0);
       toast('データを読み込みました');
     } catch {
       toast('JSONファイルの読み込みに失敗しました', 'error');
@@ -9609,8 +9824,8 @@ function handleImportFile(event) {
 
 document.addEventListener('click', (e) => {
   const zone = document.getElementById('json-drop-zone');
-  const btn  = document.querySelector('[onclick="importFormData()"]');
-  if (zone && zone.style.display !== 'none' && !zone.contains(e.target) && e.target !== btn) {
+  const btn  = document.getElementById('import-trigger');
+  if (zone && zone.style.display !== 'none' && !zone.contains(e.target) && !btn.contains(e.target)) {
     closeJsonDropZone();
   }
 });
@@ -9680,6 +9895,7 @@ function _paymentSaveAck(request,ok,message,id) {
   try { localStorage.setItem('jibunden_payment_save_ack',JSON.stringify(ack)); } catch(e) { console.warn('[導入手段] 保存応答を送れません:',e); }
 }
 async function _handlePaymentOptionsSave(request) {
+ if(RETAILER_TRIAL)return;
  if(!request || request.type!=='jibunden-payment-save' || !request.requestId) return;
  if(_processedPaymentSaveIds.has(request.requestId))return;
  _processedPaymentSaveIds.add(request.requestId);
