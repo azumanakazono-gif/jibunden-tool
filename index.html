@@ -2060,6 +2060,22 @@ function fitSlideSaleInfo() {
   return { value: `${rate.price}円`, sub: `/kWh（${p.label}）` };
 }
 
+// Keep the contract-period mean separate from the post-FIT assumptions.
+function fitPeriodSaleCard(horizon) {
+  const rate = saleMode === 'fit' ? fitPeriodRate() : null;
+  if (!rate) return {...fitSlideSaleInfo(),label:'売電\n買取単価',note:''};
+  const stepped = rate.earlyPrice !== undefined;
+  const prices = Array.from({length:rate.years},(_,i)=>getSellPriceForYear(i+1));
+  const average = prices.reduce((total,price)=>total+price,0)/rate.years;
+  const sub = stepped
+    ? `1〜${rate.earlyYears}年目：${rate.earlyPrice}円/kWh\n${rate.earlyYears+1}〜${rate.years}年目：${rate.latePrice}円/kWh`
+    : `1〜${rate.years}年目：固定`;
+  const notes = [];
+  if (stepped) notes.push('平均は年間売電量が同じ前提');
+  if (horizon>rate.years) notes.push(`卒FIT後：${rate.years+1}年目以降 ${POST_FIT_DEFAULT}円/kWh（試算上の想定）`);
+  return {label:`FIT買取${rate.years}年間の平均`,value:`${stepped?'約':''}${stepped?average.toFixed(1):rate.price}円/kWh`,sub,note:notes.length?'※ '+notes.join(' ／ '):''};
+}
+
 function initSaleSetting() {
   document.getElementById('fit-period').value = fitPeriodId;
   updateCapacityButtons();
@@ -8515,19 +8531,19 @@ async function generatePPTX(mode) {
         {text:"）  ＝  ",options:{color:C.charcoal,fontSize:13}},
       ],{x:0.5,y:1.5,w:7.5,h:0.9,fontSize:13,fontFace:"Meiryo",valign:"middle"});
       sl.addText(`約${m.costPerKWh}円/kWh`,{x:7.3,y:1.45,w:2.2,h:0.7,fontSize:20,bold:true,color:C.midGreen,fontFace:"Meiryo",valign:"middle",shrinkText:true});
-      const fitInfoC = fitSlideSaleInfo();
+      const fitInfoC = fitPeriodSaleCard(cfg.warrantyYears);
       const compsC=[
         {icon:"❌",label:"現在の平均単価\n（税込）",value:`${cfg.currentUnitPrice}円`,sub:"/kWh",color:C.orange},
         {icon:"✅",label:"じぶん電気の\n発電コスト",value:`約${m.costPerKWh}円`,sub:"/kWh",color:C.midGreen},
-        {icon:"📋",label:"売電\n買取単価",value:fitInfoC.value,sub:fitInfoC.sub,color:C.gray},
+        {icon:"📋",...fitInfoC,color:C.gray},
       ];
       compsC.forEach((item,i)=>{
         const x=0.4+i*3.1;
         sl.addShape(presR.ShapeType.rect,{x,y:2.65,w:2.8,h:2.2,fill:{color:C.white},line:{color:C.lightGray},shadow:{type:"outer",blur:6,offset:2,angle:135,color:"000000",opacity:0.1}});
         sl.addText(item.icon,{x,y:2.7,w:2.8,h:0.4,fontSize:18,align:"center",fontFace:"Meiryo"});
         sl.addText(item.label,{x,y:3.1,w:2.8,h:0.6,fontSize:11,color:C.gray,align:"center",fontFace:"Meiryo"});
-        sl.addText(item.value,{x,y:3.68,w:2.8,h:0.55,fontSize:20,bold:true,color:item.color,align:"center",fontFace:"Meiryo"});
-        sl.addText(item.sub,{x,y:4.2,w:2.8,h:0.45,fontSize:9,color:C.gray,align:"center",fontFace:"Meiryo"});
+        sl.addText(item.value,{x,y:3.63,w:2.8,h:0.54,fontSize:i===2?16:20,bold:true,color:item.color,align:"center",fontFace:"Meiryo"});
+        sl.addText(item.sub,{x,y:4.17,w:2.8,h:0.53,fontSize:9,color:C.gray,align:"center",fontFace:"Meiryo"});
       });
       sl.addShape(presR.ShapeType.rect,{x:0.4,y:4.62,w:9.2,h:0.65,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
       sl.addText([
@@ -8535,6 +8551,7 @@ async function generatePPTX(mode) {
         {text:`じぶん電気の発電コストは約${m.costPerKWh}円/kWh。`,options:{color:C.darkGreen,fontSize:13}},
         {text:`電力会社の${cfg.currentUnitPrice}円より${Math.round(cfg.currentUnitPrice - m.costPerKWh)}円/kWh安く、売電より自家消費がおトク！`,options:{bold:true,color:C.midGreen,fontSize:13}},
       ],{x:0.5,y:4.62,w:9.0,h:0.65,fontFace:"Meiryo",valign:"middle"});
+      if (fitInfoC.note) sl.addText(fitInfoC.note,{x:0.4,y:5.33,w:8.2,h:0.20,fontSize:8,color:C.gray,fontFace:"Meiryo",margin:0,valign:"middle",fit:"shrink"});
     }
     // ── 実データ D：自家消費 ──
     {

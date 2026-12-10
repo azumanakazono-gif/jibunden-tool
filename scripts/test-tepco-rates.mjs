@@ -220,3 +220,23 @@ test('unchecked defaults stand out; manual and confirmed values only clear the a
  g('kyuden-plan').value='avg:complex';c.updateTepcoPanels();
  assert.equal(g('tepco-pre-review').hidden,true);
 });
+
+
+test('slide 5 shows the contract-period average and separates the graduated FIT assumption',()=>{
+ const c=vm.createContext({document:{getElementById:()=>({value:'6.5'})}});
+ vm.runInContext(html.slice(html.indexOf('const FIT_MASTER ='),html.indexOf('function fitAutoNote')),c);
+ for (const f of ['fitSlideSaleInfo','fitPeriodSaleCard']) vm.runInContext(extract(html,f),c);
+ const card=(mode,period,capacity,years)=>vm.runInContext(
+   `saleMode='${mode}';fitPeriodId='${period}';fitCapacity='${capacity}';fitPeriodSaleCard(${years})`,c);
+ const under10=card('fit','fy2026','under10',20);
+ assert.equal(under10.label,'FIT買取10年間の平均');
+ assert.equal(under10.value,'約14.6円/kWh');
+ assert.equal(under10.sub,'1〜4年目：24円/kWh\n5〜10年目：8.3円/kWh');
+ assert.match(under10.note,/11年目以降 7円\/kWh（試算上の想定）/);
+ assert.doesNotMatch(card('fit','fy2026','under10',10).note,/卒FIT後/);
+ assert.equal(card('fit','fy2025_h2','over10_roof',20).value,'約11.0円/kWh');
+ assert.equal(card('fit','fy2026','over10_roof',20).value,'9.9円/kWh');
+ assert.equal(card('fit','fy2025_h2','mid10_50',20).value,'---');
+ assert.equal(card('manual','fy2026','under10',20).sub,'/kWh（手動設定）');
+ assert.equal(card('post_fit','fy2026','under10',20).sub,'/kWh（非FIT）');
+});
