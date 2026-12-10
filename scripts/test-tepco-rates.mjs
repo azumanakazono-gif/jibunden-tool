@@ -371,3 +371,23 @@ test('buying retailer search matches brand fragments and phonetic aliases',()=>{
  assert.match(html,/id="utility-company" role="combobox"/);
  assert.match(html,/data\.utilityCompany=read\('utility-company'\)/);
 });
+
+test('the public retailer roster is separate from the verified buy-plan IDs',()=>{
+ const c=vm.createContext({});
+ for(const file of ['retailer-master.js','buy-plan-master.js']) {
+   vm.runInContext(readFileSync(new URL('../data/'+file,import.meta.url),'utf8'),c);
+ }
+ const {asOf,rows}=c.JibundenRetailerMaster;
+ assert.equal(asOf,'2026-11-09');
+ assert.equal(rows.length,826);
+ assert.equal(new Set(rows.map(([id])=>id)).size,826);
+ assert.ok(rows.every(([id,name])=>/^K[0-9]{3,4}$/.test(id)&&name&&name!=='欠番'&&name!=='10万kW以下事業者'));
+ assert.equal(rows.find(([id])=>id==='K003')[1],'東京電力エナジーパートナー株式会社');
+ for(const [id,p] of Object.entries(c.JibundenBuyPlanMaster.providers)) {
+   assert.ok(rows.some(([retailerCode])=>id===retailerCode));
+   p.engineIds.forEach(code=>assert.ok(html.includes('value="'+code+'"'),code));
+ }
+ vm.runInContext(html.slice(html.indexOf('const RETAILER_SUGGESTIONS ='),html.indexOf('let activeRetailerSuggestion')),c);
+ assert.ok(c.matchingRetailers('Ｋ００９').includes('九州電力株式会社'));
+ assert.equal(c.matchingRetailers('株式会社Ｌｏｏｏｐ')[0],'株式会社Ｌｏｏｏｐ');
+});

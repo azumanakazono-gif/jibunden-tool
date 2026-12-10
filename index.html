@@ -720,10 +720,11 @@ canvas#mini-chart { height: 220px !important; }
             autocomplete="off" placeholder="例：エネオス、Looop、西部ガス"
             oninput="renderRetailerSuggestions()" onfocus="renderRetailerSuggestions()"
             onkeydown="onRetailerSearchKey(event)" onblur="closeRetailerSuggestions()" onchange="calc()">
-          <div id="utility-company-help" style="font-size:11px;color:var(--muted)">候補にない会社名も、そのまま入力できます。</div>
+          <div id="utility-company-help" style="font-size:11px;color:var(--muted)">広域機関の事業者リストとサービス名から検索。候補にない会社名も直接入力できます。</div>
           <div id="utility-company-suggestions" role="listbox" aria-label="契約電力会社の候補" hidden
             style="border:1px solid var(--border);border-radius:8px;background:white;max-height:200px;overflow:auto"></div>
           <div id="utility-company-search-status" role="status" hidden style="font-size:11px;color:var(--muted)"></div>
+          <div id="utility-plan-master-status" style="font-size:11px;color:var(--muted)"></div>
         </div>
       </div>
       <p style="font-size:11px;color:var(--muted);margin:0 0 10px">供給エリアは設置場所で選択し、契約電力会社は電気料金の明細で確認してください。売電先は売電設定で別に指定できます。</p>
@@ -1849,6 +1850,8 @@ canvas#mini-chart { height: 220px !important; }
 <div class="toast" id="toast"></div>
 
 <script src="data/tepco-rates.js"></script>
+<script src="data/retailer-master.js"></script>
+<script src="data/buy-plan-master.js"></script>
 <script>
 // Chart.js グローバルアニメーション完全無効化
 Chart.defaults.animation = false;
@@ -1967,8 +1970,19 @@ const normalizeRetailer = text => String(text ?? '').normalize('NFKC').toLowerCa
 function matchingRetailers(text) {
   const key = normalizeRetailer(text);
   if (!key) return [];
-  return RETAILER_SUGGESTIONS.filter(pair=>pair.some(value=>normalizeRetailer(value).includes(key)))
-    .map(([name])=>name).slice(0,10);
+  const rows=globalThis.JibundenRetailerMaster?.rows || [];
+  const display=[];
+  const seen=new Set();
+  // Brand aliases are displayed first; company names can also be found in the full roster.
+  const add=name=>{
+    const id=normalizeRetailer(name);
+    if (!seen.has(id)) { seen.add(id); display.push(name); }
+  };
+  RETAILER_SUGGESTIONS.filter(pair=>pair.some(value=>normalizeRetailer(value).includes(key))).forEach(([name])=>add(name));
+  const legalMatches = rows.filter(([code,name])=>normalizeRetailer(name).includes(key)||normalizeRetailer(code)===key);
+  legalMatches.sort((a,b)=>Number(normalizeRetailer(b[1]).startsWith(key))-Number(normalizeRetailer(a[1]).startsWith(key)));
+  legalMatches.forEach(([,name])=>add(name));
+  return display.slice(0,10);
 }
 let activeRetailerSuggestion=-1;
 
@@ -2045,6 +2059,20 @@ function onRetailerSearchKey(event) {
   const active=items[activeRetailerSuggestion];
   document.getElementById('utility-company').setAttribute('aria-activedescendant',active.id);
   active.scrollIntoView?.({block:'nearest'});
+}
+
+function updateBuyPlanMasterStatus() {
+  const out=document.getElementById('utility-plan-master-status');
+  const name=normalizeRetailer(document.getElementById('utility-company').value);
+  if (!name) { out.textContent=''; return; }
+  const rows=globalThis.JibundenRetailerMaster?.rows || [];
+  const providers=globalThis.JibundenBuyPlanMaster?.providers || {};
+  const key=rows.find(([,n])=>normalizeRetailer(n)===name)?.[0] ||
+    (/^(?:東京電力(?:ep|えなじーぱーとなー)?|東電(?:ep)?|tepco)$/.test(name)?'K003':
+      /^(?:九州電力|九電|kyuden)$/.test(name)?'K009':'');
+  const plan=providers[key];
+  out.textContent=plan ? plan.name+'：対応する買電プランを下の欄で選択できます。'
+    : 'この契約先の個別料金は自動計算未対応。請求実績、または条件を確認した参考単価を使用してください。';
 }
 
 function postFitPurchase() {
@@ -6805,6 +6833,7 @@ function calcMetrics(c) {
 }
 
 function calc() {
+  updateBuyPlanMasterStatus();
   refreshPostFitPurchaseUI();
   updateRateDefaultLabels();
   const _kpCalc = document.getElementById('kyuden-plan').value;
