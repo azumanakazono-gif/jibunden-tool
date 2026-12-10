@@ -133,6 +133,15 @@ def build(ret, plan, as_at):
             raise ValueError("invalid applicability period")
         if (start and start > as_at) or (end and end < as_at):
             continue
+        # N marks the row for integration; M independently authorizes calculation.
+        # An official reference-only row must never reach a numeric profile.
+        if r["検算状態"] == "公式料金表確認・請求額未検算":
+            if (not re.fullmatch(r"master:[a-z0-9_]{4,80}", plan_id)
+                    or r["供給エリア"] not in REGIONS
+                    or not safe_text(r["プラン名"], 100)):
+                raise ValueError("invalid reference-only plan")
+            official_source(r["公式出典URL"], {"www.au.com", "www.eneos-power.co.jp"})
+            continue
         if plan_id.startswith("master:"):
             if plan_id in profiles:
                 raise ValueError("multiple active versions of profile ID")
