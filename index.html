@@ -2187,6 +2187,11 @@ function applyRetailerTrialTransfer(payload, source='料金表の試算条件') 
   const byId=id=>document.getElementById(id);
   const plan=TRIAL_RATES[data.plan], code=TRIAL_PREFIX+data.plan;
   const both=data.side==='both';
+  const area=byId('grid-region').value;
+  if (area && area!==plan.region) {
+    byId('trial-transfer-status').textContent='反映していません。選択中の供給エリアと試算プランのエリアが異なります。供給エリアを確認してから反映してください。';
+    return '';
+  }
   const current=activeTab==='hypothesis'?hypData:custData;
   const keepUsage=current.hasBill||monthlyInputActive;
   byId('grid-region').value=plan.region;
@@ -2250,9 +2255,10 @@ function setupRetailerTrial() {
   });
   window.addEventListener('message',event=>{
     if(event.origin!==location.origin||event.source!==iframe.contentWindow||event.data?.type!=='jibunden-retailer-apply') return;
+    status.textContent='';
     const message=applyRetailerTrialTransfer(event.data.values);
     if(message) { sources.open=false; title.focus(); }
-    event.source.postMessage({type:'jibunden-retailer-result',message},event.origin);
+    event.source.postMessage({type:'jibunden-retailer-result',message:message||status.textContent},event.origin);
   });
   intro.append(label,hint,applied,sample,sources,status);
   sample.addEventListener('click',()=>applyRetailerTrialTransfer({
