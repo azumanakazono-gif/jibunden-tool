@@ -714,20 +714,33 @@ canvas#mini-chart { height: 220px !important; }
           </select>
         </div>
         <div class="field">
-          <label for="utility-company">契約電力会社（買電先）</label>
-          <input type="text" id="utility-company" list="retail-power-companies" onchange="calc()" placeholder="候補から選択、または新電力名を入力">
-          <datalist id="retail-power-companies">
-              <option value="北海道電力"></option>
-              <option value="東北電力"></option>
-              <option value="東京電力エナジーパートナー"></option>
-              <option value="中部電力ミライズ"></option>
-              <option value="北陸電力"></option>
-              <option value="関西電力"></option>
-              <option value="中国電力"></option>
-              <option value="四国電力"></option>
-              <option value="九州電力"></option>
-              <option value="沖縄電力"></option>
-          </datalist>
+          <label for="utility-company-select">契約電力会社（買電先）</label>
+          <select id="utility-company-select" onchange="onRetailerSelectionChange()">
+              <option value="">選択してください</option>
+              <optgroup label="大手電力会社">
+                <option value="北海道電力">北海道電力</option>
+                <option value="東北電力">東北電力</option>
+                <option value="東京電力エナジーパートナー">東京電力エナジーパートナー</option>
+                <option value="中部電力ミライズ">中部電力ミライズ</option>
+                <option value="北陸電力">北陸電力</option>
+                <option value="関西電力">関西電力</option>
+                <option value="中国電力">中国電力</option>
+                <option value="四国電力">四国電力</option>
+                <option value="九州電力">九州電力</option>
+                <option value="沖縄電力">沖縄電力</option>
+              </optgroup>
+              <optgroup label="新電力">
+                <option value="Looopでんき">Looopでんき</option>
+                <option value="ENEOSでんき">ENEOSでんき</option>
+                <option value="楽天でんき">楽天でんき</option>
+                <option value="オクトパスエナジー">オクトパスエナジー</option>
+              </optgroup>
+              <option value="__other__">その他の電力会社（手入力）</option>
+          </select>
+          <div id="utility-company-input-wrap" hidden>
+            <label for="utility-company" style="margin-top:6px">電気料金の明細に記載の契約先名</label>
+            <input type="text" id="utility-company" onchange="calc()" placeholder="契約電力会社名を入力">
+          </div>
         </div>
       </div>
       <p style="font-size:11px;color:var(--muted);margin:0 0 10px">供給エリアは設置場所で選択し、契約電力会社は電気料金の明細で確認してください。売電先は売電設定で別に指定できます。</p>
@@ -1943,6 +1956,28 @@ const POST_FIT_PURCHASERS = Object.freeze({
 });
 const VALID_GRID_REGIONS = [...Object.keys(POST_FIT_PURCHASERS),'other'];
 const planGridRegion = plan => plan.startsWith('tepco_')?'tepco':plan.startsWith('kyushu_')?'kyushu':'';
+function restoreRetailerSelection(name) {
+  const select = document.getElementById('utility-company-select');
+  const input = document.getElementById('utility-company');
+  const text = String(name ?? '');
+  const isPreset = Array.from(select.options).some(o => o.value !== '__other__' && o.value === text);
+  select.value = !text || isPreset ? text : '__other__';
+  input.value = text;
+  document.getElementById('utility-company-input-wrap').hidden = select.value !== '__other__';
+}
+
+function onRetailerSelectionChange() {
+  const select = document.getElementById('utility-company-select');
+  if (select.value === '__other__') {
+    document.getElementById('utility-company-input-wrap').hidden = false;
+    document.getElementById('utility-company').value = '';
+    document.getElementById('utility-company').focus();
+  } else {
+    restoreRetailerSelection(select.value);
+  }
+  calc();
+}
+
 function postFitPurchase() {
   const read = id => document.getElementById(id)?.value ?? '';
   const selected = read('post-fit-provider');
@@ -4009,7 +4044,7 @@ function loadDataToForm(data) {
   }
   tepcoAdjustmentReviews = {...data.tepcoSettings?.adjustmentReviews};
   updateTepcoPanels();
-  document.getElementById('utility-company').value = data.utilityCompany || '';
+  restoreRetailerSelection(data.utilityCompany);
   document.getElementById('grid-region').value = data.gridRegion;
   const kp = data.kyudenPlan || '';
   showAvgRateSection(kp.startsWith('avg:'));
@@ -7525,7 +7560,7 @@ function clearForm() {
   document.getElementById('lc').value=180;
   document.getElementById('le').checked=false; document.getElementById('lp-manual').value=0; setLoanInputMode('auto'); setLoanMethod('zansai'); toggleLoan();
   document.getElementById('grid-region').value = '';
-  document.getElementById('utility-company').value = '';
+  restoreRetailerSelection('');
   document.getElementById('post-fit-provider').value = 'auto';
   document.getElementById('post-fit-unit').value = '';
   salePriceEdited = false; fitPeriodId = 'fy2026'; fitCapacity = 'under10';
