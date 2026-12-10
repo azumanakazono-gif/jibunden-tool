@@ -507,7 +507,11 @@ canvas#mini-chart { height: 220px !important; }
   .retailer-trial-blocked #unit-price-compare-card { display:none!important }
   .retailer-trial-box { margin:6px 0 10px;padding:9px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#713f12;font-size:12px }
   .retailer-trial-box input { width:6em }
+  .retailer-trial .power-identity-grid { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .retailer-trial .power-identity-grid > * { min-width:0; }
+  .retailer-trial #trial-intro { margin:0; }
   .trial-source-panel { margin:10px 0 8px; }
+  .trial-source-panel iframe { width:100%; display:block; border:0; border-radius:8px; margin-top:8px; }
   .trial-source-panel > summary {
     display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px;
     padding:10px 12px; border:2px solid #14532d; border-radius:9px;
@@ -767,7 +771,7 @@ canvas#mini-chart { height: 220px !important; }
 
     <div class="section-card">
       <div class="section-title">⚡ 現在の電気使用状況</div>
-      <div class="grid2" style="margin-bottom:6px;align-items:start">
+      <div class="grid2 power-identity-grid" style="margin-bottom:6px;align-items:start">
         <div class="field">
           <label for="grid-region">送配電事業者（供給エリア）</label>
           <select id="grid-region" required aria-describedby="power-required-warning" onchange="calc()">
@@ -785,7 +789,7 @@ canvas#mini-chart { height: 220px !important; }
               <option value="other">その他・上記以外</option>
           </select>
         </div>
-        <div class="field">
+        <div class="field" id="utility-company-field">
           <label for="utility-company">契約電力会社（買電先）</label>
           <input type="text" id="utility-company" required role="combobox" aria-autocomplete="list"
             aria-controls="utility-company-suggestions" aria-expanded="false" aria-describedby="utility-company-help power-required-warning"
@@ -2364,7 +2368,7 @@ function setupRetailerTrial() {
   title.innerHTML='<span><span class="trial-source-title">公式料金表へのリンク・試算の前提</span><span class="trial-source-help">料金条件を設定し、導入前・導入後の試算に反映</span></span>';
   const iframe=document.createElement('iframe');
   iframe.title='新電力の料金試算と公式出典';
-  iframe.style.cssText='display:block;width:100%;height:min(75vh,740px);border:0;margin-top:8px';
+  iframe.style.height='min(75vh,740px)';
   const status=document.createElement('div');
   status.id='trial-transfer-status';
   status.setAttribute('role','status');
@@ -2374,6 +2378,11 @@ function setupRetailerTrial() {
   });
   window.addEventListener('message',event=>{
     if(event.origin!==location.origin||event.source!==iframe.contentWindow) return;
+    if(event.data?.type==='jibunden-retailer-frame-height') {
+      const h=event.data.height;
+      if(sources.open&&Number.isInteger(h)&&h>=140&&h<=3600) iframe.style.height=h+'px';
+      return;
+    }
     if(event.data?.type==='jibunden-retailer-fallback') {
       const action=event.data.action;
       if(action!=='company'&&action!=='bill') return;
@@ -2395,7 +2404,7 @@ function setupRetailerTrial() {
   sample.addEventListener('click',()=>applyRetailerTrialTransfer({
     plan:'au_kyushu',side:'both',amps:30,kwh:300,fuel:null,levy:4.18,island:null
   },'固定サンプル'));
-  document.getElementById('utility-plan-master-status').before(intro);
+  document.getElementById('utility-company-field').before(intro);
   for (const [side,caption] of [['pre','導入前'],['post','導入後']]) {
     const field=document.createElement('fieldset');
     field.className='retailer-trial-box';
