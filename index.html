@@ -4094,7 +4094,8 @@ function _rebuildPkgOptions(selId, table, labelFn) {
       return (na[0] - nb[0]) || ((na[1] || 0) - (nb[1] || 0));
     })
     .forEach(k => sel.appendChild(new Option(labelFn(k, table[k]), k)));
-  sel.value = cur;
+  if (cur && Object.keys(quotePackageFields).some(k => quotePackageFields[k][0] === selId && savedPackageKeys[k] === cur)) selectQuotePackage(sel,cur);
+  else sel.value = cur;
 }
 
 // 取得前の値のまま（未編集）の選択中パッケージのみ新しい値で上書きする
@@ -4104,7 +4105,7 @@ function _refreshSelectedPackages(oldPb, oldPv) {
   if (proposalMode === 'pv_only') {
     const k = $('pkg-select-pv').value, o = oldPv[k], n = PACKAGES_PV[k];
     const extra = parseFloat($('pkg-extra-pv').value) || 0;
-    if (o && n && same('sk', o.sk) && same('ag', o.ag) && same('ck', o.cost + extra)) {
+    if (!savedPackageKeys.pv && o && n && same('sk', o.sk) && same('ag', o.ag) && same('ck', o.cost + extra)) {
       pkgBaseCostPv = n.cost;
       $('sk').value = n.sk; $('ag').value = n.ag; $('ck').value = n.cost + extra;
     }
@@ -4112,7 +4113,7 @@ function _refreshSelectedPackages(oldPb, oldPv) {
   } else {
     const k = $('pkg-select').value, o = oldPb[k], n = PACKAGES[k];
     const extra = parseFloat($('pkg-extra').value) || 0;
-    if (o && n && same('sk', o.sk) && same('bk', o.bk) && same('ag', o.ag) && same('ck', o.cost + extra)) {
+    if (!savedPackageKeys.pb && o && n && same('sk', o.sk) && same('bk', o.bk) && same('ag', o.ag) && same('ck', o.cost + extra)) {
       pkgBaseCost = n.cost;
       $('sk').value = n.sk; $('bk').value = n.bk; $('ag').value = n.ag; $('ck').value = n.cost + extra;
       if (same('bc', o.bc)) $('bc').value = n.bc;
@@ -4121,7 +4122,7 @@ function _refreshSelectedPackages(oldPb, oldPv) {
   }
   const ks = $('pkg-select-so').value, os = oldPv[ks], ns = PACKAGES_PV[ks];
   const extraSo = parseFloat($('pkg-extra-so').value) || 0;
-  if (os && ns && same('sk-so', os.sk) && same('ag-so', os.ag) && same('ck-so', os.cost + extraSo)) {
+  if (!savedPackageKeys.so && os && ns && same('sk-so', os.sk) && same('ag-so', os.ag) && same('ck-so', os.cost + extraSo)) {
     pkgBaseCostSo = ns.cost;
     $('sk-so').value = ns.sk; $('ag-so').value = ns.ag; $('ck-so').value = ns.cost + extraSo;
   }
@@ -4148,6 +4149,7 @@ async function loadPackagesFromSheet() {
     _rebuildPkgOptions('pkg-select', PACKAGES, pbLabel);
     _rebuildPkgOptions('pkg-select-pv', PACKAGES_PV, pvLabel);
     _rebuildPkgOptions('pkg-select-so', PACKAGES_PV, pvLabel);
+    packagePricesCurrent = true;
     _refreshSelectedPackages(oldPb, oldPv);
     calc();
     console.info('[packages] スプレッドシートから取得', {pv_battery: Object.keys(pb).length, pv_only: Object.keys(pv).length});
@@ -4156,6 +4158,98 @@ async function loadPackagesFromSheet() {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// 見積の保存価格と現在のパッケージ価格を別に扱う。
+let packagePricesCurrent = false;
+let savedPackageKeys = {};
+const quotePackageFields = {
+  pb: ['pkg-select','pkg-extra','ck','pkg-cost-summary'],
+  pv: ['pkg-select-pv','pkg-extra-pv','ck','pkg-cost-summary'],
+  so: ['pkg-select-so','pkg-extra-so','ck-so','pkg-cost-summary-so']
+};
+function quoteNumber(raw) {
+  if (raw == null || !['number','string'].includes(typeof raw) || String(raw).trim() === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+function selectQuotePackage(el, key) {
+  if (key && !Array.from(el.options).some(o => o.value === key)) el.add(new Option('保存時のパッケージ（' + key + '）', key));
+  el.value = key;
+}
+function resetQuotePriceLocks() {
+  for (const fields of Object.values(quotePackageFields)) document.getElementById(fields[1]).disabled = false;
+  savedPackageKeys = {};
+}
+function lockQuotePrice(kind,key,amount) {
+  const [select,extra,total] = quotePackageFields[kind];
+  savedPackageKeys[kind] = key;
+  selectQuotePackage(document.getElementById(select),key);
+  document.getElementById(total).value = quoteNumber(amount) ?? '';
+  document.getElementById(extra).disabled = true;
+}
+function unlockQuotePrice(kind) {
+  delete savedPackageKeys[kind];
+  document.getElementById(quotePackageFields[kind][1]).disabled = false;
+}
+function changeQuotePackage(kind) {
+  const old = savedPackageKeys[kind];
+  if (!old) return true;
+  const select = document.getElementById(quotePackageFields[kind][0]);
+  if (select.value && !packagePricesCurrent) {
+    alert('最新の価格表を取得できていません。保存時の見積を維持します。');
+    selectQuotePackage(select,old);
+    return false;
+  }
+  if (!confirm('パッケージを変更して再見積しますか？')) {
+    selectQuotePackage(document.getElementById(quotePackageFields[kind][0]),old);
+    return false;
+  }
+  unlockQuotePrice(kind);
+  return true;
+}
+function currentQuotePackage(kind,key) {
+  const table = kind === 'pb' ? PACKAGES : PACKAGES_PV;
+  return Object.hasOwn(table,key) ? table[key] : null;
+}
+function repriceQuotePackage(kind) {
+  const key = savedPackageKeys[kind], p = currentQuotePackage(kind,key);
+  if (!key || !packagePricesCurrent || !p) return false;
+  const [,extra,total] = quotePackageFields[kind];
+  const next = p.cost + (parseFloat(document.getElementById(extra).value) || 0);
+  if (!confirm('最新の価格表で税込 ' + next + ' 万円として再見積しますか？')) return false;
+  unlockQuotePrice(kind);
+  if (kind === 'pb') pkgBaseCost = p.cost;
+  else if (kind === 'pv') pkgBaseCostPv = p.cost;
+  else pkgBaseCostSo = p.cost;
+  document.getElementById(total).value = next;
+  (kind === 'pb' ? updatePkgSummary : kind === 'pv' ? updatePkgSummaryPv : updatePkgSummarySo)();
+  clearAIComment();
+  calc();
+  autoSaveToCurrent();
+  return true;
+}
+function showLockedQuotePrice(kind) {
+  const key = savedPackageKeys[kind];
+  if (!key) return false;
+  const [,,total,summary] = quotePackageFields[kind];
+  const value = quoteNumber(document.getElementById(total).value);
+  const el = document.getElementById(summary);
+  el.style.display = '';
+  el.textContent = value === null ? '保存時の税込額が未記録です。元の帳票を確認してください。' : '保存時の税込総工事費用：' + value + '万円';
+  if (!RETAILER_TRIAL && packagePricesCurrent && currentQuotePackage(kind,key)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = '最新価格で再見積';
+    button.style.margin = '4px 0 0 8px';
+    button.addEventListener('click', () => repriceQuotePackage(kind));
+    el.appendChild(button);
+  }
+  return true;
+}
+function hasMissingLockedQuotePrice() {
+  const primary = proposalMode === 'pv_only' ? 'pv' : 'pb';
+  return [primary,'so'].some(kind => savedPackageKeys[kind] && quoteNumber(document.getElementById(quotePackageFields[kind][2]).value) === null);
 }
 
 let pkgBaseCost = 300;
@@ -4525,6 +4619,7 @@ if (_aiCommentFormEl) {
 document.getElementById('ai-comment-text')?.addEventListener('input', onAICommentManualEdit);
 
 function onPkgChange() {
+  if (!changeQuotePackage('pb')) return;
   loanAmountEdited = false;
   bcManualEdited = false;
   dcManualEdited = false;
@@ -4549,6 +4644,7 @@ function onPkgChange() {
 }
 
 function onPkgChangePv() {
+  if (!changeQuotePackage('pv')) return;
   loanAmountEdited = false;
   bcManualEdited = false;
   dcManualEdited = false;
@@ -4576,6 +4672,7 @@ function onPkgChangePv() {
 }
 
 function onPkgExtraChangePv() {
+  if (savedPackageKeys.pv) return;
   const extra = parseFloat(document.getElementById('pkg-extra-pv').value) || 0;
   const key = document.getElementById('pkg-select-pv').value;
   if (key && PACKAGES_PV[key]) {
@@ -4587,19 +4684,21 @@ function onPkgExtraChangePv() {
 
 let pkgBaseCostSo = 131;
 function onPkgChangeSo() {
+  if (!changeQuotePackage('so')) return;
   const soVal = document.getElementById('pkg-select-so').value;
   if (soVal && PACKAGES_PV[soVal]) {
     const p = PACKAGES_PV[soVal];
     pkgBaseCostSo = p.cost;
     document.getElementById('sk-so').value = p.sk;
     document.getElementById('ag-so').value = p.ag;
-    document.getElementById('ck-so').value = p.cost;
+    document.getElementById('ck-so').value = p.cost + (parseFloat(document.getElementById('pkg-extra-so').value) || 0);
   }
   updatePkgSummarySo();
   calc();
 }
 
 function onPkgExtraChangeSo() {
+  if (savedPackageKeys.so) return;
   const extra = parseFloat(document.getElementById('pkg-extra-so').value) || 0;
   const key = document.getElementById('pkg-select-so').value;
   if (key && PACKAGES_PV[key]) {
@@ -4610,6 +4709,7 @@ function onPkgExtraChangeSo() {
 }
 
 function updatePkgSummarySo() {
+  if (showLockedQuotePrice('so')) return;
   const key = document.getElementById('pkg-select-so').value;
   const el = document.getElementById('pkg-cost-summary-so');
   if (!el) return;
@@ -4631,6 +4731,7 @@ function updatePkgSummarySo() {
 }
 
 function onPkgExtraChange() {
+  if (savedPackageKeys.pb) return;
   const extra = parseFloat(document.getElementById('pkg-extra').value)||0;
   const key = document.getElementById('pkg-select').value;
   if (key && PACKAGES[key]) {
@@ -4641,6 +4742,7 @@ function onPkgExtraChange() {
 }
 
 function updatePkgSummary() {
+  if (showLockedQuotePrice('pb')) return;
   const key = document.getElementById('pkg-select').value;
   const extra = parseFloat(document.getElementById('pkg-extra').value)||0;
   const el = document.getElementById('pkg-cost-summary');
@@ -4654,6 +4756,7 @@ function updatePkgSummary() {
 }
 
 function updatePkgSummaryPv() {
+  if (showLockedQuotePrice('pv')) return;
   const key = document.getElementById('pkg-select-pv').value;
   const el = document.getElementById('pkg-cost-summary');
   if (!key) {
@@ -4757,7 +4860,7 @@ function saveFormToData(data) {
   data.fm = data.fmSelect === 'custom' ? (data.fmCustom || 'その他') : data.fmSelect;
   data.lsPreset = document.getElementById('ls-preset').value;
   data.ls = document.getElementById('ls').value;
-  TAB_FIELDS.forEach(id => { data[id] = parseFloat(document.getElementById(id).value)||0; });
+  TAB_FIELDS.forEach(id => { data[id] = id === 'ck' ? quoteNumber(document.getElementById(id).value) : (parseFloat(document.getElementById(id).value)||0); });
   data.le = document.getElementById('le').checked;
   data.selectedPlan = selectedPlan;
   saveTariffInputs(data);
@@ -4796,7 +4899,7 @@ function saveFormToData(data) {
   };
   data.systemDesignSolarOnly = {
     sk: parseFloat(document.getElementById('sk-so').value)||0,
-    ck: parseFloat(document.getElementById('ck-so').value)||0,
+    ck: quoteNumber(document.getElementById('ck-so').value),
     ag: parseFloat(document.getElementById('ag-so').value)||0,
     sub: parseFloat(document.getElementById('sub-so').value)||0,
     wy: parseFloat(document.getElementById('wy-so').value)||20,
@@ -4828,7 +4931,8 @@ function autoSaveImmediate() {
   } catch(e) {}
 }
 
-function loadDataToForm(data) {
+function loadDataToForm(data, keepPrice = data.pkgSelect !== undefined || data.pkgSelectPv !== undefined || !!data.systemDesignSolarOnly) {
+  resetQuotePriceLocks();
   data={...data,...tariffFieldsForRestore(data)};
   document.getElementById('grid-region').value=data.gridRegion;
   fillMasterBuyOptions(data);
@@ -4868,7 +4972,8 @@ function loadDataToForm(data) {
   setLoanInputMode(data.loanInputMode || 'auto');
   if (data.selectedPlan) selectPaymentMode(data.selectedPlan);
   document.getElementById('lp-manual').value = data.lpManual || 0;
-  const ps = data.pkgSelect !== undefined ? data.pkgSelect : '7+7';
+  const isPvQuote = data.proposalMode === 'pv_only';
+  const ps = data.pkgSelect ?? (keepPrice ? '' : '7+7');
   document.getElementById('pkg-select').value = ps;
   document.getElementById('pkg-extra').value = data.pkgExtra || 0;
   document.getElementById('pkg-extra-note').value = data.pkgExtraNote || '';
@@ -4880,7 +4985,9 @@ function loadDataToForm(data) {
   autoResizeAIComment();
   updateRealPptxBtnState();
   updateHearingUI(data);
-  if (ps && PACKAGES[ps]) {
+  if (keepPrice && !isPvQuote && data.proposalMode !== 'battery_only' && ps) {
+    lockQuotePrice('pb',ps,data.ck ?? data.systemDesignSolarAndBattery?.ck);
+  } else if (!keepPrice && ps && PACKAGES[ps]) {
     const _pp = PACKAGES[ps];
     pkgBaseCost = _pp.cost;
     const _extra = parseFloat(document.getElementById('pkg-extra').value) || 0;
@@ -4894,7 +5001,7 @@ function loadDataToForm(data) {
   if (!ps) {
     if (data.sk) document.getElementById('sk').value = data.sk;
     if (data.ag) document.getElementById('ag').value = data.ag;
-    if (data.ck) document.getElementById('ck').value = data.ck;
+    if (data.ck != null) document.getElementById('ck').value = data.ck;
   }
   if (data.sub != null) document.getElementById('sub').value = data.sub;
   if (data.wy  != null) document.getElementById('wy').value  = data.wy;
@@ -4916,7 +5023,9 @@ function loadDataToForm(data) {
   document.getElementById('pkg-select-so').value = soKey;
   document.getElementById('pkg-extra-so').value = so.pkgExtraSo || 0;
   document.getElementById('pkg-extra-so-note').value = so.pkgExtraSoNote || '';
-  if (soKey && PACKAGES_PV[soKey]) {
+  if (keepPrice && soKey && data.systemDesignSolarOnly) {
+    lockQuotePrice('so',soKey,so.ck);
+  } else if (soKey && PACKAGES_PV[soKey]) {
     const _ps = PACKAGES_PV[soKey];
     pkgBaseCostSo = _ps.cost;
     document.getElementById('sk-so').value = _ps.sk;
@@ -4954,7 +5063,12 @@ function loadDataToForm(data) {
   if ((data.proposalMode || 'pv_battery') === 'pv_only' && data.pkgSelectPv) {
     document.getElementById('pkg-select-pv').value = data.pkgSelectPv;
     const pvKey = data.pkgSelectPv;
-    if (PACKAGES_PV[pvKey]) {
+    if (keepPrice) {
+      lockQuotePrice('pv',pvKey,data.ck);
+      document.getElementById('pkg-manual-area').style.display = 'none';
+      document.getElementById('pkg-extra-pv-field').style.display = '';
+      document.getElementById('pkg-extra-pv-note-field').style.display = '';
+    } else if (PACKAGES_PV[pvKey]) {
       const p = PACKAGES_PV[pvKey];
       const extra = data.pkgExtraPv || 0;
       pkgBaseCostPv = p.cost;
@@ -7229,6 +7343,7 @@ function selectPaymentMode(type) {
 
 // 導入手段に応じてPPTX出力を振り分ける
 function generatePaymentPPTX() {
+  if (hasMissingLockedQuotePrice()) { alert('保存時の税込額が未記録のため、金額を確認してください。'); return; }
   // 現金・ローン問わず generatePPTX('real') を使用
   // ローン選択時は #le.checked=true のため loan slides が自動的に含まれる
   generatePPTX('real');
@@ -8401,6 +8516,7 @@ function clearForm() {
     return;
   }
   if(!confirm('フォームをリセットしますか？')) return;
+  resetQuotePriceLocks();
   ['cn','ls'].forEach(id=>{ const d={'cn':'○○様○○システム','ls':'日中は共働きで外出多め・夜間使用が中心'}; document.getElementById(id).value=d[id]||''; });
   document.getElementById('fm').value='4人家族（夫婦＋子ども2人）';
   document.getElementById('fm-custom').value='';
@@ -8840,6 +8956,7 @@ function syncCustomerToSheet(entry) {
 
 function saveCustomer(paymentPlanOverride = null) {
     if (RETAILER_TRIAL) return null;
+    if (hasMissingLockedQuotePrice()) { alert('保存時の税込額が未記録のため、金額を確認してください。'); return null; }
     if (!ensureCurrentUser(() => saveCustomer(paymentPlanOverride))) return null; // 担当者未設定・ゲストは保存ブロック
     let base = {};
     try {
@@ -9338,6 +9455,7 @@ function renderPptxPerKwh(pres,c,f,badge,fitInfo) {
 
 async function generatePPTX(mode) {
   if (RETAILER_TRIAL) { alert('新電力の試験モードでは提出用PPTXは出力できません。'); return; }
+  if (hasMissingLockedQuotePrice()) { alert('保存時の税込額が未記録のため、金額を確認してください。'); return; }
   const outModel = mode === 'model';
   const outReal  = mode === 'real';
   saveFormToData(activeTab === 'hypothesis' ? hypData : custData);
@@ -10167,8 +10285,18 @@ function setFormData(data) {
   }
   const tariff=tariffFieldsForRestore(data);
   // An older record with missing fields must not inherit values from the previous customer.
-  Object.assign(custData,data,tariff);
-  loadDataToForm(custData);
+  Object.assign(custData,data,tariff,{
+    pkgSelect: data.pkgSelect ?? data.systemDesignSolarAndBattery?.pkgSelect ?? '',
+    pkgSelectPv: data.pkgSelectPv ?? '',
+    pkgExtra: data.pkgExtra ?? data.systemDesignSolarAndBattery?.pkgExtra ?? 0,
+    pkgExtraPv: data.pkgExtraPv ?? 0,
+    pkgExtraNote: data.pkgExtraNote ?? data.systemDesignSolarAndBattery?.pkgExtraNote ?? '',
+    pkgExtraPvNote: data.pkgExtraPvNote ?? '',
+    proposalMode: data.proposalMode ?? 'pv_battery',
+    systemDesignSolarOnly: data.systemDesignSolarOnly ?? null,
+    ck: data.ck ?? data.totalCost ?? data.systemDesignSolarAndBattery?.ck ?? ''
+  });
+  loadDataToForm(custData, true);
   _applyMonthlyData(data.monthly, () => {
     if (custData.tariffCards===tariff.tariffCards && tariff.tariffCards) {
       restoreTariffRatios(tariff);
