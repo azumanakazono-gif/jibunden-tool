@@ -1911,14 +1911,14 @@ canvas#mini-chart { height: 220px !important; }
             </select>
           </div>
         </div>
-        <div class="field"><label for="pptx-subsidy-fit-policy">制度のFIT・FIP条件（PPTX）</label>
+        <div class="field"><label for="pptx-subsidy-fit-policy">この補助金とFIT・FIPでの売電は併用できますか？</label>
           <select id="pptx-subsidy-fit-policy" aria-describedby="pptx-subsidy-fit-note">
-            <option value="unspecified">指定なし（既存どおり）</option>
-            <option value="allowed">制度要領でFIT・FIP可を確認済み</option>
-            <option value="prohibited">FIT・FIP不可</option>
-            <option value="unverified">可否を確認中</option>
+            <option value="unspecified">指定しない（今の売電設定を使う）</option>
+            <option value="allowed">併用できる（公式要領で確認済み）</option>
+            <option value="prohibited">併用できない（FIT・FIPでの売電不可）</option>
+            <option value="unverified">まだ分からない（公式要領を確認中）</option>
           </select>
-          <span id="pptx-subsidy-fit-note" style="font-size:12px">FIT・FIP不可で補助金を載せる場合、売電設定で「非FIT」の確認済み単価か「売電しない」を選びます。</span>
+          <span id="pptx-subsidy-fit-note" style="font-size:12px">FIT・FIPは、国の制度を使った売電のことです。補助金を使う場合は、公式要領で併用できるか確認してください。併用できない場合は、制度で認められる非FIT売電の契約単価を使うか、「売電しない」を選びます。「指定しない」は併用できると確認した意味ではありません。</span>
         </div>
         <details style="margin:8px 0">
           <summary>東京都版の補助金ページに内訳を出す（任意）</summary>
@@ -9320,9 +9320,9 @@ function pptxSubsidyScenario(mode, c) {
 
 function pptxSubsidySaleError(status, fitPolicy, mode, unit) {
   if (status==="none" || !["prohibited","unverified"].includes(fitPolicy)) return "";
-  if (fitPolicy==="unverified") return "この補助制度のFIT・FIP可否が未確認です。公式要領を確認するか、補助金なしで出力してください。";
+  if (fitPolicy==="unverified") return "補助金とFIT・FIPでの売電を併用できるか未確認です。公式要領を確認するか、「補助金なし」で出力してください。";
   if (mode==="none" || (mode==="post_fit" && Number.isFinite(unit) && unit>0)) return "";
-  return "この補助制度はFIT・FIP不可です。売電設定で「非FIT」と契約に基づく単価、または「売電しない（0円）」を選んでください。";
+  return "この補助金はFIT・FIPでの売電と併用できません。制度で認められる場合は「非FIT」と契約に基づく単価を、売電しない場合は「売電しない（0円）」を選んでください。";
 }
 
 function pptxHouseholdFigures(c, m, sellRevenueYen) {
