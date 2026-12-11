@@ -4801,7 +4801,44 @@ function restoreTariffRatios(data) {
   updateBeforeRatioStyleStatus();
   updateRatioStyleStatus();
 }
+const PPTX_OPTION_FIELDS = Object.freeze({
+  layout:'pptx-layout-style', subsidyStatus:'pptx-subsidy-mode', fitPolicy:'pptx-subsidy-fit-policy',
+  programLabel:'pptx-subsidy-label', solarSubsidy:'pptx-subsidy-pv',
+  storageSubsidy:'pptx-subsidy-storage', otherSubsidy:'pptx-subsidy-other',
+});
+
+function normalizePptxOptions(input) {
+  const o=input && typeof input==='object' && !Array.isArray(input) ? input : {};
+  const pick=(value,list,fallback)=>list.includes(value)?value:fallback;
+  const amount=value=>{
+    if (typeof value!=='string' && typeof value!=='number') return '';
+    const text=String(value).trim();
+    return text!=='' && /^[0-9]+(?:\.[0-9]+)?$/.test(text) && Number.isFinite(Number(text)) ? text : '';
+  };
+  return {
+    layout:pick(o.layout,['standard','tokyo'],'standard'),
+    subsidyStatus:pick(o.subsidyStatus,['none','pending','confirmed'],'pending'),
+    fitPolicy:pick(o.fitPolicy,['unspecified','allowed','prohibited','unverified'],'unspecified'),
+    programLabel:typeof o.programLabel==='string'?o.programLabel.trim().slice(0,60):'',
+    solarSubsidy:amount(o.solarSubsidy), storageSubsidy:amount(o.storageSubsidy), otherSubsidy:amount(o.otherSubsidy),
+  };
+}
+
+function readPptxOptions() {
+  return normalizePptxOptions(Object.fromEntries(Object.entries(PPTX_OPTION_FIELDS)
+    .map(([key,id])=>[key,document.getElementById(id)?.value])));
+}
+
+function writePptxOptions(input) {
+  const o=normalizePptxOptions(input);
+  for(const [key,id] of Object.entries(PPTX_OPTION_FIELDS)){
+    const el=document.getElementById(id);
+    if(el) el.value=o[key];
+  }
+}
+
 function saveFormToData(data) {
+  data.pptxOptions=readPptxOptions();
   data.cn = document.getElementById('cn').value;
   data.fmSelect = document.getElementById('fm').value;
   data.fmCustom = document.getElementById('fm-custom').value;
@@ -4880,6 +4917,7 @@ function autoSaveImmediate() {
 }
 
 function loadDataToForm(data) {
+  writePptxOptions(data.pptxOptions);
   data={...data,...tariffFieldsForRestore(data)};
   document.getElementById('grid-region').value=data.gridRegion;
   fillMasterBuyOptions(data);
@@ -8426,6 +8464,8 @@ function saveFormAsDefault() {
   if (!confirm('現在の入力内容・設定を初期値として保存しますか？\n（以後「フォームをリセット」でこの内容に戻ります）')) return;
   const d = {};
   saveFormToData(d);
+  // 新規案件の既定値には見込み額や交付確定を引き継がない。
+  d.pptxOptions=normalizePptxOptions({layout:d.pptxOptions.layout});
   try { localStorage.setItem(FORM_DEFAULT_KEY, JSON.stringify(d)); } catch(e) { alert('初期値の保存に失敗しました'); return; }
   _updateFormDefaultBtn();
   alert('現在の内容を初期値として保存しました');
@@ -8452,6 +8492,7 @@ function clearForm() {
     return;
   }
   if(!confirm('フォームをリセットしますか？')) return;
+  writePptxOptions();
   ['cn','ls'].forEach(id=>{ const d={'cn':'○○様○○システム','ls':'日中は共働きで外出多め・夜間使用が中心'}; document.getElementById(id).value=d[id]||''; });
   document.getElementById('fm').value='4人家族（夫婦＋子ども2人）';
   document.getElementById('fm-custom').value='';
@@ -9434,17 +9475,18 @@ async function generatePPTX(mode) {
   }
   const hRaw = buildCfg(hypData, 0, 20,true);
   const originalCfg = {...cfg};
-  const layout=document.getElementById("pptx-layout-style")?.value||"standard";
+  const exportOptions=readPptxOptions();
+  const layout=exportOptions.layout;
   const tokyo=outReal && layout==="tokyo";
   let subsidyScenario;
   try {
-    subsidyScenario=pptxSubsidyScenario(document.getElementById("pptx-subsidy-mode")?.value,outModel?hRaw:originalCfg);
+    subsidyScenario=pptxSubsidyScenario(exportOptions.subsidyStatus,outModel?hRaw:originalCfg);
   } catch(e) {
     alert(e.message);
     return;
   }
   const exportSaleUnit = saleMode==="none" ? 0 : Number(document.getElementById("sale-price").value);
-  const saleError=pptxSubsidySaleError(subsidyScenario.status,document.getElementById("pptx-subsidy-fit-policy")?.value,saleMode,exportSaleUnit);
+  const saleError=pptxSubsidySaleError(subsidyScenario.status,exportOptions.fitPolicy,saleMode,exportSaleUnit);
   if(saleError){
     alert(saleError);
     document.getElementById("sale-setting-card")?.scrollIntoView({block:"center"});
@@ -9452,10 +9494,10 @@ async function generatePPTX(mode) {
   }
   const isConfirmed=subsidyScenario.status==="confirmed";
   let tokyoParts=null;
-  const tokyoSubsidyLabel=tokyo?(document.getElementById("pptx-subsidy-label")?.value||"").trim():"";
+  const tokyoSubsidyLabel=tokyo?exportOptions.programLabel:"";
   if(tokyo && subsidyScenario.include){
     try {
-      tokyoParts=tokyoMoneyPart(["pv","storage","other"].map(k=>document.getElementById("pptx-subsidy-"+k)?.value??""),Math.round(subsidyScenario.amount*10000));
+      tokyoParts=tokyoMoneyPart([exportOptions.solarSubsidy,exportOptions.storageSubsidy,exportOptions.otherSubsidy],Math.round(subsidyScenario.amount*10000));
     } catch(e) { alert(e.message);return; }
   }
   if (isConfirmed && !window.confirm("補助金 "+pptxMan(subsidyScenario.amount*10000,2)+" を、交付確定額として記載します。確定通知を確認済みですか？")) return;
@@ -10114,9 +10156,8 @@ async function generatePPTX(mode) {
     } // end if (outReal)
 
     // 履歴保存
-    saveCustomer(originalCfg);
-    if(isConfirmed) document.getElementById("pptx-subsidy-mode").value="pending";
-    if(tokyo) for(const k of ["label","pv","storage","other"]) document.getElementById("pptx-subsidy-"+k).value="";
+    // モデルケースの出力で顧客の案件設定を書き換えない。
+    if(outReal && activeTab!=="hypothesis") saveCustomer(originalCfg);
     renderSidebarHistory();
 
     document.getElementById('progress').classList.remove('show');
@@ -10294,7 +10335,7 @@ function setFormData(data) {
   }
   const tariff=tariffFieldsForRestore(data);
   // An older record with missing fields must not inherit values from the previous customer.
-  Object.assign(custData,data,tariff);
+  Object.assign(custData,data,tariff,{pptxOptions:normalizePptxOptions(data.pptxOptions)});
   loadDataToForm(custData);
   _applyMonthlyData(data.monthly, () => {
     if (custData.tariffCards===tariff.tariffCards && tariff.tariffCards) {

@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const page=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const gas=fs.readFileSync(new URL('../gas/Code.gs',import.meta.url),'utf8');
+const fields={
+  'pptx-layout-style':{value:'tokyo'}, 'pptx-subsidy-mode':{value:'confirmed'},
+  'pptx-subsidy-fit-policy':{value:'prohibited'}, 'pptx-subsidy-label':{value:'年度試験'},
+  'pptx-subsidy-pv':{value:'60.9'}, 'pptx-subsidy-storage':{value:'0'}, 'pptx-subsidy-other':{value:''},
+};
+const ctx=vm.createContext({document:{getElementById:id=>fields[id]??null},_parseJst:()=>0,_toNum:v=>Number(v)||0});
+const part=(a,b)=>{const from=page.indexOf(a);const to=page.indexOf(b,from);assert(from>=0&&to>from);return page.slice(from,to);};
+vm.runInContext(part('const PPTX_OPTION_FIELDS','function saveFormToData')+part('function _cloudRowToEntry','// ローカル履歴＋クラウド履歴'),ctx);
+
+test('cloud json_data roundtrip restores every proposal setting, including explicit zero',()=>{
+  const values=ctx.readPptxOptions();
+  const row={id:'42',json_data:JSON.stringify({id:42,cn:'検証用',pptxOptions:values})};
+  ctx.writePptxOptions();
+  assert.equal(fields['pptx-subsidy-mode'].value,'pending');
+  const record=ctx._cloudRowToEntry(row);
+  ctx.writePptxOptions(record.pptxOptions);
+  assert.equal(fields['pptx-layout-style'].value,'tokyo');
+  assert.equal(fields['pptx-subsidy-mode'].value,'confirmed');
+  assert.equal(fields['pptx-subsidy-fit-policy'].value,'prohibited');
+  assert.equal(fields['pptx-subsidy-label'].value,'年度試験');
+  assert.equal(fields['pptx-subsidy-pv'].value,'60.9');
+  assert.equal(fields['pptx-subsidy-storage'].value,'0');
+  assert.equal(fields['pptx-subsidy-other'].value,'');
+});
+
+test('old and malformed records cannot inherit another customer’s values',()=>{
+  const old=ctx._cloudRowToEntry({id:'43',json_data:'{"cn":"旧案件"}'});
+  ctx.writePptxOptions(old.pptxOptions);
+  assert.equal(fields['pptx-layout-style'].value,'standard');
+  assert.equal(fields['pptx-subsidy-mode'].value,'pending');
+  assert.equal(fields['pptx-subsidy-fit-policy'].value,'unspecified');
+  assert.equal(fields['pptx-subsidy-pv'].value,'');
+  assert.equal(ctx.normalizePptxOptions({solarSubsidy:'-4',subsidyStatus:'other'}).solarSubsidy,'');
+  assert.equal(ctx.normalizePptxOptions({solarSubsidy:'-4',subsidyStatus:'other'}).subsidyStatus,'pending');
+});
+
+test('form and sheet share the settings, while every confirmed output still prompts',()=>{
+  assert.match(page,/function saveFormToData\(data\) \{\s*data\.pptxOptions=readPptxOptions\(\)/);
+  assert.match(page,/function loadDataToForm\(data\) \{\s*writePptxOptions\(data\.pptxOptions\)/);
+  assert.match(page,/Object\.assign\(custData,data,tariff,\{pptxOptions:normalizePptxOptions\(data\.pptxOptions\)\}\)/);
+  assert.match(page,/json_data: JSON\.stringify\(entry\)/);
+  assert.match(gas,/'json_data'/);
+  assert.match(page,/if \(isConfirmed && !window\.confirm/);
+});
