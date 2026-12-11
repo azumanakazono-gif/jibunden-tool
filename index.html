@@ -1925,6 +1925,12 @@ canvas#mini-chart { height: 220px !important; }
         </div>
         <p id="pptx-subsidy-note" style="font-size:12px;margin:3px 0 0">補助金額は入力欄の額を使用します。確認中の額は参考ページにだけ記載します。構成や供給エリアを選んでも補助金は自動適用されません。入力済みの補助金を確定額として使わないときは、入力額を前提としたローンとAIコメントを帳票に掲載しません。</p>
       </fieldset>
+      <details id="pptx-subsidy-reference" class="rate-fallback" style="margin-top:10px">
+        <summary>補助制度の公式情報（八女市ほか）</summary>
+        <p style="font-size:12px">制度の受付状況と、案件の交付確定は別です。制度を参照しても入力済みの補助金額・売電条件は変わりません。</p>
+        <div data-subsidy-content aria-live="polite"></div>
+      </details>
+      <script type="module" src="./data/subsidy-reference.js"></script>
       <!-- アクションエリア（ページ下部） -->
       <div style="display:flex;gap:12px;margin-top:28px;flex-wrap:wrap">
         <button id="real-pptx-btn" onclick="generatePPTX('real')" style="flex:1;min-width:200px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 24px;background:#1d4ed8;color:#fff;font-size:15px;font-weight:700;border:none;border-radius:10px;cursor:pointer;font-family:inherit;box-shadow:0 4px 14px rgba(29,78,216,.3);letter-spacing:.03em">

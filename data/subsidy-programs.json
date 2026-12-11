@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "programs": [
+    {
+      "id": "yame-2026-residential-pv",
+      "jurisdiction": "福岡県八女市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用 自家消費型太陽光発電設備設置補助金",
+      "status": "closed",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": "2026-11-27",
+      "reportDeadline": "2027-02-12",
+      "sourceUrl": "https://www.city.yame.fukuoka.jp/kurashi/hojyokin/hojyosumai/14063.html",
+      "equipment": "市内の住宅の屋根に設置する新規の太陽光発電設備。設備の出力は、パネルとPCSのうち小さい方で10kW未満。",
+      "amountRule": "算定出力は1kW未満を切り捨て。4kW以下は8万円/kW、5kW以上は6万円/kW。対象経費（税抜）が8万円/kW未満の場合は対象経費の1/2が上限。",
+      "conditions": [
+        "新規申請は受付終了。申請・採択済みの案件は交付関係書類と実績報告期限を確認。",
+        "発電量の30％以上を自家消費。家庭全体の使用量に対する割合ではありません。",
+        "交付決定前の契約・発注・着工は対象外。FIT・FIP認定、同じ設備で他の補助金を受ける場合も対象外。",
+        "売電を想定する場合は非FITの契約条件を確認。通常のFIT試算をそのまま使わない。",
+        "交付決定と補助金額の確定は別です。PPTXで「交付確定」を使うのは補助金確定通知を確認した場合。"
+      ]
+    }
+  ]
+}
