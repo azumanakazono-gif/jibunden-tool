@@ -8,10 +8,10 @@ const statuses = {
 export function verifiedSubsidyPrograms(data, today) {
   if (data?.schemaVersion !== 1 || !Array.isArray(data.programs)) return [];
   const rows = data.programs.filter(record => {
-    if (!record || !['open', 'closed', 'upcoming'].includes(record.status)) return false;
+    if (!record || !['open', 'closed', 'upcoming', 'verify'].includes(record.status)) return false;
     if (!['id','title','jurisdiction','fiscalYear','equipment','amountRule'].every(k=>typeof record[k]==='string' && record[k].trim())) return false;
     if (!['allowed','prohibited','unverified'].includes(record.fitPolicy)) return false;
-    if (!day(record.verifiedOn) || record.verifiedOn > today || !day(record.applicationDeadline)) return false;
+    if (!day(record.verifiedOn) || record.verifiedOn > today || (record.applicationDeadline!=null && !day(record.applicationDeadline))) return false;
     if (record.reportDeadline != null && !day(record.reportDeadline)) return false;
     if (!Array.isArray(record.conditions) || record.conditions.length===0 || record.conditions.some(x=>typeof x!=='string'||!x.trim())) return false;
     try {
@@ -23,7 +23,7 @@ export function verifiedSubsidyPrograms(data, today) {
   for (const record of rows) counts.set(record.id, (counts.get(record.id)||0)+1);
   return rows.filter(r=>counts.get(r.id)===1).map(r => {
     const stale = (Date.parse(today)-Date.parse(r.verifiedOn))/86400000>30;
-    const status = r.status==='closed' || r.applicationDeadline<today ? 'closed' : stale ? 'verify' : r.status;
+    const status = r.status==='closed' || (r.applicationDeadline && r.applicationDeadline<today) ? 'closed' : stale ? 'verify' : r.status;
     return {...r, status, displayStatus:statuses[status]};
   });
 }
@@ -78,12 +78,23 @@ function setupSubsidyReference() {
       const records=verifiedSubsidyPrograms(await res.json(),todayJst());
       area.textContent='';
       if(!records.length) add(area,'p','確認済みの制度は未登録です。自治体の公式情報をご確認ください。');
+      const search=add(area,'input');
+      search.type='search';
+      search.placeholder='市町村名・制度名で検索';
+      search.setAttribute('aria-label','市町村名・制度名で検索');
+      const message=add(area,'p','');
+      const listing=add(area,'div');
+      const cards=[];
+      const priorities={open:0,upcoming:1,verify:2,closed:3};
+      records.sort((a,b)=>priorities[a.status]-priorities[b.status] || a.jurisdiction.localeCompare(b.jurisdiction,'ja'));
       for(const r of records){
-        const card=add(area,'details');
+        const card=add(listing,'details');
+        cards.push({card,text:r.jurisdiction+' '+r.title+' '+r.fiscalYear});
         add(card,'summary',r.jurisdiction+'｜'+r.fiscalYear+'｜'+r.displayStatus);
         add(card,'p',r.title+'：'+r.equipment);
-        add(card,'p','申請期限：'+r.applicationDeadline+(r.reportDeadline?' ／ 実績報告：'+r.reportDeadline:''));
+        add(card,'p','申請期限：'+(r.applicationDeadline||'公式案内で要確認')+(r.reportDeadline?' ／ 実績報告・完了期限：'+r.reportDeadline:''));
         add(card,'p','補助額の考え方：'+r.amountRule);
+        add(card,'p','FIT・FIPとの併用：'+({allowed:'可（公式要領で確認済み）',prohibited:'不可',unverified:'要確認'}[r.fitPolicy]));
         const items=add(card,'ul');
         r.conditions.forEach(c=>add(items,'li',c));
         const link=add(card,'a','公式資料（確認日：'+r.verifiedOn+'）');
@@ -178,6 +189,19 @@ function setupSubsidyReference() {
         });
         refresh();
       }
+      const filter=()=>{
+        const query=search.value.trim().normalize('NFKC').toLowerCase().split(/\s+/);
+        let count=0;
+        cards.forEach(({card,text})=>{
+          const visible=query.every(term=>text.normalize('NFKC').toLowerCase().includes(term));
+          card.hidden=!visible;
+          if(visible) count++;
+        });
+        message.textContent=count?count+'件の制度情報。受付・対象の最新状況は公式資料をご確認ください。':
+          '条件に合う掲載はありません。制度がないという意味ではありません。自治体の公式情報をご確認ください。';
+      };
+      search.addEventListener('input',filter);
+      filter();
       loaded=true;
     } catch {
       area.textContent='制度一覧を確認できません。ページを開き直すか、自治体の公式情報をご確認ください。補助金額や試算結果は変更されていません。';

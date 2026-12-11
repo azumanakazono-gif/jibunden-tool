@@ -48,3 +48,14 @@ test('Yame R8 estimate matches the three examples in the official handbook',()=>
   assert.equal(subsidyEstimate(p,8,5,0),null);
   assert.equal(subsidyEstimate({...p,estimateRule:'other'},8,5,1000000),null);
 });
+
+test('Fukuoka catalog includes vetted official entries and never enables unconfirmed availability',()=>{
+  const entries=check(data.programs);
+  assert.equal(entries.length,24);
+  assert.equal(new Set(entries.map(p=>p.id)).size,24);
+  assert(entries.every(p=>p.sourceUrl.startsWith('https://') && p.verifiedOn==='2026-12-11'));
+  assert(entries.some(p=>p.jurisdiction==='福岡県福岡市' && p.status==='open'));
+  assert(entries.some(p=>p.jurisdiction==='福岡県筑前町' && p.applicationDeadline===null && p.status==='verify'));
+  assert(entries.filter(p=>p.status==='verify').every(p=>subsidyProposalSelection(p)===null));
+  assert.equal(check([{...record,applicationDeadline:'未公表'}]).length,0);
+});
