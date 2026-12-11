@@ -1921,10 +1921,13 @@ canvas#mini-chart { height: 220px !important; }
           </select>
           <span id="pptx-subsidy-fit-note" style="font-size:12px">FIT・FIPは、国の制度を使った売電のことです。補助金を使う場合は、公式要領で併用できるか確認してください。併用できない場合は、制度で認められる非FIT売電の契約単価を使うか、「売電しない」を選びます。「指定しない」は併用できると確認した意味ではありません。</span>
         </div>
+        <div class="field" style="max-width:480px"><label for="pptx-subsidy-label">補助制度名</label>
+          <input id="pptx-subsidy-label" type="text" maxlength="60" placeholder="下の公式情報から選択、または手入力">
+          <span id="pptx-subsidy-selected-status" role="status" style="font-size:12px"></span>
+        </div>
         <details style="margin:8px 0">
           <summary>補助金ページに内訳を出す（任意）</summary>
           <p style="margin:8px 0;font-size:12px">入力した内訳は「補助金活用版」で補助金ページを出力するときに表示します。</p>
-          <div class="field" style="max-width:430px"><label for="pptx-subsidy-label">補助制度名</label><input id="pptx-subsidy-label" type="text" maxlength="60" placeholder="公式制度名を入力"></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <div class="field"><label for="pptx-subsidy-pv">太陽光（万円）</label><input id="pptx-subsidy-pv" type="number" min="0" step="any"></div>
             <div class="field"><label for="pptx-subsidy-storage">蓄電池（万円）</label><input id="pptx-subsidy-storage" type="number" min="0" step="any"></div>
@@ -1935,11 +1938,11 @@ canvas#mini-chart { height: 220px !important; }
         <p id="pptx-subsidy-note" style="font-size:12px;margin:3px 0 0">補助金額は入力欄の額を使用します。確認中の額は参考ページにだけ記載します。構成や供給エリアを選んでも補助金は自動適用されません。入力済みの補助金を確定額として使わないときは、入力額を前提としたローンとAIコメントを帳票に掲載しません。</p>
       </fieldset>
       <details id="pptx-subsidy-reference" class="rate-fallback" style="margin-top:10px">
-        <summary>補助制度の公式情報（八女市ほか）</summary>
-        <p style="font-size:12px">制度の受付状況と、案件の交付確定は別です。制度を参照しても入力済みの補助金額・売電条件は変わりません。</p>
+        <summary>補助制度の公式情報</summary>
+        <p style="font-size:12px">公式要領を確認済みの制度を掲載します。「この制度を選ぶ」で上の制度名とFIT・FIPの条件に反映します。受付状況と案件の交付確定は別です。補助金額・売電方式は自動では変わりません。</p>
         <div data-subsidy-content aria-live="polite"></div>
       </details>
-      <script type="module" src="./data/subsidy-reference.js"></script>
+      <script type="module" src="./data/subsidy-reference.js?v=20261211-program"></script>
 
       <!-- AIクロージングコメント（実データ版 最終ページ用） -->
       <div class="field" style="margin-top:24px">
@@ -4837,6 +4840,7 @@ function writePptxOptions(input) {
     const el=document.getElementById(id);
     if(el) el.value=o[key];
   }
+  document.getElementById("pptx-subsidy-reference")?.dispatchEvent?.(new Event("proposal-restored"));
 }
 
 function saveFormToData(data) {

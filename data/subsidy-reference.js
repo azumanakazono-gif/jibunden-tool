@@ -39,6 +39,23 @@ function todayJst() {
   return [fields.year,fields.month,fields.day].join('-');
 }
 
+export function subsidyProposalSelection(record) {
+  if (!record || !['open','closed','upcoming'].includes(record.status)) return null;
+  if (!['allowed','prohibited','unverified'].includes(record.fitPolicy)) return null;
+  const label=[record.jurisdiction,record.fiscalYear,record.title].join('｜');
+  return {label:label.length<=60?label:label.slice(0,59)+'…',fitPolicy:record.fitPolicy};
+}
+
+export function subsidyEstimate(record, pv, pcs, costYen) {
+  if (!subsidyProposalSelection(record) || record.estimateRule!=='yame-residential-pv-r8') return null;
+  if (!Number.isFinite(pv)||!Number.isFinite(pcs)||pv<=0||pcs<=0||!Number.isSafeInteger(costYen)||costYen<=0) return null;
+  const lower=Math.min(pv,pcs), kw=Math.floor(lower);
+  if (lower>=10||kw<1) return {error:'この算定式は、低い方の出力が1kW以上10kW未満の場合に使えます。'};
+  const tier=Math.min(kw,4)*80000+Math.max(kw-4,0)*60000;
+  const capped=costYen<80000*kw;
+  return {kw,yen:capped?Math.min(tier,Math.floor(costYen/2)):tier,capped};
+}
+
 function setupSubsidyReference() {
   const panel=document.getElementById('pptx-subsidy-reference');
   if (!panel) return;
@@ -73,17 +90,93 @@ function setupSubsidyReference() {
         link.href=r.sourceUrl;
         link.target='_blank';
         link.rel='noopener noreferrer';
-        const apply=add(card,'button','この制度のFIT・FIP条件を出力に使う');
+        const selection=subsidyProposalSelection(r);
+        if(!selection) { add(card,'p','受付状況と公式要領を再確認するまで、設定には反映できません。'); continue; }
+        const apply=add(card,'button','この制度を選ぶ');
         apply.type='button';
+        const note=add(card,'p','');
+        note.setAttribute('role','status');
+        const status=document.getElementById('pptx-subsidy-selected-status');
+        const label=document.getElementById('pptx-subsidy-label');
+        const fit=document.getElementById('pptx-subsidy-fit-policy');
+        const mode=document.getElementById('pptx-subsidy-mode');
+        const describe=()=>label.value===selection.label && fit.value===selection.fitPolicy;
         apply.addEventListener('click',()=>{
-          if(r.status==='closed' && !window.confirm('新規受付は終了しています。申請済み案件の出力条件としてだけ使用しますか？')) return;
-          const field=document.getElementById('pptx-subsidy-fit-policy');
-          if (!field) return;
-          field.value=r.fitPolicy;
-          addNote.textContent=r.title+'（'+r.fiscalYear+'）の条件を選びました。補助金額・売電方式は書き換えていません。';
+          if(!label||!fit||!mode) return;
+          if(describe()) { note.textContent='この制度は上の欄に反映済みです。'; return; }
+          if(mode.value==='confirmed' && label.value!==selection.label) {
+            note.textContent='交付確定を選択中です。別の制度へ変更する場合は、先に上の「補助金の扱い」を確認してください。';
+            return;
+          }
+          const replacement=(label.value.trim()&&label.value!==selection.label)||(fit.value!=='unspecified'&&fit.value!==selection.fitPolicy);
+          const checks=[];
+          if(r.status==='closed') checks.push('この制度の新規受付は終了しています。申請済み案件の参照に限ります。');
+          if(replacement) checks.push('入力済みの制度名・FIT・FIP条件を、この制度の内容に置き換えます。');
+          if(checks.length && !window.confirm(checks.join('\n')+' 続けますか？')) return;
+          label.value=selection.label;
+          fit.value=selection.fitPolicy;
+          const message='上の欄に制度名とFIT・FIP条件を反映しました。補助金額・交付状況・売電方式は変えていません。';
+          note.textContent=message;
+          if(status) status.textContent=message;
         });
-        const addNote=add(card,'p','');
-        addNote.setAttribute('role','status');
+        if(r.estimateRule!=='yame-residential-pv-r8') continue;
+        const box=add(card,'fieldset');
+        add(box,'legend','補助金の目安を計算');
+        add(box,'p',r.status==='closed'?'受付終了済み。申請済み案件の確認用で、交付額ではありません。':'公式要領に基づく参考試算です。交付額ではありません。');
+        const number=(title)=>{
+          const caption=add(box,'label',title+' ');
+          const field=add(caption,'input');
+          field.type='number'; field.min='0'; field.step='any'; field.inputMode='decimal';
+          box.append(document.createElement('br'));
+          return field;
+        };
+        const pcs=number('PCSの定格出力合計（kW）');
+        const expense=number('補助対象経費（税抜・万円）');
+        const result=add(box,'p','');
+        result.setAttribute('role','status');
+        const use=add(box,'button','この概算を補助金額に入れる');
+        use.type='button';
+        const context=()=>{
+          if(typeof proposalMode==='undefined'||proposalMode==='battery_only') return null;
+          const suffix=proposalMode==='pv_only'?'-so':'';
+          return {pv:document.getElementById('sk'+suffix),amount:document.getElementById('sub'+suffix),gross:document.getElementById('ck'+suffix)};
+        };
+        const refresh=()=>{
+          const ctx=context(), pv=Number(ctx?.pv?.value), costYen=Math.round(Number(expense.value)*10000);
+          const estimate=subsidyEstimate(r,pv,Number(pcs.value),costYen);
+          const invalidCost=!!(ctx?.gross && Number(ctx.gross.value)>0 && costYen>Number(ctx.gross.value)*10000);
+          use.disabled=!estimate?.yen||invalidCost;
+          const money=estimate?.yen?(estimate.yen/10000).toLocaleString('ja-JP',{maximumFractionDigits:4}):'';
+          result.textContent=!ctx?'太陽光を含む提案を選んでください。':invalidCost?'対象経費が税込総工事費を超えています。入力を確認してください。':
+            estimate?.error??(money?'参考額：'+money+'万円（算定出力 '+estimate.kw+'kW'+(estimate.capped?'、対象経費の1/2を上限に適用':'')+'）':'現在の太陽光容量 '+(pv||'未入力')+' kW。PCS出力と補助対象経費を入力すると計算します。');
+          return use.disabled?null:{ctx,estimate};
+        };
+        [pcs,expense].forEach(field=>field.addEventListener('input',refresh));
+        ['sk','sk-so','ck','ck-so'].forEach(id=>document.getElementById(id)?.addEventListener('input',refresh));
+        card.addEventListener('toggle',refresh);
+        panel.addEventListener('proposal-restored',()=>{ pcs.value=''; expense.value=''; note.textContent=''; if(status) status.textContent=''; refresh(); });
+        use.addEventListener('click',()=>{
+          const current=refresh();
+          if(!current) return;
+          if(!describe()) { note.textContent='先に「この制度を選ぶ」を押して、制度名とFIT・FIP条件を反映してください。';return; }
+          if(mode.value==='confirmed') { note.textContent='交付確定額は概算で上書きしません。確定通知の金額は直接入力してください。';return; }
+          const next=String(current.estimate.yen/10000);
+          const amount=current.ctx.amount;
+          const parts=['pv','storage','other'].map(key=>document.getElementById('pptx-subsidy-'+key));
+          const partTotal=parts.reduce((sum,el)=>sum+Math.round(Number(el?.value||0)*10000),0);
+          if(parts.some(el=>el && el.value!=='') && partTotal!==current.estimate.yen) {
+            note.textContent='入力済みの内訳と概算額が一致しません。上の内訳を見直すか空欄にしてください。';
+            return;
+          }
+          if(Number(amount.value)>0 && Number(amount.value)!==Number(next) && !window.confirm('入力済みの補助金額を参考額 '+next+'万円 に置き換えます。続けますか？')) return;
+          amount.value=next;
+          mode.value='pending';
+          amount.dispatchEvent(new Event('input',{bubbles:true}));
+          const message='補助金額に参考額 '+next+'万円を入力し、「確認中」にしました。金額は直接修正できます。';
+          note.textContent=message;
+          if(status) status.textContent=message;
+        });
+        refresh();
       }
       loaded=true;
     } catch {
