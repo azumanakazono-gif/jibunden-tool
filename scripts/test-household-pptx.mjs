@@ -165,3 +165,12 @@ test('subsidy layout labels are regional-neutral and retain stored option values
   assert.match(page,/補助金の有無・確認状況は「補助金の扱い」で選びます/);
   assert.doesNotMatch(page,/東京都版の補助金ページ/);
 });
+
+test('a switched program cannot export retained subsidy amounts before reviewing that specific proposal mode',()=>{
+  assert.equal(ctx.pptxSubsidyReviewRequired({reviewPv:'required'},'pv_only',true),true);
+  assert.equal(ctx.pptxSubsidyReviewRequired({reviewPv:'required'},'pv_only',false),false);
+  assert.equal(ctx.pptxSubsidyReviewRequired({reviewPv:'required'},'pv_battery',true),false);
+  assert.equal(ctx.pptxSubsidyReviewRequired({reviewCombined:'required'},'battery_only',true),true);
+  assert.equal(ctx.pptxSubsidyReviewRequired({},'pv_only',true),false);
+  assert.match(page,/if\(outReal && pptxSubsidyReviewRequired\(exportOptions,proposalMode,subsidyScenario.include\)\)/);
+});

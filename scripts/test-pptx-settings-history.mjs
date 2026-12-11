@@ -49,3 +49,18 @@ test('form and sheet share the settings, while every confirmed output still prom
   assert.match(gas,/'json_data'/);
   assert.match(page,/if \(isConfirmed && !window\.confirm/);
 });
+
+test('selected program ID and per-mode amount review survive history and reset for old records',()=>{
+  fields['pptx-subsidy-program-id']={value:''};
+  fields['pptx-subsidy-review-pv']={value:''};
+  fields['pptx-subsidy-review-combined']={value:''};
+  const saved={programId:'yame-2026-residential-pv',reviewPv:'required',reviewCombined:''};
+  const entry=ctx._cloudRowToEntry({id:'44',json_data:JSON.stringify({pptxOptions:saved})});
+  ctx.writePptxOptions(entry.pptxOptions);
+  assert.equal(ctx.readPptxOptions().programId,saved.programId);
+  assert.equal(ctx.readPptxOptions().reviewPv,'required');
+  assert.equal(ctx.readPptxOptions().reviewCombined,'');
+  ctx.writePptxOptions();
+  assert.equal(ctx.readPptxOptions().programId,'');
+  assert.equal(ctx.readPptxOptions().reviewPv,'');
+});

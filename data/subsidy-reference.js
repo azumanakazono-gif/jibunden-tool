@@ -60,6 +60,38 @@ function setupSubsidyReference() {
   const panel=document.getElementById('pptx-subsidy-reference');
   if (!panel) return;
   const area=panel.querySelector('[data-subsidy-content]');
+  const el=id=>document.getElementById(id);
+  const programField=el('pptx-subsidy-program-id');
+  const pvFlag=el('pptx-subsidy-review-pv');
+  const combinedFlag=el('pptx-subsidy-review-combined');
+  const warning=el('pptx-subsidy-review-warning');
+  const programLabel=el('pptx-subsidy-label');
+  const active=()=>typeof proposalMode!=='undefined'&&proposalMode==='pv_only'
+    ? {flag:pvFlag,amount:el('sub-so')} : {flag:combinedFlag,amount:el('sub')};
+  const reviewButtons=[['combined',combinedFlag],['pv',pvFlag]].map(([id,flag])=>[el('pptx-subsidy-review-confirm-'+id),flag]);
+  const showReview=()=>{
+    if(warning) warning.hidden=reviewButtons.every(([,flag])=>flag?.value!=='required');
+    reviewButtons.forEach(([btn,flag])=>{if(btn) btn.hidden=flag?.value!=='required';});
+  };
+  const flagCarryover=()=>{
+    if(pvFlag&&Number(el('sub-so')?.value)>0) pvFlag.value='required';
+    if(combinedFlag&&Number(el('sub')?.value)>0) combinedFlag.value='required';
+    showReview();
+  };
+  programLabel?.addEventListener('change',()=>{
+    if (programField) programField.value='';
+    flagCarryover();
+  });
+  panel.addEventListener('proposal-restored',showReview);
+  reviewButtons.forEach(([btn,flag],i)=>btn?.addEventListener('click',()=>{
+    if(!flag||flag.value!=='required') return;
+    const amount=el(i===0?'sub':'sub-so');
+    const man=Number(amount?.value)||0;
+    if(!window.confirm('補助金額 '+man.toLocaleString('ja-JP')+'万円 と記載内訳が、変更後の制度に合っていることを確認しましたか？')) return;
+    flag.value='';
+    showReview();
+  }));
+  showReview();
   let loaded=false;
   let loading=false;
   const add=(parent,tag,label)=>{
@@ -111,10 +143,10 @@ function setupSubsidyReference() {
         const label=document.getElementById('pptx-subsidy-label');
         const fit=document.getElementById('pptx-subsidy-fit-policy');
         const mode=document.getElementById('pptx-subsidy-mode');
-        const describe=()=>label.value===selection.label && fit.value===selection.fitPolicy;
+        const describe=()=>label.value===selection.label && fit.value===selection.fitPolicy && (!programField?.value||programField.value===r.id);
         apply.addEventListener('click',()=>{
           if(!label||!fit||!mode) return;
-          if(describe()) { note.textContent='この制度は上の欄に反映済みです。'; return; }
+          if(describe() && programField?.value===r.id) { note.textContent='この制度は上の欄に反映済みです。'; return; }
           if(mode.value==='confirmed' && label.value!==selection.label) {
             note.textContent='交付確定を選択中です。別の制度へ変更する場合は、先に上の「補助金の扱い」を確認してください。';
             return;
@@ -124,8 +156,11 @@ function setupSubsidyReference() {
           if(r.status==='closed') checks.push('この制度の新規受付は終了しています。申請済み案件の参照に限ります。');
           if(replacement) checks.push('入力済みの制度名・FIT・FIP条件を、この制度の内容に置き換えます。');
           if(checks.length && !window.confirm(checks.join('\n')+' 続けますか？')) return;
+          const changedProgram=label.value.trim()!==selection.label||(programField?.value&&programField.value!==r.id);
           label.value=selection.label;
           fit.value=selection.fitPolicy;
+          if(programField) programField.value=r.id;
+          if(changedProgram) flagCarryover();
           const message='上の欄に制度名とFIT・FIP条件を反映しました。補助金額・交付状況・売電方式は変えていません。';
           note.textContent=message;
           if(status) status.textContent=message;
@@ -182,6 +217,9 @@ function setupSubsidyReference() {
           if(Number(amount.value)>0 && Number(amount.value)!==Number(next) && !window.confirm('入力済みの補助金額を参考額 '+next+'万円 に置き換えます。続けますか？')) return;
           amount.value=next;
           mode.value='pending';
+          const {flag}=active();
+          if(flag) flag.value='';
+          showReview();
           amount.dispatchEvent(new Event('input',{bubbles:true}));
           const message='補助金額に参考額 '+next+'万円を入力し、「確認中」にしました。金額は直接修正できます。';
           note.textContent=message;

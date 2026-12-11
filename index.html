@@ -1924,6 +1924,14 @@ canvas#mini-chart { height: 220px !important; }
         <div class="field" style="max-width:480px"><label for="pptx-subsidy-label">補助制度名</label>
           <input id="pptx-subsidy-label" type="text" maxlength="60" placeholder="下の公式情報から選択、または手入力">
           <span id="pptx-subsidy-selected-status" role="status" style="font-size:12px"></span>
+          <input type="hidden" id="pptx-subsidy-program-id">
+          <input type="hidden" id="pptx-subsidy-review-pv">
+          <input type="hidden" id="pptx-subsidy-review-combined">
+          <div id="pptx-subsidy-review-warning" hidden role="status" style="margin-top:6px">
+            <strong style="color:#991b1b">制度が変わりました。残っている補助金額・内訳を、現在の制度で確認してください。</strong>
+            <button type="button" id="pptx-subsidy-review-confirm-combined" hidden>太陽光＋蓄電池／蓄電池のみの金額を確認した</button>
+            <button type="button" id="pptx-subsidy-review-confirm-pv" hidden>太陽光のみの金額を確認した</button>
+          </div>
         </div>
         <details id="pptx-subsidy-reference" class="rate-fallback" style="margin-top:10px">
           <summary>補助制度の公式情報</summary>
@@ -1942,7 +1950,7 @@ canvas#mini-chart { height: 220px !important; }
         </details>
         <p id="pptx-subsidy-note" style="font-size:12px;margin:3px 0 0">補助金額は入力欄の額を使用します。確認中の額は参考ページにだけ記載します。構成や供給エリアを選んでも補助金は自動適用されません。入力済みの補助金を確定額として使わないときは、入力額を前提としたローンとAIコメントを帳票に掲載しません。</p>
       </fieldset>
-      <script type="module" src="./data/subsidy-reference.js?v=20261211-fukuoka"></script>
+      <script type="module" src="./data/subsidy-reference.js?v=20261211-attribution"></script>
 
       <!-- AIクロージングコメント（実データ版 最終ページ用） -->
       <div class="field" style="margin-top:24px">
@@ -4810,6 +4818,8 @@ const PPTX_OPTION_FIELDS = Object.freeze({
   layout:'pptx-layout-style', subsidyStatus:'pptx-subsidy-mode', fitPolicy:'pptx-subsidy-fit-policy',
   programLabel:'pptx-subsidy-label', solarSubsidy:'pptx-subsidy-pv',
   storageSubsidy:'pptx-subsidy-storage', otherSubsidy:'pptx-subsidy-other',
+  programId:'pptx-subsidy-program-id', reviewPv:'pptx-subsidy-review-pv',
+  reviewCombined:'pptx-subsidy-review-combined',
 });
 
 function normalizePptxOptions(input) {
@@ -4826,6 +4836,9 @@ function normalizePptxOptions(input) {
     fitPolicy:pick(o.fitPolicy,['unspecified','allowed','prohibited','unverified'],'unspecified'),
     programLabel:typeof o.programLabel==='string'?o.programLabel.trim().slice(0,60):'',
     solarSubsidy:amount(o.solarSubsidy), storageSubsidy:amount(o.storageSubsidy), otherSubsidy:amount(o.otherSubsidy),
+    programId:typeof o.programId==='string'&&/^[a-z0-9-]{1,100}$/.test(o.programId)?o.programId:'',
+    reviewPv:o.reviewPv==='required'?'required':'',
+    reviewCombined:o.reviewCombined==='required'?'required':'',
   };
 }
 
@@ -9324,6 +9337,10 @@ function pptxSubsidyScenario(mode, c) {
   return {status,amount,include:amount>0};
 }
 
+function pptxSubsidyReviewRequired(options,mode,includeSubsidy) {
+  return Boolean(includeSubsidy && (mode==='pv_only'?options.reviewPv:options.reviewCombined)==='required');
+}
+
 function pptxSubsidySaleError(status, fitPolicy, mode, unit) {
   if (status==="none" || !["prohibited","unverified"].includes(fitPolicy)) return "";
   if (fitPolicy==="unverified") return "補助金とFIT・FIPでの売電を併用できるか未確認です。公式要領を確認するか、「補助金なし」で出力してください。";
@@ -9489,6 +9506,11 @@ async function generatePPTX(mode) {
     subsidyScenario=pptxSubsidyScenario(exportOptions.subsidyStatus,outModel?hRaw:originalCfg);
   } catch(e) {
     alert(e.message);
+    return;
+  }
+  if(outReal && pptxSubsidyReviewRequired(exportOptions,proposalMode,subsidyScenario.include)){
+    alert("補助制度の変更前の金額・内訳が残っています。現在の制度で金額と内訳を見直し、補助制度名の下で確認してから出力してください。または「補助金なし」を選んでください。");
+    document.getElementById("pptx-subsidy-review-warning")?.scrollIntoView({block:"center"});
     return;
   }
   const exportSaleUnit = saleMode==="none" ? 0 : Number(document.getElementById("sale-price").value);
