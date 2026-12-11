@@ -10,6 +10,7 @@ test('Yame is a closed historical program and is never an automatic amount',()=>
   const [p]=check(data.programs);
   assert.equal(p.id,'yame-2026-residential-pv');
   assert.equal(p.status,'closed');
+  assert.equal(p.fitPolicy,'prohibited');
   assert.equal(p.reportDeadline,'2027-02-12');
   assert(!('subsidyAmount' in p));
   assert.match(p.conditions.join(' '),/非FIT/);

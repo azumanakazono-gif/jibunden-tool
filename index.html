@@ -1331,6 +1331,7 @@ canvas#mini-chart { height: 220px !important; }
             <button class="sm-btn" id="sm-btn-fit" onclick="onSaleModeChange('fit')">FIT買取</button>
             <button class="sm-btn active" id="sm-btn-post_fit" onclick="onSaleModeChange('post_fit')">非FIT</button>
             <button class="sm-btn" id="sm-btn-manual" onclick="onSaleModeChange('manual')">手動入力</button>
+            <button class="sm-btn" id="sm-btn-none" onclick="onSaleModeChange('none')">売電しない（0円）</button>
           </div>
         </div>
         <div id="fit-options" style="margin-bottom:10px">
@@ -1922,6 +1923,15 @@ canvas#mini-chart { height: 220px !important; }
               <option value="confirmed">交付確定（入力額を確定額として表示）</option>
             </select>
           </div>
+        </div>
+        <div class="field"><label for="pptx-subsidy-fit-policy">制度のFIT・FIP条件（PPTX）</label>
+          <select id="pptx-subsidy-fit-policy" aria-describedby="pptx-subsidy-fit-note">
+            <option value="unspecified">指定なし（既存どおり）</option>
+            <option value="allowed">制度要領でFIT・FIP可を確認済み</option>
+            <option value="prohibited">FIT・FIP不可</option>
+            <option value="unverified">可否を確認中</option>
+          </select>
+          <span id="pptx-subsidy-fit-note" style="font-size:12px">FIT・FIP不可で補助金を載せる場合、売電設定で「非FIT」の確認済み単価か「売電しない」を選びます。</span>
         </div>
         <p id="pptx-subsidy-note" style="font-size:12px;margin:3px 0 0">補助金額は入力欄の額を使用します。確認中の額は参考ページにだけ記載します。構成や供給エリアを選んでも補助金は自動適用されません。入力済みの補助金を確定額として使わないときは、入力額を前提としたローンとAIコメントを帳票に掲載しません。</p>
       </fieldset>
@@ -2819,7 +2829,7 @@ function refreshPostFitPurchaseUI() {
   const el = id => document.getElementById(id);
   const panel = el('post-fit-terms');
   if (!panel) return;
-  panel.hidden = saleMode === 'manual';
+  panel.hidden = saleMode === 'manual' || saleMode === 'none';
   const select = el('post-fit-provider'), note = el('post-fit-note'), link = el('post-fit-source');
   el('post-fit-unit-label').hidden = select.value!=='manual';
   const price = postFitPurchase();
@@ -2858,6 +2868,7 @@ function fitAutoPrice() {
   return rate.earlyPrice !== undefined ? rate.earlyPrice : rate.price;
 }
 function getSellPriceForYear(year) {
+  if (saleMode === 'none') return 0;
   if (saleMode !== 'fit') return parseFloat(document.getElementById('sale-price').value) || 0;
   const rate = fitPeriodRate();
   if (!rate) return parseFloat(document.getElementById('sale-price').value) || 0;
@@ -2940,7 +2951,8 @@ function onSalePriceInput() {
 
 function onSaleModeChange(mode) {
   saleMode = mode;
-  ['fit','post_fit','manual'].forEach(m => {
+  document.getElementById('sale-price').disabled = mode === 'none';
+  ['fit','post_fit','manual','none'].forEach(m => {
     document.getElementById('sm-btn-' + m).classList.toggle('active', m === mode);
   });
   const fitOpts = document.getElementById('fit-options');
@@ -2960,7 +2972,8 @@ function onSaleModeChange(mode) {
     document.getElementById('sale-auto-badge').style.display  = 'none';
     document.getElementById('sale-edited-badge').style.display = 'none';
     document.getElementById('sale-reset-btn').style.display   = 'none';
-    noteEl.textContent = '売電単価を直接入力してください';
+    if (mode === 'none') salePriceEdited=false;
+    noteEl.textContent = mode === 'none' ? '売電収入を0円として試算します。' : '売電単価を直接入力してください';
     _updateFitSteppedNote();
     calc();
   }
@@ -3019,6 +3032,7 @@ function fitSlideSaleInfo() {
   const p = FIT_MASTER.find(p => p.id === fitPeriodId) || FIT_MASTER[FIT_MASTER.length - 1];
   const rate = fitPeriodRate();
   const salePVal = parseFloat(document.getElementById('sale-price').value) || 0;
+  if (saleMode === 'none') return { value: '売電なし', sub: '（収入0円）' };
   if (saleMode === 'manual') return { value: `${salePVal}円`, sub: '/kWh（手動設定）' };
   if (saleMode === 'post_fit') return {value: !salePriceEdited && !postFitPurchase() ? '未設定' : `${salePVal}円`, sub: '/kWh（非FIT）'};
   if (!rate) return { value: '---', sub: '/kWh（対象外）' };
@@ -4967,7 +4981,7 @@ function loadDataToForm(data) {
   document.getElementById('fit-period').value = fitPeriodId;
   onFitCapacityChange(fitCapacity);
   onSaleModeChange(saleMode);
-  if (data.salePriceEdited && data.salePrice != null) {
+  if (saleMode !== 'none' && data.salePriceEdited && data.salePrice != null) {
     salePriceEdited = true;
     document.getElementById('sale-price').value = data.salePrice;
     document.getElementById('sale-auto-badge').style.display   = 'none';
@@ -9251,6 +9265,13 @@ function pptxSubsidyScenario(mode, c) {
   return {status,amount,include:amount>0};
 }
 
+function pptxSubsidySaleError(status, fitPolicy, mode, unit) {
+  if (status==="none" || !["prohibited","unverified"].includes(fitPolicy)) return "";
+  if (fitPolicy==="unverified") return "この補助制度のFIT・FIP可否が未確認です。公式要領を確認するか、補助金なしで出力してください。";
+  if (mode==="none" || (mode==="post_fit" && Number.isFinite(unit) && unit>0)) return "";
+  return "この補助制度はFIT・FIP不可です。売電設定で「非FIT」と契約に基づく単価、または「売電しない（0円）」を選んでください。";
+}
+
 function pptxHouseholdFigures(c, m, sellRevenueYen) {
   const gross = Math.round(c.totalConstructionCost);
   const net = Math.round(m.totalCost);
@@ -9410,6 +9431,13 @@ async function generatePPTX(mode) {
     alert(e.message);
     return;
   }
+  const exportSaleUnit = saleMode==="none" ? 0 : Number(document.getElementById("sale-price").value);
+  const saleError=pptxSubsidySaleError(subsidyScenario.status,document.getElementById("pptx-subsidy-fit-policy")?.value,saleMode,exportSaleUnit);
+  if(saleError){
+    alert(saleError);
+    document.getElementById("sale-setting-card")?.scrollIntoView({block:"center"});
+    return;
+  }
   const isConfirmed=subsidyScenario.status==="confirmed";
   if (isConfirmed && !window.confirm("補助金 "+pptxMan(subsidyScenario.amount*10000,2)+" を、交付確定額として記載します。確定通知を確認済みですか？")) return;
   const mainSubsidy=isConfirmed?subsidyScenario.amount:0;
@@ -9423,7 +9451,7 @@ async function generatePPTX(mode) {
   const hM = calcMetrics(hCfg);
 
   // 売電収入（20年分）を costDiff に加算
-  const _ppSaleP = parseFloat(document.getElementById('sale-price').value) || 0;
+  const _ppSaleP = exportSaleUnit || 0;
   const _ppSurplusKwh = proposalMode !== 'battery_only'
     ? Math.max(0, cfg.annualGenerationKWh - cfg.directConsumptionKWh - cfg.batteryConsumptionKWh) : 0;
   const _ppSale20Man = _ppSaleP > 0 ? Math.round(calcSellRevenueTotal(_ppSurplusKwh, cfg.warrantyYears) / 10000) : 0;

@@ -10,6 +10,7 @@ export function verifiedSubsidyPrograms(data, today) {
   const rows = data.programs.filter(record => {
     if (!record || !['open', 'closed', 'upcoming'].includes(record.status)) return false;
     if (!['id','title','jurisdiction','fiscalYear','equipment','amountRule'].every(k=>typeof record[k]==='string' && record[k].trim())) return false;
+    if (!['allowed','prohibited','unverified'].includes(record.fitPolicy)) return false;
     if (!day(record.verifiedOn) || record.verifiedOn > today || !day(record.applicationDeadline)) return false;
     if (record.reportDeadline != null && !day(record.reportDeadline)) return false;
     if (!Array.isArray(record.conditions) || record.conditions.length===0 || record.conditions.some(x=>typeof x!=='string'||!x.trim())) return false;
@@ -72,6 +73,17 @@ function setupSubsidyReference() {
         link.href=r.sourceUrl;
         link.target='_blank';
         link.rel='noopener noreferrer';
+        const apply=add(card,'button','この制度のFIT・FIP条件を出力に使う');
+        apply.type='button';
+        apply.addEventListener('click',()=>{
+          if(r.status==='closed' && !window.confirm('新規受付は終了しています。申請済み案件の出力条件としてだけ使用しますか？')) return;
+          const field=document.getElementById('pptx-subsidy-fit-policy');
+          if (!field) return;
+          field.value=r.fitPolicy;
+          addNote.textContent=r.title+'（'+r.fiscalYear+'）の条件を選びました。補助金額・売電方式は書き換えていません。';
+        });
+        const addNote=add(card,'p','');
+        addNote.setAttribute('role','status');
       }
       loaded=true;
     } catch {

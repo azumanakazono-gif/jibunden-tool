@@ -109,3 +109,15 @@ test('Tokyo layout leads with 54% of household demand and moves equipment after 
   assert(tokyoStart>=0&&equipment>tokyoStart);
   assert(block.indexOf('renderPptxPerKwh')<block.indexOf('renderPptxHouseholdUsage'));
 });
+
+test('restricted subsidies reject FIT, manual and zero/unknown non-FIT; preserve no subsidy and no sale options',()=>{
+  const error=ctx.pptxSubsidySaleError;
+  assert.equal(error('none','prohibited','fit',24),'');
+  assert.match(error('pending','prohibited','fit',24),/FIT・FIP不可/);
+  assert.match(error('confirmed','prohibited','manual',8.5),/非FIT/);
+  assert.match(error('pending','prohibited','post_fit',0),/売電しない/);
+  assert.equal(error('pending','prohibited','post_fit',8.5),'');
+  assert.equal(error('confirmed','prohibited','none',0),'');
+  assert.match(error('pending','unverified','post_fit',8.5),/未確認/);
+  assert.equal(error('pending','allowed','fit',24),'');
+});
