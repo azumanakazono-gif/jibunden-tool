@@ -139,3 +139,12 @@ test('Tokyo board labels the subsidy reference and keeps the main close without 
   assert.match(p.slides[2].lines.join(' '),/補助金を入れない本比較/);
   assert.doesNotMatch(p.slides[2].lines.join(' '),/130.5万円|176万円/);
 });
+
+test('proposal and subsidy choices appear before the closing comment and export button',()=>{
+  const settings=page.indexOf('id="pptx-layout-style"');
+  const official=page.indexOf('id="pptx-subsidy-reference"');
+  const comment=page.indexOf('id="ai-comment-text"');
+  const button=page.indexOf('id="real-pptx-btn"');
+  assert(settings>=0 && settings<official && official<comment && comment<button);
+  assert.equal(page.split('id="pptx-layout-style"').length,2);
+});
