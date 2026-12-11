@@ -103,11 +103,10 @@ test('Tokyo layout leads with 54% of household demand and moves equipment after 
   const p=fakePres();
   ctx.renderPptxHouseholdUsage(p,sample,sm,make(sample,sm),'試算',true);
   assert.match(p.slides[0].lines.join(' '),/家で使う電気のうち 約54％.*年間使用量 12,026 kWh.*太陽光でつくる電気のうち 約98％.*年間発電量 6,625 kWh/);
-  const tokyoStart=page.indexOf('if (tokyo) {',page.indexOf('// ── 実データシミュレーション版'));
-  const equipment=page.indexOf('// ── 実データ B：構成プラン',tokyoStart);
-  const block=page.slice(tokyoStart,equipment);
-  assert(tokyoStart>=0&&equipment>tokyoStart);
-  assert(block.indexOf('renderPptxPerKwh')<block.indexOf('renderPptxHouseholdUsage'));
+  const tokyoStart=page.indexOf('tokyoUnitSlide(presR');
+  const usage=page.indexOf('tokyoUsageSlide(presR');
+  const expense=page.indexOf('tokyoExpenseSlide(presR');
+  assert(tokyoStart>=0&&tokyoStart<usage&&usage<expense);
 });
 
 test('restricted subsidies reject FIT, manual and zero/unknown non-FIT; preserve no subsidy and no sale options',()=>{
@@ -120,4 +119,23 @@ test('restricted subsidies reject FIT, manual and zero/unknown non-FIT; preserve
   assert.equal(error('confirmed','prohibited','none',0),'');
   assert.match(error('pending','unverified','post_fit',8.5),/未確認/);
   assert.equal(error('pending','allowed','fit',24),'');
+});
+
+vm.runInContext(fs.readFileSync(new URL('../data/tokyo-proposal-pptx.js',import.meta.url),'utf8'),ctx);
+test('Tokyo itemization is optional and rejects discordant totals',()=>{
+  assert.equal(ctx.tokyoMoneyPart(['','',''],1379000),null);
+  assert.deepEqual(Array.from(ctx.tokyoMoneyPart(['60.9','77',''],1379000)),[609000,770000,0]);
+  assert.throws(()=>ctx.tokyoMoneyPart(['60.8','77',''],1379000),/内訳合計/);
+  assert.throws(()=>ctx.tokyoMoneyPart(['-1','138.9',''],1379000),/内訳合計/);
+});
+
+test('Tokyo board labels the subsidy reference and keeps the main close without provisional funds',()=>{
+  const f=make(), p=fakePres();
+  ctx.tokyoSubsidySlide(p,c,f,'pending',[600000,645000,0],'検証制度');
+  ctx.tokyoExpenseSlide(p,c,f,'pending');
+  ctx.tokyoSummarySlide(p,c,m,f,false,'検証','試算');
+  assert.match(p.slides[0].lines.join(' '),/参考：補助金.*太陽光 60万円.*蓄電池 64.5万円/);
+  assert.match(p.slides[1].lines.join(' '),/未確定/);
+  assert.match(p.slides[2].lines.join(' '),/補助金を入れない本比較/);
+  assert.doesNotMatch(p.slides[2].lines.join(' '),/130.5万円|176万円/);
 });
