@@ -4,7 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const page=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const start=page.indexOf('function pptxHouseholdFigures');
+const start=page.indexOf('function pptxSubsidyScenario');
 const end=page.indexOf('async function generatePPTX',start);
 assert(start>=0&&end>start);
 const ctx=vm.createContext({
@@ -54,7 +54,7 @@ test('subsidy slide precedes a stacked, editable comparison; omitted at zero',()
   assert.match(pres.slides[0].lines.join(' '),/124.5万円/);
   const chart=pres.slides[1].charts[0];
   assert.deepEqual(JSON.parse(JSON.stringify(chart.series.map(s=>s.values))),[[840,0,0],[0,255,130.5],[0,534,534]]);
-  assert.match(pres.slides[1].lines.join(' '),/補助金なし：約51万円の負担減.*補助金あり：約176万円の負担減/);
+  assert.match(pres.slides[1].lines.join(' '),/補助金なし：約51万円の負担減.*補助金適用時（未確定）：約176万円の負担減/);
 });
 
 test('usage slide labels each share and keeps purchases apart from household total',()=>{
@@ -70,4 +70,42 @@ test('FIT average and post-FIT assumption remain on the unit price slide',()=>{
   ctx.renderPptxPerKwh(pres,c,make(),'試算',{label:'FIT買取10年間の平均',value:'約14.6円/kWh',sub:'1〜4年目：24円/kWh\n5〜10年目：8.3円/kWh',note:'卒FIT後：8.5円/kWh'});
   assert.match(pres.slides[0].lines.join(' '),/FIT買取10年間の平均 約14.6円\/kWh/);
   assert.match(pres.slides[0].lines.join(' '),/卒FIT後：8.5円\/kWh/);
+});
+
+test('old inputs default to pending; none ignores the amount, confirmed needs a valid positive amount',()=>{
+  const cfg={...c,subsidyAmount:137.9};
+  assert.equal(ctx.pptxSubsidyScenario(undefined,cfg).status,'pending');
+  assert.equal(ctx.pptxSubsidyScenario('pending',cfg).amount,137.9);
+  assert.equal(ctx.pptxSubsidyScenario('none',cfg).amount,0);
+  assert.equal(ctx.pptxSubsidyScenario('pending',{...cfg,subsidyAmount:0}).include,false);
+  assert.throws(()=>ctx.pptxSubsidyScenario('confirmed',{...cfg,subsidyAmount:0}),/交付確定/);
+  assert.throws(()=>ctx.pptxSubsidyScenario('confirmed',{...cfg,subsidyAmount:256}),/工事費以下/);
+  assert.equal(ctx.pptxSubsidyScenario('confirmed',cfg).include,true);
+});
+
+test('pending keeps net unit cost out of the main comparison; confirmed labels the approved amount',()=>{
+  const info={label:'FIT',value:'',sub:''};
+  const p=fakePres(), a=fakePres(), n=fakePres();
+  ctx.renderPptxPerKwh(p,c,make(),'試算',info,false);
+  assert.doesNotMatch(p.slides[0].lines.join(' '),/130.5万円/);
+  ctx.renderPptxPerKwh(a,c,make(),'試算',info,true);
+  assert.match(a.slides[0].lines.join(' '),/交付確定額を控除.*130.5万円/);
+  ctx.renderPptxSubsidyComparison(n,c,make(),'none');
+  assert.equal(n.slides.length,0);
+  ctx.renderPptxSubsidyComparison(n,c,make(),'confirmed');
+  assert.match(n.slides[0].lines.join(' '),/交付確定額を差し引いた設備費/);
+  assert.doesNotMatch(n.slides[1].lines.join(' '),/未確定|参考試算/);
+});
+
+test('Tokyo layout leads with 54% of household demand and moves equipment after the two unit and usage slides',()=>{
+  const sample={...c,annualConsumptionKWh:12026,annualGenerationKWh:6625,directConsumptionKWh:4689,batteryConsumptionKWh:1800};
+  const sm={...m,selfKWh:6489};
+  const p=fakePres();
+  ctx.renderPptxHouseholdUsage(p,sample,sm,make(sample,sm),'試算',true);
+  assert.match(p.slides[0].lines.join(' '),/家で使う電気のうち 約54％.*年間使用量 12,026 kWh.*太陽光でつくる電気のうち 約98％.*年間発電量 6,625 kWh/);
+  const tokyoStart=page.indexOf('if (tokyo) {',page.indexOf('// ── 実データシミュレーション版'));
+  const equipment=page.indexOf('// ── 実データ B：構成プラン',tokyoStart);
+  const block=page.slice(tokyoStart,equipment);
+  assert(tokyoStart>=0&&equipment>tokyoStart);
+  assert(block.indexOf('renderPptxPerKwh')<block.indexOf('renderPptxHouseholdUsage'));
 });

@@ -1906,6 +1906,25 @@ canvas#mini-chart { height: 220px !important; }
         </div>
       </div>
 
+      <fieldset style="margin:18px 0 0;padding:12px 14px;border:1px solid var(--border);border-radius:8px">
+        <legend style="font-weight:700">提案書の見せ方（PPTX出力用）</legend>
+        <div style="display:flex;gap:14px;flex-wrap:wrap">
+          <div class="field"><label for="pptx-layout-style">スライド構成</label>
+            <select id="pptx-layout-style">
+              <option value="standard">標準</option>
+              <option value="tokyo">東京都版（社長提案の流れ）</option>
+            </select>
+          </div>
+          <div class="field"><label for="pptx-subsidy-mode">補助金の扱い</label>
+            <select id="pptx-subsidy-mode" aria-describedby="pptx-subsidy-note">
+              <option value="pending">確認中（本比較は補助金なし）</option>
+              <option value="none">補助金なし（資料に掲載しない）</option>
+              <option value="confirmed">交付確定（入力額を確定額として表示）</option>
+            </select>
+          </div>
+        </div>
+        <p id="pptx-subsidy-note" style="font-size:12px;margin:3px 0 0">補助金額は入力欄の額を使用します。確認中の額は参考ページにだけ記載します。構成や供給エリアを選んでも補助金は自動適用されません。入力済みの補助金を確定額として使わないときは、入力額を前提としたローンとAIコメントを帳票に掲載しません。</p>
+      </fieldset>
       <!-- アクションエリア（ページ下部） -->
       <div style="display:flex;gap:12px;margin-top:28px;flex-wrap:wrap">
         <button id="real-pptx-btn" onclick="generatePPTX('real')" style="flex:1;min-width:200px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 24px;background:#1d4ed8;color:#fff;font-size:15px;font-weight:700;border:none;border-radius:10px;cursor:pointer;font-family:inherit;box-shadow:0 4px 14px rgba(29,78,216,.3);letter-spacing:.03em">
@@ -9214,6 +9233,18 @@ function renderPptxUtilityIdentity(sl,data) {
   draw('契約電力会社',retailer,4.80,3.75);
 }
 
+function pptxSubsidyScenario(mode, c) {
+  const status = ["none","pending","confirmed"].includes(mode) ? mode : "pending";
+  const amount = Number(c.subsidyAmount);
+  const gross = c.totalConstructionCost;
+  if (status === "none") return {status,amount:0,include:false};
+  if (!Number.isFinite(amount) || amount < 0 || amount * 10000 > gross)
+    throw new Error("補助金額は0円以上、税込工事費以下で入力してください。");
+  if (status === "confirmed" && amount <= 0)
+    throw new Error("交付確定を選んだ場合は、確認済みの補助金額を入力してください。");
+  return {status,amount,include:amount>0};
+}
+
 function pptxHouseholdFigures(c, m, sellRevenueYen) {
   const gross = Math.round(c.totalConstructionCost);
   const net = Math.round(m.totalCost);
@@ -9257,19 +9288,20 @@ function pptxHouseholdSlide(pres, title, badge) {
   return {slide,box,txt};
 }
 
-function renderPptxHouseholdUsage(pres,c,m,f,badge) {
+function renderPptxHouseholdUsage(pres,c,m,f,badge,tokyo=false) {
   const {box,txt}=pptxHouseholdSlide(pres,"ご家庭で使う電気のうち、自宅の発電でまかなえる割合",badge);
   const cards=[
     ["家で使う電気のうち","自宅の発電でまかなう割合",f.useShare,f.usage,"年間使用量"],
     ["太陽光でつくる電気のうち","ご家庭で使う割合",f.generationShare,f.generation,"年間発電量"],
   ];
   cards.forEach(([top,label,share,total,basis],i)=>{
-    const x=0.4+i*4.66;
-    box(x,1.14,4.52,2.05,i===0?C.paleGreen:C.white,C.lightGreen);
-    txt(top,x+0.16,1.32,4.2,0.27,{align:"center",fontSize:13});
-    txt(share===null?"要確認":"約"+share+"％",x+0.16,1.63,4.2,0.60,{fontSize:30,bold:true,align:"center",color:C.darkGreen});
-    txt(label,x+0.16,2.26,4.2,0.30,{align:"center",fontSize:13,bold:true});
-    txt(fmt(f.self)+" kWh ÷ "+basis+" "+fmt(total)+" kWh",x+0.16,2.66,4.2,0.27,{align:"center",fontSize:10,color:C.gray});
+    const x=tokyo?(i===0?0.4:5.97):0.4+i*4.66;
+    const width=tokyo?(i===0?5.4:3.63):4.52;
+    box(x,1.14,width,2.05,i===0?C.paleGreen:C.white,C.lightGreen);
+    txt(top,x+0.16,1.32,width-0.32,0.27,{align:"center",fontSize:13});
+    txt(share===null?"要確認":"約"+share+"％",x+0.16,1.63,width-0.32,0.60,{fontSize:tokyo?(i===0?37:24):30,bold:true,align:"center",color:C.darkGreen});
+    txt(label,x+0.16,2.26,width-0.32,0.30,{align:"center",fontSize:13,bold:true});
+    txt(fmt(f.self)+" kWh ÷ "+basis+" "+fmt(total)+" kWh",x+0.16,2.66,width-0.32,0.27,{align:"center",fontSize:10,color:C.gray});
   });
   const split="日中に直接使う分 "+fmt(c.directConsumptionKWh)+" kWh"+(c.batteryCapacityKWh>0?" ＋ 蓄電池から使う分 "+fmt(c.batteryConsumptionKWh)+" kWh":"");
   txt(split,0.5,3.33,9,0.33,{align:"center",fontSize:11});
@@ -9278,7 +9310,7 @@ function renderPptxHouseholdUsage(pres,c,m,f,badge) {
   txt("電力会社に支払う電気代（月平均）　現在 "+fmt(c.monthlyElectricBill)+"円 ／ 導入後 約"+fmt(m.remainBill)+"円",0.6,3.99,8.8,0.31,{fontSize:14,bold:true});
   const period=f.electricitySavings===0?"累計の電気代は同額":c.warrantyYears+"年間で約"+pptxMan(Math.abs(f.electricitySavings))+(f.electricitySavings>0?"減":"増");
   txt((monthly===0?"月平均は同額":"月 約"+fmt(Math.abs(monthly))+"円"+(monthly>0?"減":"増"))+" ／ "+period,0.6,4.36,8.8,0.32,{fontSize:13,color:C.midGreen,bold:true});
-  txt("上記は電気代だけの差です。工事費と売電収入は総支出の比較に含めます。",0.6,4.76,8.8,0.26,{fontSize:10,color:C.gray});
+  txt("上記は電気代だけの差です。料金プラン・夜間買電割合などは試算条件をご確認ください。",0.6,4.76,8.8,0.26,{fontSize:10,color:C.gray});
 }
 
 function renderPptxGrossComparison(pres,c,f,badge) {
@@ -9294,36 +9326,39 @@ function renderPptxGrossComparison(pres,c,f,badge) {
   txt((badge==="モデルケース"?"モデルケースによる試算。":"入力条件に基づく試算。")+(c.escalationRate?"電気代は年"+c.escalationRate+"％上昇する想定。":"電気代の上昇は見込んでいません。")+" 概算のため内訳の丸めと合計は一致しない場合があります。",0.43,5.02,9.14,0.24,{fontSize:8.5,color:C.gray});
 }
 
-function renderPptxSubsidyComparison(pres,c,f) {
-  if (!(f.subsidy>0)) return;
+function renderPptxSubsidyComparison(pres,c,f,status="pending") {
+  if (status==="none" || !(f.subsidy>0)) return;
+  const confirmed=status==="confirmed";
+  const badge=confirmed?"交付確定":"参考試算";
+  const scenarioLabel=confirmed?"補助金あり（交付確定）":"補助金適用時（未確定）";
   {
-    const {box,txt}=pptxHouseholdSlide(pres,"補助金を受け取れた場合の設備費","試算");
-    [["税込工事費",f.gross],["入力された補助金（見込み）",f.subsidy],["差引後の設備費の自己負担",f.net]].forEach(([label,yen],i)=>{
+    const {box,txt}=pptxHouseholdSlide(pres,confirmed?"交付確定額を差し引いた設備費":"参考：補助金を受け取れた場合の設備費",badge);
+    [["税込工事費",f.gross],[confirmed?"補助金（交付確定額）":"補助金（見込み額・未確定）",f.subsidy],["差引後の設備費の自己負担",f.net]].forEach(([label,yen],i)=>{
       const y=1.20+i*1.07;
       box(0.45,y,9.1,0.84,i===2?C.paleGreen:C.white,C.lightGray);
       txt(label,0.65,y,6.0,0.84,{fontSize:15,bold:true});
       txt(pptxMan(yen,1),6.7,y,2.6,0.84,{fontSize:22,align:"right",bold:true,color:C.midGreen});
     });
-    txt("補助金は入力額に基づく試算です。対象機器・対象経費・申請時期・交付条件は制度ごとにご確認ください。",0.52,4.68,9,0.50,{fontSize:10,color:C.gray});
+    txt(confirmed?"交付確定として入力した額を使用しています。このツールは補助金の交付可否を判定しません。":"補助金は未確定です。本比較は補助金なしとし、このページは受給できた場合の参考としてご覧ください。",0.52,4.68,9,0.50,{fontSize:10,color:C.gray});
   }
   {
-    const {slide,txt}=pptxHouseholdSlide(pres,c.warrantyYears+"年間の総支出を比べる","試算");
-    const labels=["今のまま買い続ける","導入：補助金なし","導入：補助金あり"];
+    const {slide,txt}=pptxHouseholdSlide(pres,confirmed?c.warrantyYears+"年間の総支出を比べる":"参考："+c.warrantyYears+"年間の総支出（補助金適用時）",badge);
+    const labels=["今のまま買い続ける","導入：補助金なし","導入："+scenarioLabel];
     const netPower=f.electricityAfter-f.sellRevenue, scale=yen=>yen/10000;
     slide.addChart(pres.charts.BAR,[
       {name:"現状の電気代",labels,values:[scale(f.baseline),0,0]},
       {name:"設備費の自己負担",labels,values:[0,scale(f.gross),scale(f.net)]},
       {name:"導入後の電気代（売電差引後）",labels,values:[0,scale(netPower),scale(netPower)]},
     ],{x:0.47,y:1.18,w:8.95,h:3.35,barDir:"bar",barGrouping:"stacked",catAxisOrientation:"maxMin",chartColors:[C.orange,C.midGreen,C.accent],showLegend:true,legendPos:"b",legendFontSize:10,catAxisLabelFontFace:"Meiryo",catAxisLabelFontSize:12,valAxisLabelFontSize:9,valAxisTitle:"万円",showValAxisTitle:true,showValue:false});
-    txt("総支出の目安　現状 約"+pptxMan(f.baseline)+" ／ 補助金なし 約"+pptxMan(f.totalWithout)+" ／ 補助金あり 約"+pptxMan(f.totalWith),0.46,4.62,9.08,0.34,{fontSize:13,bold:true});
-    txt("現状比　補助金なし："+pptxHouseholdDifference(f.savingsWithout)+" ／ 補助金あり："+pptxHouseholdDifference(f.savingsWith),0.46,5.00,9.08,0.28,{fontSize:11,bold:true,color:C.midGreen});
+    txt("総支出の目安　現状 約"+pptxMan(f.baseline)+" ／ 補助金なし 約"+pptxMan(f.totalWithout)+" ／ "+scenarioLabel+" 約"+pptxMan(f.totalWith),0.46,4.62,9.08,0.34,{fontSize:13,bold:true});
+    txt("現状比　補助金なし："+pptxHouseholdDifference(f.savingsWithout)+" ／ "+scenarioLabel+"："+pptxHouseholdDifference(f.savingsWith),0.46,5.00,9.08,0.28,{fontSize:11,bold:true,color:C.midGreen});
   }
 }
 
-function renderPptxPerKwh(pres,c,f,badge,fitInfo) {
+function renderPptxPerKwh(pres,c,f,badge,fitInfo,confirmed=false) {
   const {box,txt}=pptxHouseholdSlide(pres,"ご自宅でつくる電気1kWhあたりの設備費",badge);
   txt(c.warrantyYears+"年間の想定発電量　年間 "+fmt(f.generation)+" kWh × "+c.warrantyYears+"年 ＝ "+fmt(f.generation*c.warrantyYears)+" kWh",0.5,1.17,9,0.47,{fontSize:14,bold:true});
-  const rows=[["補助金なし",f.gross,f.unitWithout],...(f.subsidy>0?[["補助金を受け取れた場合",f.net,f.unitWith]]:[])];
+  const rows=[["補助金なし",f.gross,f.unitWithout],...(confirmed&&f.subsidy>0?[["補助金あり（交付確定額を控除）",f.net,f.unitWith]]:[])];
   rows.forEach(([label,amount,rate],i)=>{
     const y=1.88+i*1.03;
     box(0.45,y,9.1,0.86,i?C.paleGreen:C.white,C.lightGray);
@@ -9358,8 +9393,27 @@ async function generatePPTX(mode) {
     alert('東京電力EPの契約条件と月間使用量を確認してください。確認できるまで提案書は作成しません。');
     return;
   }
+  const hRaw = buildCfg(hypData, 0, 20,true);
+  const originalCfg = {...cfg};
+  const layout=document.getElementById("pptx-layout-style")?.value||"standard";
+  const tokyo=outReal && layout==="tokyo";
+  let subsidyScenario;
+  try {
+    subsidyScenario=pptxSubsidyScenario(document.getElementById("pptx-subsidy-mode")?.value,outModel?hRaw:originalCfg);
+  } catch(e) {
+    alert(e.message);
+    return;
+  }
+  const isConfirmed=subsidyScenario.status==="confirmed";
+  if (isConfirmed && !window.confirm("補助金 "+pptxMan(subsidyScenario.amount*10000,2)+" を、交付確定額として記載します。確定通知を確認済みですか？")) return;
+  const mainSubsidy=isConfirmed?subsidyScenario.amount:0;
+  const unconfirmedInput=outReal && !isConfirmed && Number(originalCfg.subsidyAmount)>0;
+  if(outReal) {
+    cfg.subsidyAmount=mainSubsidy;
+    if(unconfirmedInput) cfg.monthlyLoanPayment=0;
+  }
+  const hCfg={...hRaw,subsidyAmount:outModel?mainSubsidy:0};
   const m = calcMetrics(cfg);
-  const hCfg = buildCfg(hypData, 0, 20,true);
   const hM = calcMetrics(hCfg);
 
   // 売電収入（20年分）を costDiff に加算
@@ -9376,19 +9430,24 @@ async function generatePPTX(mode) {
 
   const figs = pptxHouseholdFigures(cfg,m,_ppSaleP > 0 ? calcSellRevenueTotal(_ppSurplusKwh,cfg.warrantyYears) : 0);
   const figsH = pptxHouseholdFigures(hCfg,hM,_ppSaleP > 0 ? calcSellRevenueTotal(_ppSurplusKwhH,hCfg.warrantyYears) : 0);
-  const selectedCfg=outModel?hCfg:cfg;
-  if (selectedCfg.subsidyAmount*10000 > selectedCfg.totalConstructionCost) {
-    alert('補助金額が税込工事費を超えています。入力額をご確認ください。');
-    return;
-  }
+  const scenarioFigures = (base,revenue) => {
+    const candidate={...base,subsidyAmount:subsidyScenario.amount};
+    return pptxHouseholdFigures(candidate,calcMetrics(candidate),revenue);
+  };
+  const subsidyFigs=subsidyScenario.include
+    ? scenarioFigures(outModel?hCfg:cfg, outModel?figsH.sellRevenue:figs.sellRevenue)
+    : null;
 
   const safeName = n => (n||'お客様').replace(/[\\/:*?"<>|]/g,'_');
   const aiClosingCommentRaw = (document.getElementById('ai-comment-text')?.value || '').trim();
-  const aiClosingComment = aiClosingCommentRaw || 'じぶん電気について、お気軽にご相談ください 🌿';
+  const estimateBasis = "入力した電気料金・使い方に基づく試算で、実際の効果を保証するものではありません。";
+  const aiClosingComment = !unconfirmedInput && aiClosingCommentRaw
+    ? aiClosingCommentRaw+"\n"+estimateBasis
+    : estimateBasis;
 
   // コスト差マイナス時の「スタッフ向け注意文」が未編集のままお客様向け実データ版PPTXに
   // 差し込まれるのを防ぐガード。編集済みでなければ生成を止め、必ず見直しを促す
-  if (outReal && _aiCommentNegative && /^⚠️/.test(aiClosingCommentRaw)) {
+  if (outReal && !unconfirmedInput && _aiCommentNegative && /^⚠️/.test(aiClosingCommentRaw)) {
     alert('⚠️ 20年間のコスト差がマイナスの試算です。\nAIコメント欄がスタッフ向け注意文のままのため、お客様向け提案書は作成できません。\nプラン内容を見直すか、お客様向けの内容に編集してから再度お試しください。');
     return;
   }
@@ -9482,7 +9541,7 @@ async function generatePPTX(mode) {
       sl.addShape(presM.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:"4B5563"},line:{color:"4B5563"}});
       sl.addText("モデルケース",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:9,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
       addBrand(sl,presM);
-      const sc=[{icon:"☀️",title:"太陽光パネル",value:`${hCfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(hCfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔋",title:"蓄電池",value:`${hCfg.batteryCapacityKWh} kWh`,desc:"夜間・曇天時も\n安定して供給",col:C.midGreen},{icon:"🔒",title:"安心保証",value:`${hCfg.warrantyYears}年間`,desc:"全機器まとめて\n長期保証付き",col:C.lightGreen}];
+      const sc=[{icon:"☀️",title:"太陽光パネル",value:`${hCfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(hCfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔋",title:"蓄電池",value:`${hCfg.batteryCapacityKWh} kWh`,desc:"夜間・曇天時も\n安定して供給",col:C.midGreen},{icon:"🔒",title:"安心保証",value:"要確認",desc:"対象・期間は\n機器や契約条件別",col:C.lightGreen}];
       sc.forEach((card,i)=>{
         const x=0.5+i*3.05;
         sl.addShape(presM.ShapeType.rect,{x,y:1.1,w:2.8,h:2.5,fill:{color:C.white},line:{color:C.lightGray},shadow:{type:"outer",blur:8,offset:3,angle:135,color:"000000",opacity:0.1}});
@@ -9549,7 +9608,7 @@ async function generatePPTX(mode) {
       sl.addShape(presM.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:"4B5563"},line:{color:"4B5563"}});
       sl.addText("モデルケース",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:9,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
       addBrand(sl,presM);
-      [{icon:"☀️",title:"太陽光パネル",warranty:`${hCfg.warrantyYears}年保証`,desc:"製品・出力・施工\nすべてカバー"},{icon:"⚡",title:"パワーコンディショナー",warranty:`${hCfg.warrantyYears}年保証`,desc:"変換効率の\n長期維持"},{icon:"🔋",title:"蓄電池",warranty:`${hCfg.warrantyYears}年保証`,desc:"容量保証で\n安心使用"}].forEach((p,i)=>{
+      [{icon:"☀️",title:"太陽光パネル",warranty:"メーカー保証",desc:"対象・期間は\n型式ごとに確認"},{icon:"⚡",title:"パワーコンディショナー",warranty:"メーカー保証",desc:"対象・期間は\n型式ごとに確認"},{icon:"🔋",title:"蓄電池",warranty:"メーカー保証",desc:"対象・期間は\n型式ごとに確認"}].forEach((p,i)=>{
         const x=0.4+i*3.1;
         sl.addShape(presM.ShapeType.rect,{x,y:1.0,w:2.8,h:2.5,fill:{color:C.white},line:{color:C.lightGray},shadow:{type:"outer",blur:8,offset:3,angle:135,color:"000000",opacity:0.1}});
         sl.addText(p.icon,{x,y:1.05,w:2.8,h:0.7,fontSize:26,align:"center",valign:"middle"});
@@ -9559,9 +9618,9 @@ async function generatePPTX(mode) {
         sl.addText(p.desc,{x,y:2.65,w:2.8,h:0.75,fontSize:11,color:C.gray,align:"center",fontFace:"Meiryo"});
       });
       sl.addShape(presM.ShapeType.rect,{x:0.4,y:3.65,w:9.2,h:1.7,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
-      sl.addText([{text:"🏠 停電のときも、じぶん電気が守ってくれます\n",options:{bold:true,fontSize:15,color:C.darkGreen}},{text:"太陽光＋蓄電池があれば、停電中でも電気が使えます。\n冷蔵庫・照明・スマートフォン充電など、大切な日常生活を守ります。",options:{fontSize:13,color:C.charcoal}}],{x:0.8,y:3.7,w:8.5,h:1.55,fontFace:"Meiryo"});
+      sl.addText([{text:"🏠 停電時に使える範囲は事前に確認\n",options:{bold:true,fontSize:15,color:C.darkGreen}},{text:"対応機器・対象回路に限り利用できます。\n使える機器や時間は、定格出力・蓄電池残量などで変わります。",options:{fontSize:13,color:C.charcoal}}],{x:0.8,y:3.7,w:8.5,h:1.55,fontFace:"Meiryo"});
     }
-    renderPptxSubsidyComparison(presM,hCfg,figsH);
+    if (subsidyFigs) renderPptxSubsidyComparison(presM,hCfg,subsidyFigs,subsidyScenario.status);
     setProgress("モデルケース版：まとめスライドを作成中...");
     await new Promise(r=>setTimeout(r,30));
     // ── Slide まとめ（モデルケース版）──
@@ -9575,7 +9634,7 @@ async function generatePPTX(mode) {
       numberedSummaryItems([
         {num:"01",icon:"💡",text:`電力会社の${hCfg.currentUnitPrice.toFixed(1)}円/kWhを、じぶん電気なら約${hM.costPerKWh}円/kWhに`},
         {num:"02",icon:"💰",text:hCfg.warrantyYears+"年間の家計負担（工事費・売電を含む）　"+(figsH.subsidy?"補助金あり：":"補助金なし：")+pptxHouseholdDifference(figsH.subsidy?figsH.savingsWith:figsH.savingsWithout)},
-        {num:"03",icon:"🔒",text:`全機器 ${hCfg.warrantyYears}年間保証で、ずっと安心して使い続けられます`},
+        {num:"03",icon:"🔒",text:"保証の対象と期間は、機器や契約条件ごとにご確認ください"},
         {num:"04",icon:"🏠",text:"停電時もじぶん電気で安心。大切なご家族を守る備えに"},
       ]).forEach((item,i)=>{
         const y=1.05+i*1.0;
@@ -9694,6 +9753,10 @@ async function generatePPTX(mode) {
       sl.addShape(presR.ShapeType.rect,{x:0.4,y:4.1,w:9.2,h:1.15,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
       sl.addText([{text:"現在の平均単価：",options:{color:C.darkGreen}},{text:`${cfg.currentUnitPrice.toFixed(1)}円/kWh`,options:{color:C.darkGreen,bold:true,fontSize:22}},{text:`　　年間消費量：${fmt(cfg.annualConsumptionKWh)} kWh`,options:{color:C.gray,fontSize:14}}],{x:0.4,y:4.1,w:9.2,h:1.15,fontSize:16,fontFace:"Meiryo",align:"center",valign:"middle"});
     }
+    if (tokyo) {
+      renderPptxPerKwh(presR,cfg,figs,"試算",fitPeriodSaleCard(cfg.warrantyYears),isConfirmed);
+      renderPptxHouseholdUsage(presR,cfg,m,figs,"試算",true);
+    }
     // ── 実データ B：構成プラン ──
     {
       const sl=presR.addSlide(); sl.background={color:C.offWhite};
@@ -9703,8 +9766,8 @@ async function generatePPTX(mode) {
       sl.addText("実データ",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:11,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
       addBrand(sl,presR);
       (proposalMode === 'pv_only'
-        ? [{icon:"☀️",title:"太陽光パネル",value:`${cfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(cfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔒",title:"安心保証",value:`${cfg.warrantyYears}年間`,desc:"全機器まとめて\n長期保証付き",col:C.lightGreen}]
-        : [{icon:"☀️",title:"太陽光パネル",value:`${cfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(cfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔋",title:"蓄電池",value:`${cfg.batteryCapacityKWh} kWh`,desc:"夜間・曇天時も\n安定して供給",col:C.midGreen},{icon:"🔒",title:"安心保証",value:`${cfg.warrantyYears}年間`,desc:"全機器まとめて\n長期保証付き",col:C.lightGreen}]
+        ? [{icon:"☀️",title:"太陽光パネル",value:`${cfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(cfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔒",title:"安心保証",value:"要確認",desc:"対象・期間は\n機器や契約条件別",col:C.lightGreen}]
+        : [{icon:"☀️",title:"太陽光パネル",value:`${cfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(cfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔋",title:"蓄電池",value:`${cfg.batteryCapacityKWh} kWh`,desc:"夜間・曇天時も\n安定して供給",col:C.midGreen},{icon:"🔒",title:"安心保証",value:"要確認",desc:"対象・期間は\n機器や契約条件別",col:C.lightGreen}]
       ).forEach((card,i,arr)=>{
         const step = arr.length === 2 ? 3.5 : 3.05;
         const x = (arr.length === 2 ? 1.25 : 0.5) + i*step;
@@ -9718,8 +9781,10 @@ async function generatePPTX(mode) {
       sl.addText([{text:"💰 税込総工事費用（目安）：",options:{bold:true,breakLine:true,color:C.darkGreen,fontSize:14}},{text:`約${pptxMan(figs.gross,1)}`,options:{bold:true,fontSize:28,color:C.darkGreen}},{text:`　（補助金を差し引く前の金額）`,options:{color:C.gray,fontSize:13}}],{x:0.8,y:3.85,w:8.5,h:1.4,fontSize:15,fontFace:"Meiryo",valign:"middle"});
       sl.addText('※ヒアリング情報をもとにした試算です。実際の費用はお見積りにてご確認ください。',{x:0.3,y:5.35,w:8.2,h:0.24,fontSize:8,color:C.gray,fontFace:"Meiryo",italic:true,valign:"middle"});
     }
-    renderPptxPerKwh(presR,cfg,figs,"試算",fitPeriodSaleCard(cfg.warrantyYears));
-    renderPptxHouseholdUsage(presR,cfg,m,figs,"試算");
+    if (!tokyo) {
+      renderPptxPerKwh(presR,cfg,figs,"試算",fitPeriodSaleCard(cfg.warrantyYears),isConfirmed);
+      renderPptxHouseholdUsage(presR,cfg,m,figs,"試算");
+    }
     renderPptxGrossComparison(presR,cfg,figs,"実データ");
 
     // ── Slide 7・8（ローン） ──
@@ -9938,8 +10003,8 @@ async function generatePPTX(mode) {
       sl.addText("実データ",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:11,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
       addBrand(sl,presR);
       (proposalMode === 'pv_only'
-        ? [{icon:"☀️",title:"太陽光パネル",warranty:`${cfg.warrantyYears}年保証`,desc:"製品・出力・施工\nすべてカバー"},{icon:"⚡",title:"パワーコンディショナー",warranty:`${cfg.warrantyYears}年保証`,desc:"変換効率の\n長期維持"}]
-        : [{icon:"☀️",title:"太陽光パネル",warranty:`${cfg.warrantyYears}年保証`,desc:"製品・出力・施工\nすべてカバー"},{icon:"⚡",title:"パワーコンディショナー",warranty:`${cfg.warrantyYears}年保証`,desc:"変換効率の\n長期維持"},{icon:"🔋",title:"蓄電池",warranty:`${cfg.warrantyYears}年保証`,desc:"容量保証で\n安心使用"}]
+        ? [{icon:"☀️",title:"太陽光パネル",warranty:"メーカー保証",desc:"対象・期間は\n型式ごとに確認"},{icon:"⚡",title:"パワーコンディショナー",warranty:"メーカー保証",desc:"対象・期間は\n型式ごとに確認"}]
+        : [{icon:"☀️",title:"太陽光パネル",warranty:"メーカー保証",desc:"対象・期間は\n型式ごとに確認"},{icon:"⚡",title:"パワーコンディショナー",warranty:"メーカー保証",desc:"対象・期間は\n型式ごとに確認"},{icon:"🔋",title:"蓄電池",warranty:"メーカー保証",desc:"対象・期間は\n型式ごとに確認"}]
       ).forEach((p,i,arr)=>{
         const step = arr.length === 2 ? 3.5 : 3.1;
         const x = (arr.length === 2 ? 1.15 : 0.4) + i*step;
@@ -9953,11 +10018,11 @@ async function generatePPTX(mode) {
       sl.addShape(presR.ShapeType.rect,{x:0.4,y:3.65,w:9.2,h:1.7,fill:{color:C.paleGreen},line:{color:C.lightGreen}});
       sl.addText(proposalMode === 'pv_only'
         ? [{text:"☀️ 昼間の電気代を大幅に削減\n",options:{bold:true,fontSize:15,color:C.darkGreen}},{text:"太陽光で発電した電気をそのまま自家消費し、余った分は売電。\n電力会社への依存を減らし、家計を守ります。",options:{fontSize:13,color:C.charcoal}}]
-        : [{text:"🏠 停電のときも、じぶん電気が守ってくれます\n",options:{bold:true,fontSize:15,color:C.darkGreen}},{text:"太陽光＋蓄電池があれば、停電中でも電気が使えます。\n冷蔵庫・照明・スマートフォン充電など、大切な日常生活を守ります。",options:{fontSize:13,color:C.charcoal}}]
+        : [{text:"🏠 停電時に使える範囲は事前に確認\n",options:{bold:true,fontSize:15,color:C.darkGreen}},{text:"対応機器・対象回路に限り利用できます。\n使える機器や時間は、定格出力・蓄電池残量などで変わります。",options:{fontSize:13,color:C.charcoal}}]
       ,{x:0.8,y:3.7,w:8.5,h:1.55,fontFace:"Meiryo"});
     }
 
-    renderPptxSubsidyComparison(presR,cfg,figs);
+    if (subsidyFigs) renderPptxSubsidyComparison(presR,cfg,subsidyFigs,subsidyScenario.status);
     setProgress("実データ版：まとめスライドを作成中...");
     await new Promise(r=>setTimeout(r,30));
     // ── Slide まとめ（実データ版）──
@@ -9971,7 +10036,7 @@ async function generatePPTX(mode) {
       numberedSummaryItems([
         {icon:"☀️",text:figs.useShare===null?"ご家庭の年間使用量と自家消費量は要確認":"ご家庭で使う電気の約"+figs.useShare+"％を、自宅の発電でまかなえる見込み"},
         {icon:"💰",text:cfg.warrantyYears+"年間の家計負担（工事費・売電を含む）　補助金なし："+pptxHouseholdDifference(figs.savingsWithout)},
-        {icon:"📋",hide:!figs.subsidy,text:"補助金 "+pptxMan(figs.subsidy,1)+"を受給できた場合："+pptxHouseholdDifference(figs.savingsWith)},
+        {icon:"📋",hide:!isConfirmed,text:"補助金 "+pptxMan(figs.subsidy,1)+"（交付確定）を反映："+pptxHouseholdDifference(figs.savingsWith)},
         {icon:"🔒",text:"保証の対象・条件と、停電時に使える回路はご契約前にご確認ください"},
       ]).forEach((item,i)=>{
         const y=1.0+i*0.86;
@@ -9989,7 +10054,8 @@ async function generatePPTX(mode) {
     } // end if (outReal)
 
     // 履歴保存
-    saveCustomer(cfg);
+    saveCustomer(originalCfg);
+    if(isConfirmed) document.getElementById("pptx-subsidy-mode").value="pending";
     renderSidebarHistory();
 
     document.getElementById('progress').classList.remove('show');
