@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 1,
+  "programs": [
+    {
+      "id": "yame-2026-residential-pv",
+      "jurisdiction": "福岡県八女市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用 自家消費型太陽光発電設備設置補助金",
+      "status": "closed",
+      "fitPolicy": "prohibited",
+      "estimateRule": "yame-residential-pv-r8",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": "2026-11-27",
+      "reportDeadline": "2027-02-12",
+      "sourceUrl": "https://www.city.yame.fukuoka.jp/kurashi/hojyokin/hojyosumai/14063.html",
+      "equipment": "市内の住宅の屋根に設置する新規の太陽光発電設備。設備の出力は、パネルとPCSのうち小さい方で10kW未満。",
+      "amountRule": "算定出力は1kW未満を切り捨て。最初の4kW分は8万円/kW、5kW目以降の分は6万円/kW。算定出力1kW当たりの対象経費（税抜）が8万円未満の場合は対象経費の1/2が上限。",
+      "conditions": [
+        "新規申請は受付終了。申請・採択済みの案件は交付関係書類と実績報告期限を確認。",
+        "発電量の30％以上を自家消費。家庭全体の使用量に対する割合ではありません。",
+        "交付決定前の契約・発注・着工は対象外。FIT・FIP認定、同じ設備で他の補助金を受ける場合も対象外。",
+        "売電を想定する場合は非FITの契約条件を確認。通常のFIT試算をそのまま使わない。",
+        "交付決定と補助金額の確定は別です。PPTXで「交付確定」を使うのは補助金確定通知を確認した場合。"
+      ]
+    },
+    {
+      "id": "fukuoka-city-energy-2026",
+      "jurisdiction": "福岡県福岡市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用エネルギーシステム導入支援事業",
+      "status": "open",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": "2027-01-29",
+      "sourceUrl": "https://www.city.fukuoka.lg.jp/kankyo/j-suishin/hp/energy-system_reiwa.html",
+      "equipment": "リチウムイオン蓄電システム等",
+      "amountRule": "蓄電池は機器費の1/2。容量9kWh未満15万円、9〜14kWh未満30万円、14kWh以上45万円が上限。",
+      "conditions": [
+        "太陽光単体には補助せず、対象設備の組み合わせ条件を確認。予算到達時は終了。"
+      ]
+    },
+    {
+      "id": "yanagawa-pv-battery-2026",
+      "jurisdiction": "福岡県柳川市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用太陽光発電システム等設置事業補助金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.city.yanagawa.fukuoka.jp/kurashi/gomikankyo/chikyuuonndankataisaku/9829.html",
+      "equipment": "住宅用太陽光・定置式リチウムイオン蓄電池",
+      "amountRule": "太陽光2万円/kW（上限8万円）、蓄電池1万円/kWh（上限4万円）。補助額は千円未満切捨て。",
+      "conditions": [
+        "交付決定前に着工しない。太陽光は系統・受給契約を確認。予算残額は要確認。"
+      ]
+    },
+    {
+      "id": "chikushino-eco-2026",
+      "jurisdiction": "福岡県筑紫野市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用エコエネルギー導入促進事業補助金",
+      "status": "open",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.city.chikushino.fukuoka.jp/soshiki/29/25863.html",
+      "equipment": "住宅用太陽光・蓄電池・燃料電池",
+      "amountRule": "太陽光2.5万円/kW、蓄電池2.5万円/kWh。各上限10万円。",
+      "conditions": [
+        "工事着手前に申請。対象機器、施工業者の要件と予算残額を確認。"
+      ]
+    },
+    {
+      "id": "onojo-renewable-2026",
+      "jurisdiction": "福岡県大野城市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "再生可能エネルギー機器等設置費補助金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": "2027-03-31",
+      "sourceUrl": "https://www.city.onojo.fukuoka.jp/kiji0036246/index.html",
+      "equipment": "太陽光・定置用蓄電池・HEMS・V2H",
+      "amountRule": "太陽光2万円/kW、市内事業者との契約は2.5万円/kW（5kW分まで）。蓄電池は上限8万円。",
+      "conditions": [
+        "工事完了後に申請。機器要件と市の予算執行状況を確認。"
+      ]
+    },
+    {
+      "id": "munakata-self-2026",
+      "jurisdiction": "福岡県宗像市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "太陽光発電設備・蓄電池設備設置補助金（重点対策加速化事業）",
+      "status": "verify",
+      "fitPolicy": "prohibited",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.city.munakata.lg.jp/kiji0038237/",
+      "equipment": "個人設置の自家消費型太陽光・同時導入の家庭用蓄電池",
+      "amountRule": "個人設置の太陽光7万円/kW（4kW分まで）。家庭用蓄電池は税抜対象経費の1/3、1kWh当たり14.1万円・6kWh分までの算定上限。",
+      "conditions": [
+        "FIT・FIP認定は対象外。申請前着手不可。家庭向けと事業者・PPA向けの条件は別。"
+      ]
+    },
+    {
+      "id": "dazaifu-warming-2026",
+      "jurisdiction": "福岡県太宰府市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "地球温暖化対策推進補助金",
+      "status": "open",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.city.dazaifu.lg.jp/soshiki/10/47535.html",
+      "equipment": "住宅用太陽光・蓄電池等",
+      "amountRule": "太陽光2万円/kW、蓄電池2.5万円/kWh。各上限10万円。",
+      "conditions": [
+        "予算到達で終了。太陽光は逆潮流ありで系統連系する設備等の要件を確認。"
+      ]
+    },
+    {
+      "id": "ukiha-himeharu-2026",
+      "jurisdiction": "福岡県うきは市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "脱炭素先行地域づくり事業費補助金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.city.ukiha.fukuoka.jp/kiji0037789/index.html",
+      "equipment": "姫治地区の自家消費型太陽光・蓄電設備等",
+      "amountRule": "地区限定。設備別の補助率・上限は市の公式ページが案内する執行窓口の要領を確認。",
+      "conditions": [
+        "市内全域ではない。交付決定前の契約・発注・着工・支払は原則対象外。"
+      ]
+    },
+    {
+      "id": "kama-pv-2026",
+      "jurisdiction": "福岡県嘉麻市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用太陽光発電システム設置費補助金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.city.kama.lg.jp/soshiki/11/38441.html",
+      "equipment": "住宅用太陽光",
+      "amountRule": "出力に2万円/kWを乗じ、上限8万円。千円未満切捨て。",
+      "conditions": [
+        "事前申請。出力の算定方法、施工者、予算残額を市の案内で確認。"
+      ]
+    },
+    {
+      "id": "asakura-zero-2026",
+      "jurisdiction": "福岡県朝倉市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "ゼロカーボン推進補助金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.city.asakura.lg.jp/soshiki/14/9102.html",
+      "equipment": "住宅用太陽光・蓄電設備・V2H等",
+      "amountRule": "太陽光1万円/kW・蓄電池1万円/kWh、各上限8万円。千円未満切捨て。",
+      "conditions": [
+        "太陽光・蓄電池それぞれの要件、提出時期、最新の受付状況を確認。"
+      ]
+    },
+    {
+      "id": "miyama-zero-2026",
+      "jurisdiction": "福岡県みやま市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "ゼロカーボン推進事業補助金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": "2027-03-23",
+      "sourceUrl": "https://www.city.miyama.lg.jp/s031/hozyokin/010/20260319142950.html",
+      "equipment": "太陽光・蓄電池・パワコン更新等",
+      "amountRule": "太陽光2万円/kW（上限8万円）、蓄電池2万円/kWh（上限10万円）。",
+      "conditions": [
+        "事業完了後に申請。締切は17時必着。予算に達し次第終了。"
+      ]
+    },
+    {
+      "id": "itoshima-owner-2026",
+      "jurisdiction": "福岡県糸島市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用太陽光発電等補助金（自己所有設置）",
+      "status": "closed",
+      "fitPolicy": "prohibited",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": "2026-11-30",
+      "reportDeadline": "2027-02-12",
+      "sourceUrl": "https://www.city.itoshima.lg.jp/s011/010/010/060/zerocarbon_citizen/r8juten.html",
+      "equipment": "住宅用太陽光・対象となる蓄電池",
+      "amountRule": "太陽光は原則7万円/kW（9kW分まで、対象経費による減額あり）。蓄電池は対象経費の1/3、容量・単価上限あり。",
+      "conditions": [
+        "12月1日受付終了告知。FIT・FIP認定は対象外。申請済み案件は実績報告期限を確認。"
+      ]
+    },
+    {
+      "id": "itoshima-lease-2026",
+      "jurisdiction": "福岡県糸島市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用太陽光発電・蓄電池設置補助（リース）",
+      "status": "closed",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.city.itoshima.lg.jp/s011/010/010/060/zerocarbon_citizen/r8.hojo.html",
+      "equipment": "住宅向けの太陽光・蓄電池のリース",
+      "amountRule": "リース事業者向け。自己所有設置の単価を流用せず、リース用の要領を確認。",
+      "conditions": [
+        "市の一覧で12月1日に受付終了。申請者や費用還元の扱いはリース用の別条件。"
+      ]
+    },
+    {
+      "id": "itoshima-create-2026",
+      "jurisdiction": "福岡県糸島市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "創エネルギーのまち・いとしま推進補助金",
+      "status": "closed",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": "2026-10-15",
+      "sourceUrl": "https://www.city.itoshima.lg.jp/s011/010/010/060/zerocarbon_citizen/r8.hojo.html",
+      "equipment": "太陽光を設置済みの住宅の蓄電池等",
+      "amountRule": "住宅用蓄電池1.5万円/kWh、上限10万円。",
+      "conditions": [
+        "10月15日受付終了。交付申請時点で太陽光設置済み等、自己所有設置補助とは別。"
+      ]
+    },
+    {
+      "id": "nakagawa-renovation-2026",
+      "jurisdiction": "福岡県那珂川市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅改修工事費補助金",
+      "status": "open",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "reportDeadline": "2027-03-31",
+      "sourceUrl": "https://www.city.nakagawa.lg.jp/soshiki/16/jutakukaisyukoujihojo.html",
+      "equipment": "既存住宅の改修（太陽光発電設備の設置を含む）",
+      "amountRule": "税抜対象工事費の1/10、上限10万円。千円未満切捨て。",
+      "conditions": [
+        "市内の施工業者で対象工事費10万円以上。着工前申請。3月31日は工事完了・完了届の期限で申請締切とは別。"
+      ]
+    },
+    {
+      "id": "ashiya-pv-2026",
+      "jurisdiction": "福岡県芦屋町",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用太陽光発電システム設置費補助金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": "2027-03-31",
+      "sourceUrl": "https://www.town.ashiya.lg.jp/soshiki/7/27070.html",
+      "equipment": "住宅用太陽光",
+      "amountRule": "公称最大出力2万円/kW、上限8万円。",
+      "conditions": [
+        "設置後申請。余剰電力の受給契約等、町の要件を確認。予算到達で終了。"
+      ]
+    },
+    {
+      "id": "chikuzen-renewable-2026",
+      "jurisdiction": "福岡県筑前町",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用再生可能エネルギー促進助成金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.town.chikuzen.fukuoka.jp/S007/20250624160804.html",
+      "equipment": "住宅用太陽光・定置式リチウムイオン蓄電池",
+      "amountRule": "太陽光2.5万円/kW、蓄電池2.5万円/kWh、各上限10万円。",
+      "conditions": [
+        "蓄電池は太陽光と常時接続。対象設備で国・県の補助を受けていないこと。予算残額と申請手順は窓口確認。"
+      ]
+    },
+    {
+      "id": "ooki-focus-2026",
+      "jurisdiction": "福岡県大木町",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "地域脱炭素移行・再エネ推進重点対策加速化事業補助金（太陽光発電設備等）",
+      "status": "verify",
+      "fitPolicy": "prohibited",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.town.ooki.lg.jp/soshiki/kankyo/kankyo/carbon/hijyou/8051.html",
+      "equipment": "住宅用の自家消費型太陽光と、対象の同時設置蓄電池",
+      "amountRule": "住宅用太陽光7万円/kW（9kW分まで）。蓄電池は対象価格の1/3、15kWh分まで等の要件。",
+      "conditions": [
+        "FIT・FIP認定不可、発電量の30%以上を自家消費。工事着工前に申請・交付決定。"
+      ]
+    },
+    {
+      "id": "ooki-battery-2026",
+      "jurisdiction": "福岡県大木町",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "地球温暖化対策支援補助金（蓄電池・電気自動車等）",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.town.ooki.lg.jp/kankyo/9/8020.html",
+      "equipment": "定置用蓄電システム等",
+      "amountRule": "定置用蓄電池は一律10万円。",
+      "conditions": [
+        "太陽光と常時接続、4kWh以上、製造者保証10年以上。着工前に申請・交付決定。"
+      ]
+    },
+    {
+      "id": "itoda-pv-2026",
+      "jurisdiction": "福岡県糸田町",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用太陽光発電システム設置補助金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.town.itoda.lg.jp/residents/living/households/page_00403.html",
+      "equipment": "住宅用太陽光",
+      "amountRule": "システム最大出力2万円/kW、上限8万円。",
+      "conditions": [
+        "既設・新設の対象条件と当年度の受付・予算残額を町に確認。"
+      ]
+    },
+    {
+      "id": "koge-energy-2026",
+      "jurisdiction": "福岡県上毛町",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅用エネルギーシステム設置費補助金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.town.koge.lg.jp/soshiki/chocho/6/gomi/3248.html",
+      "equipment": "住宅用太陽光・定置式リチウムイオン蓄電池等",
+      "amountRule": "太陽光5万円/kW（上限20万円）、蓄電池3万円/kWh（上限10万円）。",
+      "conditions": [
+        "受付上限・設置基数があるため、着手前に申請時期と予算残額を確認。"
+      ]
+    },
+    {
+      "id": "yoshitomi-eco-2026",
+      "jurisdiction": "福岡県吉富町",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "よしとみ「エコまち」プロジェクト奨励金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.town.yoshitomi.lg.jp/gyosei/chosei/v995/y209/jumin/u173/",
+      "equipment": "住宅用太陽光・定置用蓄電池等",
+      "amountRule": "設備別の定額。申請前に公式案内の年度別価格表と交付要綱を確認。",
+      "conditions": [
+        "購入前申請。交付決定後に購入または契約。予算枠あり。"
+      ]
+    },
+    {
+      "id": "kurate-settlement-2026",
+      "jurisdiction": "福岡県鞍手町",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "定住促進奨励金（エコ加算）",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": null,
+      "sourceUrl": "https://www.town.kurate.lg.jp/jyutaku/teijusokusin.html",
+      "equipment": "定住のため取得する住宅に太陽光2kW以上と据置型蓄電池を設置",
+      "amountRule": "エコ加算30万円（定住促進奨励金の加算、単独設備補助ではない）。",
+      "conditions": [
+        "初めて住宅を取得するなどの定住要件あり。中古住宅で取得時から片方でも既設の場合は対象外。"
+      ]
+    },
+    {
+      "id": "kurume-home-decarb-2026",
+      "jurisdiction": "福岡県久留米市",
+      "fiscalYear": "2026年度（令和8年度）",
+      "title": "住宅脱炭素化促進事業補助金",
+      "status": "verify",
+      "fitPolicy": "unverified",
+      "verifiedOn": "2026-12-11",
+      "applicationDeadline": "2027-03-05",
+      "reportDeadline": "2027-03-31",
+      "sourceUrl": "https://www.city.kurume.fukuoka.jp/1050kurashi/2030kankyougomi/3125ekopartner/2018-0606-1213-50.html",
+      "equipment": "ZEH＋・GX志向型・LCCMの対象戸建住宅（設備単独ではない）",
+      "amountRule": "10万円。国の対象住宅制度・補助要件との照合が必要。",
+      "conditions": [
+        "一般のZEHや太陽光・蓄電池単独はこの制度の対象としない。予算残額を確認。"
+      ]
+    }
+  ]
+}
