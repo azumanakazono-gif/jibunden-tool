@@ -8,7 +8,7 @@
 <meta http-equiv="Expires" content="0">
 <title>じぶん電気 提案書作成ツール</title>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
-<script src="./data/tokyo-proposal-pptx.js"></script>
+<script src="./data/tokyo-proposal-pptx.js?v=20261211-summary"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 :root {
@@ -10127,7 +10127,11 @@ async function generatePPTX(mode) {
     await new Promise(r=>setTimeout(r,30));
     // ── Slide まとめ（実データ版）──
     if(tokyo){
-      tokyoSummarySlide(presR,cfg,m,figs,isConfirmed,proposalName,aiClosingComment);
+      tokyoSummarySlide(presR,cfg,m,figs,isConfirmed,proposalName,subsidyScenario.status==='pending'?subsidyFigs:null);
+      const tokyoClosing = unconfirmedInput
+        ? "このご提案の本比較は、補助金を含めずに試算しています。補助金の適用条件や交付額は、確定後に改めてご確認ください。"
+        : aiClosingCommentRaw || "じぶん電気について、気になる点があればお気軽にご相談ください。";
+      tokyoClosingSlide(presR,proposalName,tokyoClosing,estimateBasis);
     }else {
       const sl=presR.addSlide(); sl.background={color:C.darkGreen};
       sl.addShape(presR.ShapeType.rect,{x:0,y:0,w:10,h:0.08,fill:{color:C.lightGreen},line:{color:C.lightGreen}});

@@ -133,11 +133,19 @@ test('Tokyo board labels the subsidy reference and keeps the main close without 
   const f=make(), p=fakePres();
   ctx.tokyoSubsidySlide(p,c,f,'pending',[600000,645000,0],'検証制度');
   ctx.tokyoExpenseSlide(p,c,f,'pending');
-  ctx.tokyoSummarySlide(p,c,m,f,false,'検証','試算');
+  ctx.tokyoSummarySlide(p,c,m,f,false,'検証',f);
   assert.match(p.slides[0].lines.join(' '),/参考：補助金.*太陽光 60万円.*蓄電池 64.5万円/);
   assert.match(p.slides[1].lines.join(' '),/未確定/);
-  assert.match(p.slides[2].lines.join(' '),/補助金を入れない本比較/);
-  assert.doesNotMatch(p.slides[2].lines.join(' '),/130.5万円|176万円/);
+  assert.match(p.slides[2].lines.join(' '),/買い続けると 約840万円.*導入すると 約789万円.*補助金なし.*約51万円の負担減.*参考.*未確定.*約665万円.*約176万円の負担減/);
+});
+
+test('Tokyo closing uses confirmed totals and keeps the comment on its own final slide',()=>{
+  const f=make(), p=fakePres();
+  ctx.tokyoSummarySlide(p,c,m,f,true,'検証',null);
+  ctx.tokyoClosingSlide(p,'検証','ご相談をお待ちしております。','試算の注意書き');
+  assert.match(p.slides[0].lines.join(' '),/買い続けると 約840万円.*導入すると 約665万円.*交付確定額を反映.*約176万円の負担減/);
+  assert.doesNotMatch(p.slides[0].lines.join(' '),/参考|ご相談/);
+  assert.match(p.slides[1].lines.join(' '),/ご提案コメント.*ご相談をお待ちしております。.*試算の注意書き/);
 });
 
 test('proposal and subsidy choices appear before the closing comment and export button',()=>{

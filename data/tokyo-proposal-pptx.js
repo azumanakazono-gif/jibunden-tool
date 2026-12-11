@@ -108,20 +108,33 @@ function tokyoSubsidySlide(pres,c,f,status,parts,program='') {
   s.txt(confirmed?'提出前に交付確定通知と照合してください。':'未確定のため参考です。対象設備・対象経費・併用・FIT/FIP・事前申請の条件を公式資料で確認してください。',0.32,5.02,9.25,0.36,{fontSize:9,color:s.muted});
 }
 
-function tokyoSummarySlide(pres,c,m,f,confirmed,name,note) {
+function tokyoSummarySlide(pres,c,m,f,confirmed,name,pending) {
   const s=tokyoSlide(pres,(name?name+'　':'')+'「じぶん電気」ご提案まとめ');
-  s.txt(f.useShare===null?'年間使用量に対する自家消費量は要確認です。':'ご家庭が使う電気の約'+f.useShare+'％を、自宅の発電でまかなえる見込みです。',0.32,0.86,9.24,0.39);
-  s.box(0.32,1.50,9.28,1.37,s.nav);
-  s.txt(confirmed?'交付確定額を反映した試算':'補助金を入れない本比較',0.52,1.64,8.88,0.24,{color:'FFFFFF',bold:true,fontSize:11});
-  s.txt(c.warrantyYears+'年間の家計負担　'+pptxHouseholdDifference(confirmed?f.savingsWith:f.savingsWithout),0.52,1.96,8.83,0.61,{color:'FFFFFF',fontSize:23,bold:true});
-  const rows=[['設備費の負担',pptxMan(confirmed?f.net:f.gross,2)+(confirmed?'（補助金差引後）':'（補助金を含めない）')],
-    ['月々の電気代','現在 '+fmt(c.monthlyElectricBill)+'円 → 導入後 約'+fmt(m.remainBill)+'円（試算）'],
-    ['停電への備え','使える回路・機器・時間は、設備の出力や蓄電池の残量などで変わります。']];
-  rows.forEach(([label,value],i)=>{
-    const y=3.11+i*0.54;
-    s.box(0.32,y+0.43,9.28,0.012,'C9DBD1');
-    s.txt(label,0.32,y,2.40,0.39,{bold:true,fontSize:11});
-    s.txt(value,2.82,y,6.76,0.39,{fontSize:11});
+  s.txt(f.useShare===null?'年間使用量に対する自家消費量は要確認です。':'ご家庭が使う電気の約'+f.useShare+'％を、自宅の発電でまかなえる見込みです。',0.32,0.84,9.24,0.36);
+  s.txt(c.warrantyYears+'年間の総支出（設備費・売電収入を含む試算）',0.32,1.32,9.24,0.32,{bold:true});
+  const totals=[
+    ['今のまま買い続けると',f.baseline,'設備を導入しない場合'],
+    ['じぶん電気を導入すると',confirmed?f.totalWith:f.totalWithout,confirmed?'設備費を含む・交付確定額を反映':'設備費を含む・補助金なし'],
+  ];
+  totals.forEach(([label,yen,detail],i)=>{
+    const x=0.32+i*4.71, color=i?'FFFFFF':s.ink;
+    s.box(x,1.75,4.57,1.45,i?s.nav:s.pale);
+    s.txt(label,x+0.18,1.86,4.21,0.30,{color,bold:true,fontSize:14});
+    s.txt('約'+pptxMan(yen),x+0.18,2.16,4.21,0.57,{color,bold:true,fontSize:29});
+    s.txt(detail,x+0.18,2.77,4.21,0.25,{color,fontSize:10});
   });
-  s.txt(note,0.32,4.86,9.25,0.47,{fontSize:8.5,color:s.muted});
+  s.txt(c.warrantyYears+'年間で '+pptxHouseholdDifference(confirmed?f.savingsWith:f.savingsWithout),0.44,3.33,9.05,0.47,{fontSize:20,bold:true});
+  if(pending){
+    s.box(0.32,3.95,9.28,0.54,s.pale);
+    s.txt('参考｜補助金を受け取れた場合（未確定）：総支出 約'+pptxMan(pending.totalWith)+' ／ '+pptxHouseholdDifference(pending.savingsWith),0.49,4.00,8.93,0.44,{fontSize:12,bold:true});
+  }
+  s.txt('月々の電気代：現在 '+fmt(c.monthlyElectricBill)+'円 → 導入後 約'+fmt(m.remainBill)+'円（試算）',0.32,4.70,9.24,0.29,{fontSize:11});
+  s.txt('停電時に使える回路・機器・時間は、設備の出力や蓄電池の残量などで変わります。',0.32,5.10,9.24,0.25,{fontSize:9,color:s.muted});
+}
+
+function tokyoClosingSlide(pres,name,comment,estimateBasis) {
+  const s=tokyoSlide(pres,(name?name+'　':'')+'ご提案コメント');
+  s.box(0.32,1.05,9.28,3.63,s.pale);
+  s.txt(comment,0.62,1.37,8.68,2.96,{fontSize:17,valign:'top'});
+  s.txt(estimateBasis,0.32,5.06,9.24,0.29,{fontSize:9,color:s.muted});
 }
