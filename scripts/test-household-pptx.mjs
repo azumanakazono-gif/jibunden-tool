@@ -156,3 +156,12 @@ test('proposal and subsidy choices appear before the closing comment and export 
   assert(settings>=0 && settings<official && official<comment && comment<button);
   assert.equal(page.split('id="pptx-layout-style"').length,2);
 });
+
+
+test('subsidy layout labels are regional-neutral and retain stored option values',()=>{
+  const select=page.match(/<select id="pptx-layout-style"[^>]*>([\s\S]*?)<\/select>/)?.[1]||'';
+  assert.match(select,/<option value="standard">標準版<\/option>/);
+  assert.match(select,/<option value="tokyo">補助金活用版<\/option>/);
+  assert.match(page,/補助金の有無・確認状況は「補助金の扱い」で選びます/);
+  assert.doesNotMatch(page,/東京都版の補助金ページ/);
+});

@@ -1898,10 +1898,11 @@ canvas#mini-chart { height: 220px !important; }
         <legend style="font-weight:700">提案書の見せ方（PPTX出力用）</legend>
         <div style="display:flex;gap:14px;flex-wrap:wrap">
           <div class="field"><label for="pptx-layout-style">スライド構成</label>
-            <select id="pptx-layout-style">
-              <option value="standard">標準</option>
-              <option value="tokyo">東京都版（社長提案の流れ）</option>
+            <select id="pptx-layout-style" aria-describedby="pptx-layout-note">
+              <option value="standard">標準版</option>
+              <option value="tokyo">補助金活用版</option>
             </select>
+            <span id="pptx-layout-note" style="font-size:12px">スライドの構成だけが変わります。補助金の有無・確認状況は「補助金の扱い」で選びます。</span>
           </div>
           <div class="field"><label for="pptx-subsidy-mode">補助金の扱い</label>
             <select id="pptx-subsidy-mode" aria-describedby="pptx-subsidy-note">
@@ -1921,7 +1922,7 @@ canvas#mini-chart { height: 220px !important; }
           <span id="pptx-subsidy-fit-note" style="font-size:12px">FIT・FIPは、国の制度を使った売電のことです。補助金を使う場合は、公式要領で併用できるか確認してください。併用できない場合は、制度で認められる非FIT売電の契約単価を使うか、「売電しない」を選びます。「指定しない」は併用できると確認した意味ではありません。</span>
         </div>
         <details style="margin:8px 0">
-          <summary>東京都版の補助金ページに内訳を出す（任意）</summary>
+          <summary>補助金活用版のスライドに補助金の内訳を表示（任意）</summary>
           <div class="field" style="max-width:430px"><label for="pptx-subsidy-label">補助制度名</label><input id="pptx-subsidy-label" type="text" maxlength="60" placeholder="公式制度名を入力"></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <div class="field"><label for="pptx-subsidy-pv">太陽光（万円）</label><input id="pptx-subsidy-pv" type="number" min="0" step="any"></div>
