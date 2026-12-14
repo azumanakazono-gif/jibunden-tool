@@ -76,15 +76,22 @@ function assertRange(name, v, min, max) {
 const r2 = (v) => Math.round(v * 100) / 100;
 
 // ── 各プランのパーサー ──
-async function fetchJuuryoB() {
-  const tokens = tokenize(await fetchText(URLS.juuryoB));
-  const basicB = {};
-  for (const amp of [10, 15, 20, 30, 40, 50, 60]) {
-    const [v] = numbersAfter(tokens, `${amp}アンペア`, 1, { exact: true });
-    basicB[amp] = assertRange(`基本料金${amp}A`, v, 100, 3000);
+// 従量電灯B/Cは適用月・最低料金・離島調整まで検算した版を使用する。
+// 公式ページの新旧併記を単一列として読み取って自動反映しない。
+export function readVerifiedJuuryoB(html) {
+  const block = html.match(/const KYUSHU_JUURYO = Object\.freeze\(\{([\s\S]*?)\n\}\);/g);
+  if (block?.length !== 1) throw new Error('検算済み従量電灯B/Cマスターが一意に見つかりません');
+  const basis = block[0].match(/\bversion:'kyushu-regulated-(\d{4})-(0[1-9]|1[0-2])'/);
+  const fixed = block[0].match(/\bbasicSen:\{([^}]+)\}/);
+  const rates = block[0].match(/\brateSen:\[(\d+),(\d+),(\d+)\]/);
+  if (!basis || !fixed || !rates) throw new Error('検算済み従量電灯B/Cマスターの形式が変わりました');
+  const pairs = fixed[1].split(',').map(x => x.trim().match(/^(10|15|20|30|40|50|60):(\d+)$/));
+  if (pairs.some(p => !p) || pairs.length !== 7 || new Set(pairs.map(p => p[1])).size !== 7) {
+    throw new Error('検算済み従量電灯B/Cマスターの基本料金が不正です');
   }
-  const steps = numbersAfter(tokens, '電力量料金', 3, { exact: true }).map((v, i) => assertRange(`従量電灯B 第${i + 1}段`, v, 5, 60));
-  return { basicB,steps };
+  const basicB = Object.fromEntries(pairs.map(([, a, v]) => [a, assertRange('基本料金' + a + 'A', Number(v) / 100, 100, 3000)]));
+  const steps = rates.slice(1).map((v, i) => assertRange('段階料金' + (i + 1), Number(v) / 100, 5, 60));
+  return { month: basis[1] + basis[2], basicB, steps };
 }
 
 async function fetchKiji() {
@@ -214,7 +221,7 @@ function replaceTariff(src, constName, tariff) {
   return src.slice(0, tStart) + block + src.slice(tEnd);
 }
 
-function patchIndexHtml(src, d) {
+export function patchIndexHtml(src, d) {
   const k = d.kyushu;
   src = replaceExact(src, /(const SAIENE_LEVY\s*=\s*)[\d.]+(;\s*\/\/ 再エネ賦課金（)\d{4}(年度）)/,
     (_, a, b, c) => `${a}${k.saieneLevy.toFixed(2)}${b}${k.saieneFiscalYear ?? new Date().getFullYear()}${c}`, 1, 'SAIENE_LEVY');
@@ -222,11 +229,6 @@ function patchIndexHtml(src, d) {
   src = replaceExact(src, /(const KYUSHU_FREE_FUEL\s*=\s*)-?[\d.]+/, (_,a)=>a+k.fuel.denka.adjust.toFixed(2),1,'KYUSHU_FREE_FUEL');
   const snapshot = { kyushuMonth:k.fuel.month,tepcoMonth:d.tepco.fuel.month,tepcoRegulated:d.tepco.fuel.regulated,tepcoFree:d.tepco.fuel.free,levyYear:k.saieneFiscalYear };
   src = replaceExact(src, /const RATE_DEFAULTS = \{[^\n]+\};/, ()=>'const RATE_DEFAULTS = '+JSON.stringify(snapshot)+';',1,'RATE_DEFAULTS');
-  const [s1, s2, s3] = k.juuryoB.steps;
-  src = replaceExact(src, /s1\*[\d.]+ \+ s2\*[\d.]+ \+ s3\*[\d.]+/g,
-    `s1*${s1.toFixed(2)} + s2*${s2.toFixed(2)} + s3*${s3.toFixed(2)}`, 3, '従量電灯B 段階単価');
-  const basicB = Object.entries(k.juuryoB.basicB).map(([a, v]) => `${a}:${v.toFixed(2)}`).join(',');
-  src = replaceExact(src, /basicB: \{[^}]*\}/, `basicB: {${basicB}}`, 1, 'KYUSHU_JUURYO.basicB');
   src = replaceExact(src, /(if \(kp === 'kyushu_denka_night' \|\| kp === 'kyushu_ohisama'\) return )[\d.]+;/,
     `$1${k.ohisama.basic.toFixed(2)};`, 1, 'おひさま/電化でナイト 基本料金');
   src = replaceTariff(src, 'KYUSHU_KIJI', k.kiji);
@@ -251,7 +253,8 @@ async function main() {
   const prev = JSON.parse(await readFile(DATA_PATH, 'utf8'));
   const pk = prev.kyushu;
 
-  const jb    = await tryOr('従量電灯B', fetchJuuryoB, pk.juuryoB);
+  const html = await readFile(INDEX_PATH, 'utf8');
+  const jb = readVerifiedJuuryoB(html);
   const levy = await tryOr('再エネ賦課金',fetchNationalLevy,{saieneLevy:pk.saieneLevy,saieneFiscalYear:pk.saieneFiscalYear});
   const kiji  = await tryOr('季時別電灯', fetchKiji, pk.kiji);
   const ohi   = await tryOr('おひさま昼トク', fetchOhisama, pk.ohisama);
@@ -261,7 +264,8 @@ async function main() {
   if (fuel.month < pk.fuel.month) fuel=pk.fuel;
   if (tf.month < prev.tepco.fuel.month) tf=prev.tepco.fuel;
   const tepco = {fuel:tf};
-  if (warnings.length >= 7) throw new Error('全項目の取得に失敗しました（サイト構成変更の可能性）');
+  if (warnings.length >= 6) throw new Error('全項目の取得に失敗しました（サイト構成変更の可能性）');
+  if (fuel.month > jb.month) warn(`従量電灯B/C: ${jb.month}の検算済み版を維持。${fuel.month}分は離島調整・検算の確認が必要です`);
 
   // 国の支援割引は期間限定のため、長期シミュレーション用の FUEL_ADJUST には既定で含めない
   const fuelAdjust = fuel.juuryo.adjust;
@@ -296,7 +300,6 @@ async function main() {
     shinDenryoku: { ...prev.shinDenryoku, plans },
   };
 
-  const html = await readFile(INDEX_PATH, 'utf8');
   const patched = patchIndexHtml(html, next);
 
   const summary = [
