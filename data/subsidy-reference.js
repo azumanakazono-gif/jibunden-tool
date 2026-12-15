@@ -176,6 +176,11 @@ function setupSubsidyReference() {
           box.append(document.createElement('br'));
           return field;
         };
+        const pvInput=number('太陽光パネル容量（kW・提案から反映）');
+        pvInput.readOnly=true;
+        const grossInput=number('税込総工事費（万円・提案から反映）');
+        grossInput.readOnly=true;
+        add(box,'p','上の2項目は現在の提案から表示します。PCSの定格出力と補助対象経費は別の値なので、仕様書と見積明細で確認して入力してください。');
         const pcs=number('PCSの定格出力合計（kW）');
         const expense=number('補助対象経費（税抜・万円）');
         const result=add(box,'p','');
@@ -187,20 +192,43 @@ function setupSubsidyReference() {
           const suffix=proposalMode==='pv_only'?'-so':'';
           return {pv:document.getElementById('sk'+suffix),amount:document.getElementById('sub'+suffix),gross:document.getElementById('ck'+suffix)};
         };
+        const entered=new Map();
+        let activeVariant;
         const refresh=()=>{
-          const ctx=context(), pv=Number(ctx?.pv?.value), costYen=Math.round(Number(expense.value)*10000);
+          const ctx=context();
+          const variant=ctx?.pv?.id;
+          if(variant!==activeVariant){
+            activeVariant=variant;
+            const values=entered.get(variant);
+            pcs.value=values?.pcs??'';
+            expense.value=values?.expense??'';
+          }
+          pvInput.value=ctx?.pv?.value??'';
+          grossInput.value=ctx?.gross?.value??'';
+          pcs.disabled=expense.disabled=!ctx;
+          const pv=Number(pvInput.value), costYen=Math.round(Number(expense.value)*10000);
           const estimate=subsidyEstimate(r,pv,Number(pcs.value),costYen);
           const invalidCost=!!(ctx?.gross && Number(ctx.gross.value)>0 && costYen>Number(ctx.gross.value)*10000);
           use.disabled=!estimate?.yen||invalidCost;
           const money=estimate?.yen?(estimate.yen/10000).toLocaleString('ja-JP',{maximumFractionDigits:4}):'';
           result.textContent=!ctx?'太陽光を含む提案を選んでください。':invalidCost?'対象経費が税込総工事費を超えています。入力を確認してください。':
-            estimate?.error??(money?'参考額：'+money+'万円（算定出力 '+estimate.kw+'kW'+(estimate.capped?'、対象経費の1/2を上限に適用':'')+'）':'現在の太陽光容量 '+(pv||'未入力')+' kW。PCS出力と補助対象経費を入力すると計算します。');
+            estimate?.error??(money?'参考額：'+money+'万円（算定出力 '+estimate.kw+'kW'+(estimate.capped?'、対象経費の1/2を上限に適用':'')+'）':'PCS出力と補助対象経費を入力すると計算します。');
           return use.disabled?null:{ctx,estimate};
         };
-        [pcs,expense].forEach(field=>field.addEventListener('input',refresh));
-        ['sk','sk-so','ck','ck-so'].forEach(id=>document.getElementById(id)?.addEventListener('input',refresh));
+        [pcs,expense].forEach(field=>field.addEventListener('input',()=>{
+          if(activeVariant) entered.set(activeVariant,{pcs:pcs.value,expense:expense.value});
+          refresh();
+        }));
+        ['sk','sk-so','ck','ck-so','pkg-extra','pkg-extra-pv','pkg-extra-so'].forEach(id=>el(id)?.addEventListener('input',refresh));
+        ['pkg-select','pkg-select-pv','pkg-select-so'].forEach(id=>el(id)?.addEventListener('change',()=>{
+          const variant=context()?.pv?.id;
+          if(variant){ entered.delete(variant); activeVariant=undefined; }
+          refresh();
+        }));
+        ['pv_battery','pv_only','battery_only'].forEach(mode=>el('pm-btn-'+mode)?.addEventListener('click',()=>queueMicrotask(refresh)));
         card.addEventListener('toggle',refresh);
-        panel.addEventListener('proposal-restored',()=>{ pcs.value=''; expense.value=''; note.textContent=''; if(status) status.textContent=''; refresh(); });
+        panel.addEventListener('toggle',refresh);
+        panel.addEventListener('proposal-restored',()=>{ entered.clear(); activeVariant=undefined; note.textContent=''; if(status) status.textContent=''; refresh(); });
         use.addEventListener('click',()=>{
           const current=refresh();
           if(!current) return;
