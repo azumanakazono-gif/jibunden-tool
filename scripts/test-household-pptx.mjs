@@ -170,7 +170,7 @@ test('subsidy layout labels are regional-neutral and retain stored option values
   const select=page.match(/<select id="pptx-layout-style"[^>]*>([\s\S]*?)<\/select>/)?.[1]||'';
   assert.match(select,/<option value="standard">標準版<\/option>/);
   assert.match(select,/<option value="tokyo">補助金活用版<\/option>/);
-  assert.match(page,/補助金の有無・確認状況は「補助金の扱い」で選びます/);
+  assert.match(page,/補助金の設定は各案の設計欄で行います/);
   assert.doesNotMatch(page,/東京都版の補助金ページ/);
 });
 
