@@ -148,3 +148,42 @@ test('legacy records with existing subsidy retain it; a saved no-subsidy proposa
   assert.equal(ctx.subsidyUseFor('pv_only'),false);
   assert.match(page,/if\(!subsidyUseFor\(proposalMode\)\) exportOptions\.subsidyStatus='none'/);
 });
+
+test('database reload retains disabled amounts, confirmed values, and each proposal’s settings',()=>{
+  fields['pptx-subsidy-enabled']={value:''};
+  fields['sub']={value:'38'};
+  fields['sub-so']={value:'27.5'};
+  fields['sub-battery']={value:'12'};
+  const entry={
+    id:601, proposalMode:'pv_only', sub:38, batterySub:12, systemDesignSolarOnly:{sub:27.5},
+    pptxOptions:{
+      layout:'tokyo',estimatePcsCombined:'6',estimateExpenseCombined:'115',estimatePcsPv:'5',estimateExpensePv:'96',
+      byMode:{
+        pv_battery:{subsidyEnabled:'off',subsidyStatus:'confirmed',programLabel:'創蓄の登録済み制度',solarSubsidy:'38'},
+        pv_only:{subsidyEnabled:'on',subsidyStatus:'pending',programLabel:'太陽光のみ申請予定',solarSubsidy:'27.5'},
+        battery_only:{subsidyEnabled:'off',subsidyStatus:'pending',programLabel:'蓄電池のみ',storageSubsidy:'12'}
+      }
+    }
+  };
+  const decoded=ctx._cloudRowToEntry({id:'601',json_data:JSON.stringify(entry)});
+  assert.equal(decoded.sub,38);
+  assert.equal(decoded.batterySub,12);
+  assert.equal(decoded.systemDesignSolarOnly.sub,27.5);
+  ctx.writePptxOptions(decoded.pptxOptions,decoded.proposalMode);
+  assert.equal(ctx.readPptxOptions().layout,'tokyo');
+  assert.equal(ctx.readPptxOptions().estimatePcsPv,'5');
+  assert.equal(ctx.readPptxOptions().estimateExpenseCombined,'115');
+  assert.equal(ctx.readPptxOptions().programLabel,'太陽光のみ申請予定');
+  assert.equal(ctx.readPptxOptions().solarSubsidy,'27.5');
+  assert.equal(ctx.subsidyUseFor('pv_only'),true);
+  assert.equal(ctx.confirmedSubsidyFor('pv_only',27.5,200),0);
+  ctx.switchPptxProposalMode('pv_battery');
+  assert.equal(ctx.readPptxOptions().programLabel,'創蓄の登録済み制度');
+  assert.equal(ctx.readPptxOptions().subsidyStatus,'confirmed');
+  assert.equal(ctx.confirmedSubsidyFor('pv_battery',38,200),0);
+  ctx.setProposalSubsidyUse('pv_battery',true);
+  assert.equal(ctx.confirmedSubsidyFor('pv_battery',38,200),38);
+  ctx.switchPptxProposalMode('battery_only');
+  assert.equal(ctx.readPptxOptions().storageSubsidy,'12');
+  assert.equal(ctx.subsidyUseFor('battery_only'),false);
+});
