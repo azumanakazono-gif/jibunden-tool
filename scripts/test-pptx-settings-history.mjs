@@ -115,3 +115,36 @@ test('legacy confirmed state applies only to the saved proposal and excludes ove
   ctx.switchPptxProposalMode('pv_battery');
   assert.equal(ctx.readPptxOptions().subsidyStatus,'pending');
 });
+
+test('individual subsidy switches default off and preserve values when turned off',()=>{
+  fields['pptx-subsidy-enabled']={value:''};
+  fields['sub']={value:'0'}; fields['sub-so']={value:'0'}; fields['sub-battery']={value:'0'};
+  ctx.writePptxOptions();
+  assert.equal(ctx.subsidyUseFor('pv_battery'),false);
+  assert.equal(ctx.subsidyUseFor('pv_only'),false);
+  ctx.setProposalSubsidyUse('pv_battery',true);
+  fields['sub'].value='30';
+  fields['pptx-subsidy-mode'].value='confirmed';
+  ctx.setProposalSubsidyUse('pv_only',true);
+  fields['sub-so'].value='20';
+  assert.equal(ctx.confirmedSubsidyFor('pv_battery',30,200),30);
+  assert.equal(ctx.confirmedSubsidyFor('pv_only',20,200),0);
+  ctx.setProposalSubsidyUse('pv_battery',false);
+  assert.equal(ctx.confirmedSubsidyFor('pv_battery',30,200),0);
+  assert.equal(ctx.readPptxOptions().subsidyStatus,'confirmed');
+  assert.equal(fields['sub'].value,'30');
+  const saved=ctx.readPptxOptions();
+  ctx.writePptxOptions();ctx.writePptxOptions(saved,'pv_battery');
+  assert.equal(ctx.subsidyUseFor('pv_battery'),false);
+  assert.equal(ctx.subsidyUseFor('pv_only'),true);
+  ctx.setProposalSubsidyUse('pv_battery',true);
+  assert.equal(ctx.confirmedSubsidyFor('pv_battery',30,200),30);
+});
+test('legacy records with existing subsidy retain it; a saved no-subsidy proposal stays off',()=>{
+  fields['sub-so']={value:'30'};
+  ctx.writePptxOptions({subsidyStatus:'confirmed'},'pv_only');
+  assert.equal(ctx.subsidyUseFor('pv_only'),true);
+  ctx.writePptxOptions({subsidyStatus:'none'},'pv_only');
+  assert.equal(ctx.subsidyUseFor('pv_only'),false);
+  assert.match(page,/if\(!subsidyUseFor\(proposalMode\)\) exportOptions\.subsidyStatus='none'/);
+});
