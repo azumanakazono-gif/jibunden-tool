@@ -146,9 +146,9 @@ function setupSubsidyReference() {
         const describe=()=>label.value===selection.label && fit.value===selection.fitPolicy && (!programField?.value||programField.value===r.id);
         apply.addEventListener('click',()=>{
           if(!label||!fit||!mode) return;
-          if(describe() && programField?.value===r.id) { note.textContent='この制度は上の欄に反映済みです。'; return; }
+          if(describe() && programField?.value===r.id) { note.textContent='この制度は「提案書の設定」に反映済みです。'; return; }
           if(mode.value==='confirmed' && label.value!==selection.label) {
-            note.textContent='交付確定を選択中です。別の制度へ変更する場合は、先に上の「補助金の扱い」を確認してください。';
+            note.textContent='交付確定を選択中です。別の制度へ変更する場合は、先に「提案書の設定」の「補助金の扱い」を確認してください。';
             return;
           }
           const replacement=(label.value.trim()&&label.value!==selection.label)||(fit.value!=='unspecified'&&fit.value!==selection.fitPolicy);
@@ -161,7 +161,7 @@ function setupSubsidyReference() {
           fit.value=selection.fitPolicy;
           if(programField) programField.value=r.id;
           if(changedProgram) flagCarryover();
-          const message='上の欄に制度名とFIT・FIP条件を反映しました。補助金額・交付状況・売電方式は変えていません。';
+          const message='「提案書の設定」に制度名とFIT・FIP条件を反映しました。補助金額・交付状況・売電方式は変えていません。';
           note.textContent=message;
           if(status) status.textContent=message;
         });
@@ -239,7 +239,7 @@ function setupSubsidyReference() {
           const parts=['pv','storage','other'].map(key=>document.getElementById('pptx-subsidy-'+key));
           const partTotal=parts.reduce((sum,el)=>sum+Math.round(Number(el?.value||0)*10000),0);
           if(parts.some(el=>el && el.value!=='') && partTotal!==current.estimate.yen) {
-            note.textContent='入力済みの内訳と概算額が一致しません。上の内訳を見直すか空欄にしてください。';
+            note.textContent='入力済みの内訳と概算額が一致しません。「提案書の設定」の内訳を見直すか空欄にしてください。';
             return;
           }
           if(Number(amount.value)>0 && Number(amount.value)!==Number(next) && !window.confirm('入力済みの補助金額を参考額 '+next+'万円 に置き換えます。続けますか？')) return;
