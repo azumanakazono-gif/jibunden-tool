@@ -44,7 +44,7 @@ test('old and malformed records cannot inherit another customer’s values',()=>
 test('form and sheet share the settings, while every confirmed output still prompts',()=>{
   assert.match(page,/function saveFormToData\(data\) \{\s*data\.pptxOptions=readPptxOptions\(\)/);
   assert.match(page,/function loadDataToForm\(data\) \{\s*writePptxOptions\(data\.pptxOptions\)/);
-  assert.match(page,/Object\.assign\(custData,data,tariff,\{pptxOptions:normalizePptxOptions\(data\.pptxOptions\)\}\)/);
+  assert.match(page,/Object\.assign\(custData,data,tariff,\{\s*sub:data\.sub \?\? data\.subsidy \?\? 0,\s*systemDesignSolarOnly:data\.systemDesignSolarOnly \?\? \{\},\s*pptxOptions:normalizePptxOptions\(data\.pptxOptions\),\s*\}\)/);
   assert.match(page,/json_data: JSON\.stringify\(entry\)/);
   assert.match(gas,/'json_data'/);
   assert.match(page,/if \(isConfirmed && !window\.confirm/);
@@ -63,4 +63,25 @@ test('selected program ID and per-mode amount review survive history and reset f
   ctx.writePptxOptions();
   assert.equal(ctx.readPptxOptions().programId,'');
   assert.equal(ctx.readPptxOptions().reviewPv,'');
+});
+
+test('estimate inputs are restored separately for solar and combined proposals',()=>{
+  const pairs=[
+    ['estimatePcsCombined','subsidy-estimate-pcs-combined','6.2'],
+    ['estimateExpenseCombined','subsidy-estimate-expense-combined','194.25'],
+    ['estimatePcsPv','subsidy-estimate-pcs-pv','5.5'],
+    ['estimateExpensePv','subsidy-estimate-expense-pv','115.5'],
+  ];
+  for(const [,id,value] of pairs) fields[id]={value};
+  const saved=ctx.readPptxOptions();
+  ctx.writePptxOptions();
+  for(const [,id] of pairs) assert.equal(fields[id].value,'');
+  const row=ctx._cloudRowToEntry({id:'45',json_data:JSON.stringify({pptxOptions:saved})});
+  ctx.writePptxOptions(row.pptxOptions);
+  for(const [key,id,value] of pairs) {
+    assert.equal(row.pptxOptions[key],value);
+    assert.equal(fields[id].value,value);
+  }
+  ctx.writePptxOptions(ctx._cloudRowToEntry({id:'46',json_data:'{}'}).pptxOptions);
+  for(const [,id] of pairs) assert.equal(fields[id].value,'');
 });
