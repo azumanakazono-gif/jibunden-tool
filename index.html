@@ -8600,6 +8600,7 @@ function clearForm() {
     return;
   }
   if(!confirm('フォームをリセットしますか？')) return;
+  for (const id of ['sub','sub-so','sub-battery']) document.getElementById(id).value=0;
   writePptxOptions();
   ['cn','ls'].forEach(id=>{ const d={'cn':'○○様○○システム','ls':'日中は共働きで外出多め・夜間使用が中心'}; document.getElementById(id).value=d[id]||''; });
   document.getElementById('fm').value='4人家族（夫婦＋子ども2人）';
