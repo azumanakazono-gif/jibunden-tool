@@ -1245,10 +1245,62 @@ canvas#mini-chart { height: 220px !important; }
       </div>
         <details id="pptx-subsidy-reference" class="rate-fallback" style="margin-top:10px">
           <summary>公式制度を探す・補助金の目安を計算</summary>
-          <p style="font-size:12px">公式要領を確認済みの制度を掲載します。「この制度を選ぶ」で上の制度名とFIT・FIPの条件に反映します。受付状況と案件の交付確定は別です。制度を選ぶだけでは補助金額や売電方式は変わりません。</p>
+          <p style="font-size:12px">公式要領を確認済みの制度を掲載します。「この制度を選ぶ」で次の「提案書の設定」に制度名とFIT・FIPの条件を反映します。受付状況と案件の交付確定は別です。制度を選ぶだけでは補助金額や売電方式は変わりません。</p>
           <div data-subsidy-content aria-live="polite"></div>
         </details>
     </div>
+
+    <fieldset class="section-card" id="proposal-output-settings" style="min-width:0">
+        <legend class="section-title">提案書の設定（補助金・レイアウト）</legend>
+        <div style="display:flex;gap:14px;flex-wrap:wrap">
+          <div class="field"><label for="pptx-layout-style">スライド構成</label>
+            <select id="pptx-layout-style" aria-describedby="pptx-layout-note">
+              <option value="standard">標準版</option>
+              <option value="tokyo">補助金活用版</option>
+            </select>
+            <span id="pptx-layout-note" style="font-size:12px">スライドの構成だけが変わります。補助金の有無・確認状況は「補助金の扱い」で選びます。</span>
+          </div>
+          <div class="field"><label for="pptx-subsidy-mode">補助金の扱い</label>
+            <select id="pptx-subsidy-mode" aria-describedby="pptx-subsidy-note">
+              <option value="pending">確認中（本比較は補助金なし）</option>
+              <option value="none">補助金なし（資料に掲載しない）</option>
+              <option value="confirmed">交付確定（入力額を確定額として表示）</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label for="pptx-subsidy-fit-policy">この補助金とFIT・FIPでの売電は併用できますか？</label>
+          <select id="pptx-subsidy-fit-policy" aria-describedby="pptx-subsidy-fit-note">
+            <option value="unspecified">指定しない（今の売電設定を使う）</option>
+            <option value="allowed">併用できる（公式要領で確認済み）</option>
+            <option value="prohibited">併用できない（FIT・FIPでの売電不可）</option>
+            <option value="unverified">まだ分からない（公式要領を確認中）</option>
+          </select>
+          <span id="pptx-subsidy-fit-note" style="font-size:12px">FIT・FIPは、国の制度を使った売電のことです。補助金を使う場合は、公式要領で併用できるか確認してください。併用できない場合は、制度で認められる非FIT売電の契約単価を使うか、「売電しない」を選びます。「指定しない」は併用できると確認した意味ではありません。</span>
+        </div>
+        <div class="field" style="max-width:480px"><label for="pptx-subsidy-label">補助制度名</label>
+          <input id="pptx-subsidy-label" type="text" maxlength="60" placeholder="公式情報カードから選択、または手入力">
+          <span id="pptx-subsidy-selected-status" role="status" style="font-size:12px"></span>
+          <input type="hidden" id="pptx-subsidy-program-id">
+          <input type="hidden" id="pptx-subsidy-review-pv">
+          <input type="hidden" id="pptx-subsidy-review-combined">
+          <div id="pptx-subsidy-review-warning" hidden role="status" style="margin-top:6px">
+            <strong style="color:#991b1b">制度が変わりました。残っている補助金額・内訳を、現在の制度で確認してください。</strong>
+            <button type="button" id="pptx-subsidy-review-confirm-combined" hidden>太陽光＋蓄電池／蓄電池のみの金額を確認した</button>
+            <button type="button" id="pptx-subsidy-review-confirm-pv" hidden>太陽光のみの金額を確認した</button>
+          </div>
+        </div>
+        <details style="margin:8px 0">
+          <summary>補助金ページに内訳を出す（任意）</summary>
+          <p style="margin:8px 0;font-size:12px">入力した内訳は「補助金活用版」で補助金ページを出力するときに表示します。</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <div class="field"><label for="pptx-subsidy-pv">太陽光（万円）</label><input id="pptx-subsidy-pv" type="number" min="0" step="any"></div>
+            <div class="field"><label for="pptx-subsidy-storage">蓄電池（万円）</label><input id="pptx-subsidy-storage" type="number" min="0" step="any"></div>
+            <div class="field"><label for="pptx-subsidy-other">その他（万円）</label><input id="pptx-subsidy-other" type="number" min="0" step="any"></div>
+          </div>
+          <p style="font-size:12px">任意の内訳です。空欄のままなら合計額のみ表示し、入力した場合は合計と照合します。</p>
+        </details>
+        <p id="pptx-subsidy-note" style="font-size:12px;margin:3px 0 0">補助金額は入力欄の額を使用します。確認中の額は参考ページにだけ記載します。構成や供給エリアを選んでも補助金は自動適用されません。入力済みの補助金を確定額として使わないときは、入力額を前提としたローンとAIコメントを帳票に掲載しません。</p>
+    </fieldset>
 
     <!-- ══════ 太陽光のみ システム設計カード ══════ -->
     <div class="section-card" id="system-design-card-so" style="border:2px solid #7dd3fc;background:#f8fbff">
@@ -1909,58 +1961,7 @@ canvas#mini-chart { height: 220px !important; }
       <div id="payment-save-required-notice" hidden role="alert" aria-live="assertive"
         style="display:none;margin-top:10px;padding:12px 15px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#991b1b;font-size:14px;font-weight:700;line-height:1.6"></div>
 
-      <fieldset style="margin:18px 0 0;padding:12px 14px;border:1px solid var(--border);border-radius:8px">
-        <legend style="font-weight:700">提案書の見せ方（PPTX出力用）</legend>
-        <div style="display:flex;gap:14px;flex-wrap:wrap">
-          <div class="field"><label for="pptx-layout-style">スライド構成</label>
-            <select id="pptx-layout-style" aria-describedby="pptx-layout-note">
-              <option value="standard">標準版</option>
-              <option value="tokyo">補助金活用版</option>
-            </select>
-            <span id="pptx-layout-note" style="font-size:12px">スライドの構成だけが変わります。補助金の有無・確認状況は「補助金の扱い」で選びます。</span>
-          </div>
-          <div class="field"><label for="pptx-subsidy-mode">補助金の扱い</label>
-            <select id="pptx-subsidy-mode" aria-describedby="pptx-subsidy-note">
-              <option value="pending">確認中（本比較は補助金なし）</option>
-              <option value="none">補助金なし（資料に掲載しない）</option>
-              <option value="confirmed">交付確定（入力額を確定額として表示）</option>
-            </select>
-          </div>
-        </div>
-        <div class="field"><label for="pptx-subsidy-fit-policy">この補助金とFIT・FIPでの売電は併用できますか？</label>
-          <select id="pptx-subsidy-fit-policy" aria-describedby="pptx-subsidy-fit-note">
-            <option value="unspecified">指定しない（今の売電設定を使う）</option>
-            <option value="allowed">併用できる（公式要領で確認済み）</option>
-            <option value="prohibited">併用できない（FIT・FIPでの売電不可）</option>
-            <option value="unverified">まだ分からない（公式要領を確認中）</option>
-          </select>
-          <span id="pptx-subsidy-fit-note" style="font-size:12px">FIT・FIPは、国の制度を使った売電のことです。補助金を使う場合は、公式要領で併用できるか確認してください。併用できない場合は、制度で認められる非FIT売電の契約単価を使うか、「売電しない」を選びます。「指定しない」は併用できると確認した意味ではありません。</span>
-        </div>
-        <div class="field" style="max-width:480px"><label for="pptx-subsidy-label">補助制度名</label>
-          <input id="pptx-subsidy-label" type="text" maxlength="60" placeholder="下の公式情報から選択、または手入力">
-          <span id="pptx-subsidy-selected-status" role="status" style="font-size:12px"></span>
-          <input type="hidden" id="pptx-subsidy-program-id">
-          <input type="hidden" id="pptx-subsidy-review-pv">
-          <input type="hidden" id="pptx-subsidy-review-combined">
-          <div id="pptx-subsidy-review-warning" hidden role="status" style="margin-top:6px">
-            <strong style="color:#991b1b">制度が変わりました。残っている補助金額・内訳を、現在の制度で確認してください。</strong>
-            <button type="button" id="pptx-subsidy-review-confirm-combined" hidden>太陽光＋蓄電池／蓄電池のみの金額を確認した</button>
-            <button type="button" id="pptx-subsidy-review-confirm-pv" hidden>太陽光のみの金額を確認した</button>
-          </div>
-        </div>
-        <details style="margin:8px 0">
-          <summary>補助金ページに内訳を出す（任意）</summary>
-          <p style="margin:8px 0;font-size:12px">入力した内訳は「補助金活用版」で補助金ページを出力するときに表示します。</p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <div class="field"><label for="pptx-subsidy-pv">太陽光（万円）</label><input id="pptx-subsidy-pv" type="number" min="0" step="any"></div>
-            <div class="field"><label for="pptx-subsidy-storage">蓄電池（万円）</label><input id="pptx-subsidy-storage" type="number" min="0" step="any"></div>
-            <div class="field"><label for="pptx-subsidy-other">その他（万円）</label><input id="pptx-subsidy-other" type="number" min="0" step="any"></div>
-          </div>
-          <p style="font-size:12px">任意の内訳です。空欄のままなら合計額のみ表示し、入力した場合は合計と照合します。</p>
-        </details>
-        <p id="pptx-subsidy-note" style="font-size:12px;margin:3px 0 0">補助金額は入力欄の額を使用します。確認中の額は参考ページにだけ記載します。構成や供給エリアを選んでも補助金は自動適用されません。入力済みの補助金を確定額として使わないときは、入力額を前提としたローンとAIコメントを帳票に掲載しません。</p>
-      </fieldset>
-      <script type="module" src="./data/subsidy-reference.js?v=20261215-design"></script>
+      <script type="module" src="./data/subsidy-reference.js?v=20261215-settings"></script>
 
       <!-- AIクロージングコメント（実データ版 最終ページ用） -->
       <div class="field" style="margin-top:24px">
