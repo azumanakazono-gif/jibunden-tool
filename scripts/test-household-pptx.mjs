@@ -45,7 +45,7 @@ test('bill savings exclude installation and sales; household totals include both
   assert.equal(ctx.pptxHouseholdDifference(0),'同額');
 });
 
-test('subsidy slide precedes a stacked, editable comparison; omitted at zero',()=>{
+test('pending subsidy amount stays on its page; stacked main comparison still follows',()=>{
   const pres=fakePres();
   ctx.renderPptxSubsidyComparison(pres,c,make(c,{...m,totalCost:c.totalConstructionCost}));
   assert.equal(pres.slides.length,0);
@@ -53,8 +53,12 @@ test('subsidy slide precedes a stacked, editable comparison; omitted at zero',()
   assert.equal(pres.slides.length,2);
   assert.match(pres.slides[0].lines.join(' '),/124.5万円/);
   const chart=pres.slides[1].charts[0];
-  assert.deepEqual(JSON.parse(JSON.stringify(chart.series.map(s=>s.values))),[[840,0,0],[0,255,130.5],[0,534,534]]);
-  assert.match(pres.slides[1].lines.join(' '),/補助金なし：約51万円の負担減.*補助金適用時（未確定）：約176万円の負担減/);
+  assert.deepEqual(JSON.parse(JSON.stringify(chart.series.map(s=>s.values))),[[840,0],[0,255],[0,534]]);
+  assert.match(pres.slides[1].lines.join(' '),/補助金なし：約51万円の負担減/);
+  assert.doesNotMatch(pres.slides[1].lines.join(' '),/124\.5万円|130\.5万円|補助金適用時/);
+  const confirmed=fakePres();
+  ctx.renderPptxSubsidyComparison(confirmed,c,make(),'confirmed');
+  assert.deepEqual(JSON.parse(JSON.stringify(confirmed.slides[1].charts[0].series.map(v=>v.values))),[[840,0,0],[0,255,130.5],[0,534,534]]);
 });
 
 test('usage slide labels each share and keeps purchases apart from household total',()=>{
@@ -132,11 +136,15 @@ test('Tokyo itemization is optional and rejects discordant totals',()=>{
 test('Tokyo board labels the subsidy reference and keeps the main close without provisional funds',()=>{
   const f=make(), p=fakePres();
   ctx.tokyoSubsidySlide(p,c,f,'pending',[600000,645000,0],'検証制度');
-  ctx.tokyoExpenseSlide(p,c,f,'pending');
-  ctx.tokyoSummarySlide(p,c,m,f,false,'検証',f);
+  ctx.tokyoExpenseSlide(p,c,{...f,subsidy:0,net:f.gross},'none');
+  ctx.tokyoSummarySlide(p,c,m,f,false,'検証',null);
   assert.match(p.slides[0].lines.join(' '),/参考：補助金.*太陽光 60万円.*蓄電池 64.5万円/);
-  assert.match(p.slides[1].lines.join(' '),/未確定/);
-  assert.match(p.slides[2].lines.join(' '),/買い続けると 約840万円.*導入すると 約789万円.*補助金なし.*約51万円の負担減.*参考.*未確定.*約665万円.*約176万円の負担減/);
+  assert.equal(p.slides.length,3);
+  assert.doesNotMatch(p.slides[1].lines.join(' '),/未確定|約665万円/);
+  assert.match(p.slides[2].lines.join(' '),/買い続けると 約840万円.*導入すると 約789万円.*補助金なし.*約51万円の負担減/);
+  assert.doesNotMatch(p.slides[2].lines.join(' '),/未確定|約665万円/);
+  assert.match(page,/tokyoExpenseSlide\(presR,cfg,isConfirmed\?subsidyFigs:figs,isConfirmed\?"confirmed":"none"\)/);
+  assert.match(page,/tokyoSummarySlide\(presR,cfg,m,figs,isConfirmed,proposalName,null\)/);
 });
 
 test('Tokyo closing uses confirmed totals and keeps the comment on its own final slide',()=>{
@@ -153,7 +161,7 @@ test('proposal and subsidy choices appear before the closing comment and export 
   const official=page.indexOf('id="pptx-subsidy-reference"');
   const comment=page.indexOf('id="ai-comment-text"');
   const button=page.indexOf('id="real-pptx-btn"');
-  assert(settings>=0 && settings<official && official<comment && comment<button);
+  assert(official>=0 && official<settings && settings<comment && comment<button);
   assert.equal(page.split('id="pptx-layout-style"').length,2);
 });
 
