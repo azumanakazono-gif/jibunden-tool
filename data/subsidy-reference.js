@@ -144,27 +144,39 @@ function setupSubsidyReference() {
         const label=document.getElementById('pptx-subsidy-label');
         const fit=document.getElementById('pptx-subsidy-fit-policy');
         const mode=document.getElementById('pptx-subsidy-mode');
-        const describe=()=>label.value===selection.label && fit.value===selection.fitPolicy && (!programField?.value||programField.value===r.id);
-        apply.addEventListener('click',()=>{
-          if(!label||!fit||!mode) return;
-          if(describe() && programField?.value===r.id) { note.textContent='この制度は「提案書の設定」に反映済みです。'; return; }
-          if(mode.value==='confirmed' && label.value!==selection.label) {
-            note.textContent='交付確定を選択中です。別の制度へ変更する場合は、先に「提案書の設定」の「補助金の扱い」を確認してください。';
-            return;
-          }
-          const replacement=(label.value.trim()&&label.value!==selection.label)||(fit.value!=='unspecified'&&fit.value!==selection.fitPolicy);
+        const describe=()=>label?.value===selection.label && fit?.value===selection.fitPolicy && (!programField || programField.value===r.id);
+        function programChecks(){
+          if(describe()) return [];
           const checks=[];
           if(r.status==='closed') checks.push('この制度の新規受付は終了しています。申請済み案件の参照に限ります。');
-          if(replacement) checks.push('入力済みの制度名・FIT・FIP条件を、この制度の内容に置き換えます。');
-          if(checks.length && !window.confirm(checks.join('\n')+' 続けますか？')) return;
-          const changedProgram=label.value.trim()!==selection.label||(programField?.value&&programField.value!==r.id);
+          if((label.value.trim()&&label.value!==selection.label)||
+             (fit.value!=='unspecified'&&fit.value!==selection.fitPolicy)||
+             (programField?.value&&programField.value!==r.id)) {
+            checks.push('入力済みの制度名・FIT・FIP条件を、この制度の内容に置き換えます。');
+          }
+          return checks;
+        }
+        function selectProgram(){
+          const changed=!describe();
           label.value=selection.label;
           fit.value=selection.fitPolicy;
           if(programField) programField.value=r.id;
-          if(changedProgram) flagCarryover();
+          return changed;
+        }
+        apply.addEventListener('click',()=>{
+          if(!label||!fit||!mode) return;
+          if(describe()) { note.textContent='この制度は「提案書の設定」に反映済みです。'; return; }
+          if(mode.value==='confirmed') {
+            note.textContent='交付確定を選択中です。別の制度へ変更する場合は、先に「提案書の設定」の「補助金の扱い」を確認してください。';
+            return;
+          }
+          const checks=programChecks();
+          if(checks.length && !window.confirm(checks.join('\n')+' 続けますか？')) return;
+          if(selectProgram()) flagCarryover();
           const message='「提案書の設定」に制度名とFIT・FIP条件を反映しました。補助金額・交付状況・売電方式は変えていません。';
           note.textContent=message;
           if(status) status.textContent=message;
+          if(typeof autoSaveToCurrent==='function' && typeof activeTab!=='undefined' && activeTab==='customer') autoSaveToCurrent();
         });
         if(r.estimateRule!=='yame-residential-pv-r8') continue;
         const box=add(card,'fieldset');
@@ -188,6 +200,8 @@ function setupSubsidyReference() {
         result.setAttribute('role','status');
         const use=add(box,'button','この概算を補助金額に入れる');
         use.type='button';
+        const useStatus=add(box,'p','');
+        useStatus.setAttribute('role','status');
         const context=()=>{
           if(typeof proposalMode==='undefined'||proposalMode==='battery_only') return null;
           const suffix=proposalMode==='pv_only'?'-so':'';
@@ -247,28 +261,42 @@ function setupSubsidyReference() {
         card.addEventListener('toggle',refresh);
         panel.addEventListener('toggle',refresh);
         panel.addEventListener('proposal-restored',()=>{ activeVariant=undefined; note.textContent=''; if(status) status.textContent=''; queueMicrotask(refresh); });
+        panel.addEventListener('proposal-restored',()=>{ useStatus.textContent=''; });
+        panel.addEventListener('proposal-settings-changed',()=>{ useStatus.textContent=''; queueMicrotask(refresh); });
         use.addEventListener('click',()=>{
           const current=refresh();
-          if(!current) return;
-          if(!describe()) { note.textContent='先に「この制度を選ぶ」を押して、制度名とFIT・FIP条件を反映してください。';return; }
-          if(mode.value==='confirmed') { note.textContent='交付確定額は概算で上書きしません。確定通知の金額は直接入力してください。';return; }
-          const next=String(current.estimate.yen/10000);
-          const amount=current.ctx.amount;
-          const parts=['pv','storage','other'].map(key=>document.getElementById('pptx-subsidy-'+key));
-          const partTotal=parts.reduce((sum,el)=>sum+Math.round(Number(el?.value||0)*10000),0);
-          if(parts.some(el=>el && el.value!=='') && partTotal!==current.estimate.yen) {
-            note.textContent='入力済みの内訳と概算額が一致しません。「提案書の設定」の内訳を見直すか空欄にしてください。';
+          if(!current||!label||!fit||!mode) { useStatus.textContent='必要な試算条件を確認してください。'; return; }
+          if(mode.value==='confirmed') {
+            useStatus.textContent='交付確定額は概算で上書きしません。見込み額として反映する場合は、先に「補助金の扱い」を交付申請予定・審査中に変更してください。';
             return;
           }
-          if(Number(amount.value)>0 && Number(amount.value)!==Number(next) && !window.confirm('入力済みの補助金額を参考額 '+next+'万円 に置き換えます。続けますか？')) return;
+          const next=String(current.estimate.yen/10000);
+          const amount=current.ctx.amount;
+          const parts=['pv','storage','other'].map(key=>el('pptx-subsidy-'+key));
+          const partTotal=parts.reduce((sum,el)=>sum+Math.round(Number(el?.value||0)*10000),0);
+          if(parts.some(el=>el && el.value!=='') && partTotal!==current.estimate.yen) {
+            useStatus.textContent='入力済みの内訳と概算額が一致しません。「提案書の設定」の内訳を見直すか空欄にしてください。';
+            return;
+          }
+          const checks=programChecks();
+          if(Number(amount.value)>0 && Number(amount.value)!==Number(next)) checks.push('入力済みの補助金額を参考額 '+next+'万円 に置き換えます。');
+          if(checks.length && !window.confirm(checks.join('\n')+' 続けますか？')){
+            useStatus.textContent='反映しませんでした。入力済みの内容はそのままです。';
+            return;
+          }
+          // The estimate button deliberately selects its own program as well as the amount.
+          selectProgram();
           amount.value=next;
           mode.value='pending';
           const {flag}=active();
           if(flag) flag.value='';
           showReview();
           amount.dispatchEvent(new Event('input',{bubbles:true}));
-          const message='補助金額に参考額 '+next+'万円を入力し、「交付申請予定・審査中」にしました。金額は直接修正できます。';
-          note.textContent=message;
+          mode.dispatchEvent(new Event('change',{bubbles:true}));
+          saveDraft();
+          const destination=amount.id==='sub-so'?'太陽光のみ':'太陽光＋蓄電池';
+          const message=destination+'の補助金額に参考額 '+next+'万円を入力しました（交付申請予定・審査中）。';
+          useStatus.textContent=message;
           if(status) status.textContent=message;
         });
         refresh();
