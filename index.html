@@ -1200,7 +1200,7 @@ canvas#mini-chart { height: 220px !important; }
       </div>
       <div class="grid3" style="margin-bottom:12px">
         <div class="field" id="field-ag-wrap"><label>年間発電量（kWh）<span style="font-size:10px;color:var(--mg);margin-left:4px">太陽光パネルの年間発電量</span></label><input type="number" id="ag" value="7700" min="2000" max="20000" step="100" oninput="calc()"></div>
-        <div class="field" id="sub-combined-wrap">
+        <div class="field" id="sub-combined-wrap" style="display:none" hidden>
           <label for="sub">補助金額（万円）<span style="font-size:10px;color:var(--mg);margin-left:4px">国・自治体補助金（任意）</span></label>
           <input type="number" id="sub" value="0" min="0" max="500" step="0.1" oninput="calc()">
         </div>
@@ -1239,6 +1239,19 @@ canvas#mini-chart { height: 220px !important; }
       </div>
     </div>
 
+    <section class="section-card" id="subsidy-slot-pv_battery" aria-label="太陽光＋蓄電池の補助金">
+      <div class="field"><label><input type="checkbox" id="subsidy-use-pv_battery" aria-controls="subsidy-editor"> 太陽光＋蓄電池で補助金を使う</label></div>
+      <p id="subsidy-slot-note-pv_battery" style="font-size:12px;margin:6px 0" role="status"></p>
+      <button type="button" id="subsidy-edit-pv_battery" style="display:none">この案の補助金を設定する</button>
+      <div id="subsidy-mount-pv_battery"></div>
+    </section>
+    <section class="section-card" id="subsidy-slot-battery_only" aria-label="蓄電池のみの補助金">
+      <div class="field"><label><input type="checkbox" id="subsidy-use-battery_only" aria-controls="subsidy-editor"> 蓄電池のみで補助金を使う</label></div>
+      <p id="subsidy-slot-note-battery_only" style="font-size:12px;margin:6px 0" role="status"></p>
+      <button type="button" id="subsidy-edit-battery_only" style="display:none">この案の補助金を設定する</button>
+      <div id="subsidy-mount-battery_only"></div>
+    </section>
+    <div id="subsidy-editor" style="display:none" hidden>
     <div class="section-card" id="subsidy-reference-card">
       <div class="section-title">📋 補助制度の公式情報</div>
       <div class="field">
@@ -1255,19 +1268,12 @@ canvas#mini-chart { height: 220px !important; }
     </div>
 
     <fieldset class="section-card" id="proposal-output-settings" style="min-width:0">
-        <legend class="section-title">提案書の設定（補助金・レイアウト）</legend>
+        <legend class="section-title">提案書の設定（この案の補助金）</legend>
         <div style="display:flex;gap:14px;flex-wrap:wrap">
-          <div class="field"><label for="pptx-layout-style">スライド構成</label>
-            <select id="pptx-layout-style" aria-describedby="pptx-layout-note">
-              <option value="standard">標準版</option>
-              <option value="tokyo">補助金活用版</option>
-            </select>
-            <span id="pptx-layout-note" style="font-size:12px">スライドの構成だけが変わります。補助金の有無・確認状況は「補助金の扱い」で選びます。</span>
-          </div>
           <div class="field"><label for="pptx-subsidy-mode">補助金の扱い</label>
             <select id="pptx-subsidy-mode" aria-describedby="pptx-subsidy-note">
               <option value="pending">交付申請予定・審査中（参考額）</option>
-              <option value="none">補助金なし（資料に掲載しない）</option>
+              <option value="none" hidden>補助金なし</option>
               <option value="confirmed">交付確定（入力額を確定額として表示）</option>
             </select>
           </div>
@@ -1285,6 +1291,7 @@ canvas#mini-chart { height: 220px !important; }
           <input id="pptx-subsidy-label" type="text" maxlength="60" placeholder="公式情報カードから選択、または手入力">
           <span id="pptx-subsidy-selected-status" role="status" style="font-size:12px"></span>
           <input type="hidden" id="pptx-subsidy-program-id">
+          <input type="hidden" id="pptx-subsidy-enabled">
           <input type="hidden" id="pptx-subsidy-review-pv">
           <input type="hidden" id="pptx-subsidy-review-combined">
           <input type="hidden" id="subsidy-estimate-pcs-combined">
@@ -1309,6 +1316,7 @@ canvas#mini-chart { height: 220px !important; }
         </details>
         <p id="pptx-subsidy-note" style="font-size:12px;margin:3px 0 0">補助金額は入力欄の額を使用します。交付申請予定・審査中の見込み額は、補助金ページだけに記載します。構成や供給エリアを選んでも補助金は自動適用されません。入力済みの補助金を確定額として使わないときは、入力額を前提としたローンとAIコメントを帳票に掲載しません。</p>
     </fieldset>
+    </div>
 
     <!-- ══════ 太陽光のみ システム設計カード ══════ -->
     <div class="section-card" id="system-design-card-so" style="border:2px solid #7dd3fc;background:#f8fbff">
@@ -1351,8 +1359,8 @@ canvas#mini-chart { height: 220px !important; }
       </div>
       <div class="grid3" style="margin-bottom:12px">
         <div class="field"><label>年間発電量（kWh）<span style="font-size:10px;color:#1d4ed8;margin-left:4px">太陽光パネルの年間発電量</span></label><input type="number" id="ag-so" value="7722" min="2000" max="20000" step="100" oninput="calc()"></div>
-        <div class="field">
-          <label>補助金額（万円）<span style="font-size:10px;color:#1d4ed8;margin-left:4px">国・自治体補助金（任意）</span></label>
+        <div class="field" id="sub-pv-wrap" style="display:none" hidden>
+          <label for="sub-so">補助金額（万円）<span style="font-size:10px;color:#1d4ed8;margin-left:4px">国・自治体補助金（任意）</span></label>
           <input type="number" id="sub-so" value="0" min="0" max="500" step="0.1" oninput="calc()">
         </div>
         <div class="field"><label>保証年数（年）</label><input type="number" id="wy-so" value="20" min="10" max="25" step="5" oninput="calc()"></div>
@@ -1396,6 +1404,13 @@ canvas#mini-chart { height: 220px !important; }
         <div id="self-detail-so" style="display:none"></div>
       </div>
     </div>
+
+    <section class="section-card" id="subsidy-slot-pv_only" aria-label="太陽光のみの補助金">
+      <div class="field"><label><input type="checkbox" id="subsidy-use-pv_only" aria-controls="subsidy-editor"> 太陽光のみで補助金を使う</label></div>
+      <p id="subsidy-slot-note-pv_only" style="font-size:12px;margin:6px 0" role="status"></p>
+      <button type="button" id="subsidy-edit-pv_only" style="display:none">この案の補助金を設定する</button>
+      <div id="subsidy-mount-pv_only"></div>
+    </section>
 
     <!-- 売電設定（グローバル共有） -->
     <div class="section-card" id="sale-setting-card" style="opacity:1;pointer-events:auto">
@@ -1970,6 +1985,17 @@ canvas#mini-chart { height: 220px !important; }
         style="display:none;margin-top:10px;padding:12px 15px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#991b1b;font-size:14px;font-weight:700;line-height:1.6"></div>
 
       <script type="module" src="./data/subsidy-reference.js?v=20261215-apply"></script>
+
+      <fieldset id="proposal-layout-settings" style="margin:18px 0 0;padding:12px 14px;border:1px solid var(--border);border-radius:8px">
+        <legend style="font-weight:700">提案書のレイアウト</legend>
+          <div class="field"><label for="pptx-layout-style">スライド構成</label>
+            <select id="pptx-layout-style" aria-describedby="pptx-layout-note">
+              <option value="standard">標準版</option>
+              <option value="tokyo">補助金活用版</option>
+            </select>
+            <span id="pptx-layout-note" style="font-size:12px">スライドの順番と構成だけを切り替えます。補助金の設定は各案の設計欄で行います。</span>
+          </div>
+      </fieldset>
 
       <!-- AIクロージングコメント（実データ版 最終ページ用） -->
       <div class="field" style="margin-top:24px">
@@ -4841,7 +4867,7 @@ const PPTX_OPTION_FIELDS = Object.freeze({
   layout:'pptx-layout-style', subsidyStatus:'pptx-subsidy-mode', fitPolicy:'pptx-subsidy-fit-policy',
   programLabel:'pptx-subsidy-label', solarSubsidy:'pptx-subsidy-pv',
   storageSubsidy:'pptx-subsidy-storage', otherSubsidy:'pptx-subsidy-other',
-  programId:'pptx-subsidy-program-id', reviewPv:'pptx-subsidy-review-pv',
+  subsidyEnabled:'pptx-subsidy-enabled', programId:'pptx-subsidy-program-id', reviewPv:'pptx-subsidy-review-pv',
   reviewCombined:'pptx-subsidy-review-combined',
   estimatePcsCombined:'subsidy-estimate-pcs-combined',
   estimateExpenseCombined:'subsidy-estimate-expense-combined',
@@ -4860,6 +4886,7 @@ function normalizePptxFields(input) {
   return {
     layout:pick(o.layout,['standard','tokyo'],'standard'),
     subsidyStatus:pick(o.subsidyStatus,['none','pending','confirmed'],'pending'),
+    subsidyEnabled:pick(o.subsidyEnabled,['on','off'],''),
     fitPolicy:pick(o.fitPolicy,['unspecified','allowed','prohibited','unverified'],'unspecified'),
     programLabel:typeof o.programLabel==='string'?o.programLabel.trim().slice(0,60):'',
     solarSubsidy:amount(o.solarSubsidy), storageSubsidy:amount(o.storageSubsidy), otherSubsidy:amount(o.otherSubsidy),
@@ -4874,7 +4901,7 @@ function normalizePptxFields(input) {
 }
 
 const PPTX_SUBSIDY_MODES=['pv_battery','pv_only','battery_only'];
-const PPTX_PER_MODE_KEYS=['subsidyStatus','fitPolicy','programLabel','solarSubsidy','storageSubsidy','otherSubsidy','programId','reviewPv','reviewCombined'];
+const PPTX_PER_MODE_KEYS=['subsidyStatus','subsidyEnabled','fitPolicy','programLabel','solarSubsidy','storageSubsidy','otherSubsidy','programId','reviewPv','reviewCombined'];
 const pptxModeKey=mode=>PPTX_SUBSIDY_MODES.includes(mode)?mode:'pv_battery';
 let pptxOptionsMode='pv_battery';
 let pptxOptionsByMode={};
@@ -4924,13 +4951,55 @@ function switchPptxProposalMode(mode) {
   document.getElementById('pptx-subsidy-selected-status').textContent='';
   document.getElementById("pptx-subsidy-reference")?.dispatchEvent?.(new Event("proposal-settings-changed"));
 }
-function currentSubsidyStatus(mode) {
+function settingsForSubsidyMode(mode) {
   const key=pptxModeKey(mode);
-  return key===pptxOptionsMode ? readPptxFields().subsidyStatus :
-    pickPptxModeFields(pptxOptionsByMode[key]).subsidyStatus;
+  return key===pptxOptionsMode ? readPptxFields() : pickPptxModeFields(pptxOptionsByMode[key]);
+}
+function currentSubsidyStatus(mode) { return settingsForSubsidyMode(mode).subsidyStatus; }
+function rawSubsidyAmount(mode) {
+  const id=mode==='pv_only'?'sub-so':mode==='battery_only'?'sub-battery':'sub';
+  return Number(document.getElementById(id)?.value)||0;
+}
+function subsidyUseFor(mode, amount=rawSubsidyAmount(mode)) {
+  const o=settingsForSubsidyMode(mode);
+  // Explicit switches win. Older history keeps a previously used subsidy but new blank proposals start off.
+  return o.subsidyEnabled==='on' || (o.subsidyEnabled==='' && o.subsidyStatus!=='none' && (amount>0 || !!o.programId || !!o.programLabel));
+}
+function setProposalSubsidyUse(mode,enabled) {
+  const key=pptxModeKey(mode);
+  const fields=pickPptxModeFields(settingsForSubsidyMode(key));
+  fields.subsidyEnabled=enabled?'on':'off';
+  if(enabled && fields.subsidyStatus==='none')fields.subsidyStatus='pending';
+  pptxOptionsByMode[key]=fields;
+  if(key===pptxOptionsMode)writePptxFields(fields,['subsidyEnabled','subsidyStatus']);
 }
 function confirmedSubsidyFor(mode,amount,gross) {
-  return currentSubsidyStatus(mode)==='confirmed' && Number.isFinite(amount) && amount>0 && amount<=gross ? amount : 0;
+  return subsidyUseFor(mode,amount) && currentSubsidyStatus(mode)==='confirmed' && Number.isFinite(amount) && amount>0 && amount<=gross ? amount : 0;
+}
+
+function renderSubsidyControls() {
+  const get=id=>document.getElementById(id);
+  const editor=get('subsidy-editor');
+  const active=pptxModeKey(proposalMode);
+  const mount=get('subsidy-mount-'+active);
+  if(!editor||!mount)return;
+  if(editor.parentElement!==mount) mount.append(editor);
+  const show=subsidyUseFor(active);
+  editor.hidden=!show;
+  editor.style.display=show?'':'none';
+  const rawFields={pv_battery:'sub-combined-wrap',pv_only:'sub-pv-wrap',battery_only:'sub-battery-wrap'};
+  for(const mode of PPTX_SUBSIDY_MODES){
+    const enabled=subsidyUseFor(mode);
+    const slot=get('subsidy-slot-'+mode),check=get('subsidy-use-'+mode),note=get('subsidy-slot-note-'+mode),edit=get('subsidy-edit-'+mode),raw=get(rawFields[mode]);
+    if(slot)slot.style.display=(mode==='battery_only'?active==='battery_only':active!=='battery_only')?'':'none';
+    if(check)check.checked=enabled;
+    const showRaw=enabled&&(mode==='pv_only'||mode===active||(mode==='pv_battery'&&active==='pv_only'));
+    if(raw){raw.hidden=!showRaw;raw.style.display=showRaw?'':'none';}
+    if(edit)edit.style.display=enabled&&mode!==active?'':'none';
+    if(note)note.textContent=enabled&&mode!==active
+      ? (currentSubsidyStatus(mode)==='confirmed'?'交付確定':'交付申請予定・審査中')+'｜補助金額 '+rawSubsidyAmount(mode).toLocaleString('ja-JP')+'万円'
+      : '';
+  }
 }
 
 function saveFormToData(data) {
@@ -7778,6 +7847,7 @@ function initPowerRequiredGuard() {
   for(const type of ['click','focusin','beforeinput','keydown']) form.addEventListener(type,guard,true);
 }
 function calc() {
+  renderSubsidyControls();
   updatePowerRequiredWarning();
   updateBuyPlanMasterStatus();
   const trialBlocked=syncRetailerTrialCards();
@@ -7972,7 +8042,7 @@ function calc() {
       `<span style="color:var(--muted)">　－　補助金：<b style="color:#16a34a">${m.subsidyMan}万円</b></span>` +
       `<span style="color:var(--muted)">　＝　` +
       `<b style="color:var(--dg);font-size:15px">実質費用：${m.totalCostMan}万円</b></span>`;
-  } else if (rawCombinedSubsidy>0 && currentSubsidyStatus(combinedDisplayMode)==='pending') {
+  } else if (rawCombinedSubsidy>0 && subsidyUseFor(combinedDisplayMode) && currentSubsidyStatus(combinedDisplayMode)==='pending') {
     subEl.style.display='';
     subEl.textContent='補助金は交付申請予定・審査中。見込み額は本比較に含めません。';
   } else {
@@ -8098,7 +8168,7 @@ function calc() {
     var subElSo = document.getElementById('subsidy-summary-so');
     if (subElSo) {
       if (subSo > 0) { subElSo.style.display=''; subElSo.innerHTML='工事費用：<b>'+mSo.grossCostMan+'万円</b> − 補助金：<b style="color:#16a34a">'+mSo.subsidyMan+'万円</b> ＝ <b style="font-size:15px">実質：'+mSo.totalCostMan+'万円</b>'; }
-      else if(v('sub-so')>0 && currentSubsidyStatus('pv_only')==='pending'){ subElSo.style.display=''; subElSo.textContent='補助金は交付申請予定・審査中。見込み額は本比較に含めません。'; }
+      else if(v('sub-so')>0 && subsidyUseFor('pv_only') && currentSubsidyStatus('pv_only')==='pending'){ subElSo.style.display=''; subElSo.textContent='補助金は交付申請予定・審査中。見込み額は本比較に含めません。'; }
       else { subElSo.style.display='none'; }
     }
     // ── 太陽光のみ：年間自家消費メリット / 年間余剰売電収入 カード ──
@@ -9589,6 +9659,7 @@ async function generatePPTX(mode) {
   const hRaw = buildCfg(hypData, 0, 20,true);
   const originalCfg = {...cfg};
   const exportOptions=readPptxOptions();
+  if(!subsidyUseFor(proposalMode)) exportOptions.subsidyStatus='none';
   const layout=exportOptions.layout;
   const tokyo=outReal && layout==="tokyo";
   let subsidyScenario;
@@ -9620,7 +9691,7 @@ async function generatePPTX(mode) {
   }
   if (isConfirmed && !window.confirm("補助金 "+pptxMan(subsidyScenario.amount*10000,2)+" を、交付確定額として記載します。確定通知を確認済みですか？")) return;
   const mainSubsidy=isConfirmed?subsidyScenario.amount:0;
-  const unconfirmedInput=outReal && !isConfirmed && Number(originalCfg.subsidyAmount)>0;
+  const unconfirmedInput=outReal && subsidyScenario.status==='pending' && Number(originalCfg.subsidyAmount)>0;
   if(outReal) {
     cfg.subsidyAmount=mainSubsidy;
     if(unconfirmedInput) cfg.monthlyLoanPayment=0;
@@ -10791,7 +10862,7 @@ window.addEventListener('storage', e => {
       return;
     }
     if (amount === Math.round(Number(target.amount.value) * 10000)) { sync(); return; }
-    mode.value = amount === 0 ? 'none' : 'pending';
+    mode.value = 'pending';
     target.amount.value = String(amount / 10000);
     // Use the same recalculation and persistence paths as a direct edit.
     target.amount.dispatchEvent(new Event('input', { bubbles: true }));
@@ -10808,6 +10879,19 @@ window.addEventListener('storage', e => {
   el('pptx-subsidy-reference')?.addEventListener('proposal-restored', () => queueMicrotask(() => sync()));
   el('pptx-subsidy-reference')?.addEventListener('proposal-settings-changed', () => queueMicrotask(() => sync()));
   mode.addEventListener('change', () => calc());
+  for (const kind of ['pv_battery','pv_only','battery_only']) {
+    const check=el('subsidy-use-'+kind);
+    check?.addEventListener('change',()=>{
+      const enabled=check.checked;
+      setProposalSubsidyUse(kind,enabled);
+      if(enabled && proposalMode!==kind) setProposalMode(kind);
+      else {
+        if(proposalMode===kind) clearAIComment();
+        calc();
+      }
+    });
+    el('subsidy-edit-'+kind)?.addEventListener('click',()=>setProposalMode(kind));
+  }
   sync();
 })();
 </script>
