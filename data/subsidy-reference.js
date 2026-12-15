@@ -67,15 +67,15 @@ function setupSubsidyReference() {
   const warning=el('pptx-subsidy-review-warning');
   const programLabel=el('pptx-subsidy-label');
   const active=()=>typeof proposalMode!=='undefined'&&proposalMode==='pv_only'
-    ? {flag:pvFlag,amount:el('sub-so')} : {flag:combinedFlag,amount:el('sub')};
+    ? {flag:pvFlag,amount:el('sub-so')} : {flag:combinedFlag,amount:el(typeof proposalMode!=='undefined'&&proposalMode==='battery_only'?'sub-battery':'sub')};
   const reviewButtons=[['combined',combinedFlag],['pv',pvFlag]].map(([id,flag])=>[el('pptx-subsidy-review-confirm-'+id),flag]);
   const showReview=()=>{
     if(warning) warning.hidden=reviewButtons.every(([,flag])=>flag?.value!=='required');
     reviewButtons.forEach(([btn,flag])=>{if(btn) btn.hidden=flag?.value!=='required';});
   };
   const flagCarryover=()=>{
-    if(pvFlag&&Number(el('sub-so')?.value)>0) pvFlag.value='required';
-    if(combinedFlag&&Number(el('sub')?.value)>0) combinedFlag.value='required';
+    const {flag,amount}=active();
+    if(flag&&Number(amount?.value)>0) flag.value='required';
     showReview();
   };
   programLabel?.addEventListener('change',()=>{
@@ -83,9 +83,10 @@ function setupSubsidyReference() {
     flagCarryover();
   });
   panel.addEventListener('proposal-restored',showReview);
+  panel.addEventListener('proposal-settings-changed',showReview);
   reviewButtons.forEach(([btn,flag],i)=>btn?.addEventListener('click',()=>{
     if(!flag||flag.value!=='required') return;
-    const amount=el(i===0?'sub':'sub-so');
+    const amount=active().amount;
     const man=Number(amount?.value)||0;
     if(!window.confirm('補助金額 '+man.toLocaleString('ja-JP')+'万円 と記載内訳が、変更後の制度に合っていることを確認しましたか？')) return;
     flag.value='';
@@ -266,7 +267,7 @@ function setupSubsidyReference() {
           if(flag) flag.value='';
           showReview();
           amount.dispatchEvent(new Event('input',{bubbles:true}));
-          const message='補助金額に参考額 '+next+'万円を入力し、「確認中」にしました。金額は直接修正できます。';
+          const message='補助金額に参考額 '+next+'万円を入力し、「交付申請予定・審査中」にしました。金額は直接修正できます。';
           note.textContent=message;
           if(status) status.textContent=message;
         });
