@@ -96,7 +96,7 @@ function tokyoSubsidySlide(pres,c,f,status,parts,program='') {
   const s=tokyoSlide(pres,confirmed?'交付確定した補助金と実質負担':'参考：補助金を受け取れた場合の実質負担',confirmed?'交付確定':'参考試算');
   s.txt(program||'案件ごとに入力された補助金額で計算しています。',0.32,0.82,9.26,0.40);
   [0.32,5.03].forEach(x=>s.box(x,1.42,4.57,2.19,s.pale));
-  s.txt(confirmed?'補助金（交付確定額）':'補助金（見込み額・未確定）',0.50,1.55,4.16,0.30,{bold:true});
+  s.txt(confirmed?'補助金（交付確定額）':'補助金（申請予定・審査中の見込み額）',0.50,1.55,4.16,0.30,{bold:true});
   const itemized=(parts||[]).map((n,i)=>n>0?['太陽光','蓄電池','その他'][i]+' '+pptxMan(n,2):'').filter(Boolean).join(' ／ ');
   s.txt(itemized||'内訳は交付関係書類・制度要領で確認',0.50,1.99,4.16,0.47,{fontSize:10,color:s.muted});
   s.txt('合計　'+pptxMan(f.subsidy,2),0.50,2.73,4.16,0.50,{fontSize:25,bold:true});
