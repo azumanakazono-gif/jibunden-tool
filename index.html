@@ -1235,6 +1235,21 @@ canvas#mini-chart { height: 220px !important; }
       </div>
     </div>
 
+    <div class="section-card" id="subsidy-reference-card">
+      <div class="section-title">📋 補助制度の公式情報</div>
+      <div class="field">
+        <label for="subsidy-design-entry">提案に入れる補助額（万円）</label>
+        <input type="number" id="subsidy-design-entry" min="0" max="500" step="0.0001" inputmode="decimal" aria-describedby="subsidy-design-hint subsidy-design-status">
+        <p id="subsidy-design-hint" style="font-size:12px">ここで入力した額は、該当するシステム設計の「補助金額（万円）」に自動で入ります。資料では「確認中」扱いです。交付確定額は見込み額で上書きしません。</p>
+        <p id="subsidy-design-status" role="status" style="font-size:12px"></p>
+      </div>
+        <details id="pptx-subsidy-reference" class="rate-fallback" style="margin-top:10px">
+          <summary>公式制度を探す・補助金の目安を計算</summary>
+          <p style="font-size:12px">公式要領を確認済みの制度を掲載します。「この制度を選ぶ」で上の制度名とFIT・FIPの条件に反映します。受付状況と案件の交付確定は別です。制度を選ぶだけでは補助金額や売電方式は変わりません。</p>
+          <div data-subsidy-content aria-live="polite"></div>
+        </details>
+    </div>
+
     <!-- ══════ 太陽光のみ システム設計カード ══════ -->
     <div class="section-card" id="system-design-card-so" style="border:2px solid #7dd3fc;background:#f8fbff">
       <div class="section-title" style="color:#fff;background:#2563eb;border-bottom:none;padding:10px 14px;border-radius:8px;margin-bottom:12px">☀️ システム設計（太陽光のみ）</div>
@@ -1933,11 +1948,6 @@ canvas#mini-chart { height: 220px !important; }
             <button type="button" id="pptx-subsidy-review-confirm-pv" hidden>太陽光のみの金額を確認した</button>
           </div>
         </div>
-        <details id="pptx-subsidy-reference" class="rate-fallback" style="margin-top:10px">
-          <summary>補助制度の公式情報</summary>
-          <p style="font-size:12px">公式要領を確認済みの制度を掲載します。「この制度を選ぶ」で上の制度名とFIT・FIPの条件に反映します。受付状況と案件の交付確定は別です。補助金額・売電方式は自動では変わりません。</p>
-          <div data-subsidy-content aria-live="polite"></div>
-        </details>
         <details style="margin:8px 0">
           <summary>補助金ページに内訳を出す（任意）</summary>
           <p style="margin:8px 0;font-size:12px">入力した内訳は「補助金活用版」で補助金ページを出力するときに表示します。</p>
@@ -1950,7 +1960,7 @@ canvas#mini-chart { height: 220px !important; }
         </details>
         <p id="pptx-subsidy-note" style="font-size:12px;margin:3px 0 0">補助金額は入力欄の額を使用します。確認中の額は参考ページにだけ記載します。構成や供給エリアを選んでも補助金は自動適用されません。入力済みの補助金を確定額として使わないときは、入力額を前提としたローンとAIコメントを帳票に掲載しません。</p>
       </fieldset>
-      <script type="module" src="./data/subsidy-reference.js?v=20261211-attribution"></script>
+      <script type="module" src="./data/subsidy-reference.js?v=20261215-design"></script>
 
       <!-- AIクロージングコメント（実データ版 最終ページ用） -->
       <div class="field" style="margin-top:24px">
@@ -10659,6 +10669,60 @@ window.addEventListener('storage', e => {
     try { _applyLifecyclePlanUpdate(JSON.parse(e.newValue)); } catch (err) {}
   }
 });
+</script>
+<script id="subsidy-design-sync">
+(() => {
+  const el = id => document.getElementById(id);
+  const entry = el('subsidy-design-entry');
+  const mode = el('pptx-subsidy-mode');
+  const status = el('subsidy-design-status');
+  if (!entry || !mode || !status) return;
+  function current() {
+    if (proposalMode === 'battery_only') return null;
+    const solarOnly = proposalMode === 'pv_only';
+    return {
+      amount: el(solarOnly ? 'sub-so' : 'sub'),
+      cost: el(solarOnly ? 'ck-so' : 'ck'),
+      label: solarOnly ? '太陽光のみ' : '太陽光＋蓄電池'
+    };
+  }
+  function sync(message) {
+    const target = current();
+    const locked = mode.value === 'confirmed';
+    entry.disabled = !target?.amount || locked;
+    entry.value = target?.amount?.value ?? '';
+    status.textContent = message ?? (!target ? '太陽光を含む提案で使えます。' :
+      locked ? '交付確定額を保護しています。変更するときは先に資料設定の「補助金の扱い」を確認してください。' :
+      '反映先：' + target.label + 'の補助金額');
+  }
+  entry.addEventListener('change', () => {
+    const target = current();
+    if (!target?.amount || mode.value === 'confirmed' || entry.value === '') { sync(); return; }
+    const amount = Math.round(Number(entry.value) * 10000);
+    const gross = Math.round(Number(target.cost?.value) * 10000);
+    const max = Math.round(Number(target.amount.max || entry.max) * 10000);
+    if (!Number.isSafeInteger(amount) || amount < 0 || amount > max || (gross > 0 && amount > gross)) {
+      sync('金額を反映できません。補助額が税込工事費と入力上限を超えていないか確認してください。');
+      return;
+    }
+    if (amount === Math.round(Number(target.amount.value) * 10000)) { sync(); return; }
+    mode.value = amount === 0 ? 'none' : 'pending';
+    target.amount.value = String(amount / 10000);
+    // Use the same recalculation and persistence paths as a direct edit.
+    target.amount.dispatchEvent(new Event('input', { bubbles: true }));
+    mode.dispatchEvent(new Event('change', { bubbles: true }));
+    sync(amount === 0 ? target.label + 'の補助金額を0万円にしました。' :
+      target.label + 'の補助金額に ' + target.amount.value + '万円を反映しました（確認中）。');
+  });
+  for (const id of ['sub','sub-so','pptx-subsidy-mode']) {
+    for (const event of ['input','change']) el(id)?.addEventListener(event, () => sync());
+  }
+  for (const kind of ['pv_battery','pv_only','battery_only']) {
+    el('pm-btn-' + kind)?.addEventListener('click', () => queueMicrotask(() => sync()));
+  }
+  el('pptx-subsidy-reference')?.addEventListener('proposal-restored', () => queueMicrotask(() => sync()));
+  sync();
+})();
 </script>
 </body>
 </html>
