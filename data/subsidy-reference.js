@@ -192,16 +192,24 @@ function setupSubsidyReference() {
           const suffix=proposalMode==='pv_only'?'-so':'';
           return {pv:document.getElementById('sk'+suffix),amount:document.getElementById('sub'+suffix),gross:document.getElementById('ck'+suffix)};
         };
-        const entered=new Map();
+        // Store only the manual calculation inputs. Proposal totals and estimates are derived.
+        const persisted=variant=>{
+          if(!variant) return {};
+          const kind=variant==='sk-so'?'pv':'combined';
+          return {pcs:el('subsidy-estimate-pcs-'+kind),expense:el('subsidy-estimate-expense-'+kind)};
+        };
+        const saveDraft=()=>{
+          if(typeof autoSaveToCurrent==='function' && typeof activeTab!=='undefined' && activeTab==='customer') autoSaveToCurrent();
+        };
         let activeVariant;
         const refresh=()=>{
           const ctx=context();
           const variant=ctx?.pv?.id;
           if(variant!==activeVariant){
             activeVariant=variant;
-            const values=entered.get(variant);
-            pcs.value=values?.pcs??'';
-            expense.value=values?.expense??'';
+            const values=persisted(variant);
+            pcs.value=values.pcs?.value??'';
+            expense.value=values.expense?.value??'';
           }
           pvInput.value=ctx?.pv?.value??'';
           grossInput.value=ctx?.gross?.value??'';
@@ -216,19 +224,28 @@ function setupSubsidyReference() {
           return use.disabled?null:{ctx,estimate};
         };
         [pcs,expense].forEach(field=>field.addEventListener('input',()=>{
-          if(activeVariant) entered.set(activeVariant,{pcs:pcs.value,expense:expense.value});
+          const values=persisted(activeVariant);
+          if(values.pcs) values.pcs.value=pcs.value;
+          if(values.expense) values.expense.value=expense.value;
+          saveDraft();
           refresh();
         }));
         ['sk','sk-so','ck','ck-so','pkg-extra','pkg-extra-pv','pkg-extra-so'].forEach(id=>el(id)?.addEventListener('input',refresh));
         ['pkg-select','pkg-select-pv','pkg-select-so'].forEach(id=>el(id)?.addEventListener('change',()=>{
           const variant=context()?.pv?.id;
-          if(variant){ entered.delete(variant); activeVariant=undefined; }
+          if(variant){
+            const values=persisted(variant);
+            if(values.pcs) values.pcs.value='';
+            if(values.expense) values.expense.value='';
+            activeVariant=undefined;
+            saveDraft();
+          }
           refresh();
         }));
         ['pv_battery','pv_only','battery_only'].forEach(mode=>el('pm-btn-'+mode)?.addEventListener('click',()=>queueMicrotask(refresh)));
         card.addEventListener('toggle',refresh);
         panel.addEventListener('toggle',refresh);
-        panel.addEventListener('proposal-restored',()=>{ entered.clear(); activeVariant=undefined; note.textContent=''; if(status) status.textContent=''; refresh(); });
+        panel.addEventListener('proposal-restored',()=>{ activeVariant=undefined; note.textContent=''; if(status) status.textContent=''; queueMicrotask(refresh); });
         use.addEventListener('click',()=>{
           const current=refresh();
           if(!current) return;
