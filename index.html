@@ -9825,7 +9825,7 @@ async function generatePPTX(mode) {
       sl.addShape(presM.ShapeType.rect,{x:8.2,y:0.17,w:1.55,h:0.56,fill:{color:"4B5563"},line:{color:"4B5563"}});
       sl.addText("モデルケース",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:9,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
       addBrand(sl,presM);
-      const sc=[{icon:"☀️",title:"太陽光パネル",value:`${hCfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(hCfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔋",title:"蓄電池",value:`${hCfg.batteryCapacityKWh} kWh`,desc:"夜間・曇天時も\n安定して供給",col:C.midGreen},{icon:"🔒",title:"安心保証",value:"要確認",desc:"対象・期間は\n機器や契約条件別",col:C.lightGreen}];
+      const sc=[{icon:"☀️",title:"太陽光パネル",value:`${hCfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(hCfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔋",title:"蓄電池",value:`${hCfg.batteryCapacityKWh} kWh`,desc:"夜間・曇天時も\n安定して供給",col:C.midGreen},{icon:"🔒",title:"安心保証",value:"20年間",desc:"20年安心プラン\n対象・条件は別途ご案内",col:C.lightGreen}];
       sc.forEach((card,i)=>{
         const x=0.5+i*3.05;
         sl.addShape(presM.ShapeType.rect,{x,y:1.1,w:2.8,h:2.5,fill:{color:C.white},line:{color:C.lightGray},shadow:{type:"outer",blur:8,offset:3,angle:135,color:"000000",opacity:0.1}});
@@ -10046,8 +10046,8 @@ async function generatePPTX(mode) {
       sl.addText("実データ",{x:8.2,y:0.17,w:1.55,h:0.56,fontSize:11,bold:true,color:C.white,align:"center",valign:"middle",fontFace:"Meiryo",margin:0});
       addBrand(sl,presR);
       (proposalMode === 'pv_only'
-        ? [{icon:"☀️",title:"太陽光パネル",value:`${cfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(cfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔒",title:"安心保証",value:"要確認",desc:"対象・期間は\n機器や契約条件別",col:C.lightGreen}]
-        : [{icon:"☀️",title:"太陽光パネル",value:`${cfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(cfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔋",title:"蓄電池",value:`${cfg.batteryCapacityKWh} kWh`,desc:"夜間・曇天時も\n安定して供給",col:C.midGreen},{icon:"🔒",title:"安心保証",value:"要確認",desc:"対象・期間は\n機器や契約条件別",col:C.lightGreen}]
+        ? [{icon:"☀️",title:"太陽光パネル",value:`${cfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(cfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔒",title:"安心保証",value:"20年間",desc:"20年安心プラン\n対象・条件は別途ご案内",col:C.lightGreen}]
+        : [{icon:"☀️",title:"太陽光パネル",value:`${cfg.solarCapacityKW} kW`,desc:`年間発電量\n約${fmt(cfg.annualGenerationKWh)} kWh`,col:C.gold},{icon:"🔋",title:"蓄電池",value:`${cfg.batteryCapacityKWh} kWh`,desc:"夜間・曇天時も\n安定して供給",col:C.midGreen},{icon:"🔒",title:"安心保証",value:"20年間",desc:"20年安心プラン\n対象・条件は別途ご案内",col:C.lightGreen}]
       ).forEach((card,i,arr)=>{
         const step = arr.length === 2 ? 3.5 : 3.05;
         const x = (arr.length === 2 ? 1.25 : 0.5) + i*step;
