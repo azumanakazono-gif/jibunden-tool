@@ -1283,6 +1283,10 @@ canvas#mini-chart { height: 220px !important; }
           <input type="hidden" id="pptx-subsidy-program-id">
           <input type="hidden" id="pptx-subsidy-review-pv">
           <input type="hidden" id="pptx-subsidy-review-combined">
+          <input type="hidden" id="subsidy-estimate-pcs-combined">
+          <input type="hidden" id="subsidy-estimate-expense-combined">
+          <input type="hidden" id="subsidy-estimate-pcs-pv">
+          <input type="hidden" id="subsidy-estimate-expense-pv">
           <div id="pptx-subsidy-review-warning" hidden role="status" style="margin-top:6px">
             <strong style="color:#991b1b">制度が変わりました。残っている補助金額・内訳を、現在の制度で確認してください。</strong>
             <button type="button" id="pptx-subsidy-review-confirm-combined" hidden>太陽光＋蓄電池／蓄電池のみの金額を確認した</button>
@@ -1961,7 +1965,7 @@ canvas#mini-chart { height: 220px !important; }
       <div id="payment-save-required-notice" hidden role="alert" aria-live="assertive"
         style="display:none;margin-top:10px;padding:12px 15px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#991b1b;font-size:14px;font-weight:700;line-height:1.6"></div>
 
-      <script type="module" src="./data/subsidy-reference.js?v=20261215-settings"></script>
+      <script type="module" src="./data/subsidy-reference.js?v=20261215-restore"></script>
 
       <!-- AIクロージングコメント（実データ版 最終ページ用） -->
       <div class="field" style="margin-top:24px">
@@ -4831,6 +4835,10 @@ const PPTX_OPTION_FIELDS = Object.freeze({
   storageSubsidy:'pptx-subsidy-storage', otherSubsidy:'pptx-subsidy-other',
   programId:'pptx-subsidy-program-id', reviewPv:'pptx-subsidy-review-pv',
   reviewCombined:'pptx-subsidy-review-combined',
+  estimatePcsCombined:'subsidy-estimate-pcs-combined',
+  estimateExpenseCombined:'subsidy-estimate-expense-combined',
+  estimatePcsPv:'subsidy-estimate-pcs-pv',
+  estimateExpensePv:'subsidy-estimate-expense-pv',
 });
 
 function normalizePptxOptions(input) {
@@ -4850,6 +4858,10 @@ function normalizePptxOptions(input) {
     programId:typeof o.programId==='string'&&/^[a-z0-9-]{1,100}$/.test(o.programId)?o.programId:'',
     reviewPv:o.reviewPv==='required'?'required':'',
     reviewCombined:o.reviewCombined==='required'?'required':'',
+    estimatePcsCombined:amount(o.estimatePcsCombined),
+    estimateExpenseCombined:amount(o.estimateExpenseCombined),
+    estimatePcsPv:amount(o.estimatePcsPv),
+    estimateExpensePv:amount(o.estimateExpensePv),
   };
 }
 
@@ -5015,7 +5027,7 @@ function loadDataToForm(data) {
     if (data.ag) document.getElementById('ag').value = data.ag;
     if (data.ck) document.getElementById('ck').value = data.ck;
   }
-  if (data.sub != null) document.getElementById('sub').value = data.sub;
+  document.getElementById('sub').value = data.sub ?? data.subsidy ?? 0;
   if (data.wy  != null) document.getElementById('wy').value  = data.wy;
   const isManual = !ps;
   document.getElementById('pkg-manual-area').style.display = isManual ? '' : 'none';
@@ -10378,7 +10390,11 @@ function setFormData(data) {
   }
   const tariff=tariffFieldsForRestore(data);
   // An older record with missing fields must not inherit values from the previous customer.
-  Object.assign(custData,data,tariff,{pptxOptions:normalizePptxOptions(data.pptxOptions)});
+  Object.assign(custData,data,tariff,{
+    sub:data.sub ?? data.subsidy ?? 0,
+    systemDesignSolarOnly:data.systemDesignSolarOnly ?? {},
+    pptxOptions:normalizePptxOptions(data.pptxOptions),
+  });
   loadDataToForm(custData);
   _applyMonthlyData(data.monthly, () => {
     if (custData.tariffCards===tariff.tariffCards && tariff.tariffCards) {
