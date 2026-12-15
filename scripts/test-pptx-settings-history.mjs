@@ -43,8 +43,9 @@ test('old and malformed records cannot inherit another customer’s values',()=>
 
 test('form and sheet share the settings, while every confirmed output still prompts',()=>{
   assert.match(page,/function saveFormToData\(data\) \{\s*data\.pptxOptions=readPptxOptions\(\)/);
-  assert.match(page,/function loadDataToForm\(data\) \{\s*writePptxOptions\(data\.pptxOptions\)/);
-  assert.match(page,/Object\.assign\(custData,data,tariff,\{\s*sub:data\.sub \?\? data\.subsidy \?\? 0,\s*systemDesignSolarOnly:data\.systemDesignSolarOnly \?\? \{\},\s*pptxOptions:normalizePptxOptions\(data\.pptxOptions\),\s*\}\)/);
+  assert.match(page,/function loadDataToForm\(data\) \{\s*writePptxOptions\(data\.pptxOptions,data\.proposalMode\)/);
+  assert.match(page,/pptxOptions:normalizePptxOptions\(data\.pptxOptions,data\.proposalMode\)/);
+  assert.match(page,/batterySub:data\.batterySub \?\?/);
   assert.match(page,/json_data: JSON\.stringify\(entry\)/);
   assert.match(gas,/'json_data'/);
   assert.match(page,/if \(isConfirmed && !window\.confirm/);
@@ -84,4 +85,33 @@ test('estimate inputs are restored separately for solar and combined proposals',
   }
   ctx.writePptxOptions(ctx._cloudRowToEntry({id:'46',json_data:'{}'}).pptxOptions);
   for(const [,id] of pairs) assert.equal(fields[id].value,'');
+});
+
+test('confirmed amounts are isolated by mode and survive a cloud history reload',()=>{
+  fields['pptx-subsidy-selected-status']={textContent:''};
+  ctx.writePptxOptions({subsidyStatus:'confirmed',programLabel:'創蓄のみ対象'},'pv_battery');
+  assert.equal(ctx.confirmedSubsidyFor('pv_battery',30,200),30);
+  ctx.switchPptxProposalMode('pv_only');
+  assert.equal(ctx.readPptxOptions().subsidyStatus,'pending');
+  assert.equal(ctx.readPptxOptions().programLabel,'');
+  assert.equal(ctx.confirmedSubsidyFor('pv_only',30,200),0);
+  fields['pptx-subsidy-label'].value='太陽光のみ申請予定';
+  const saved=ctx.readPptxOptions();
+  ctx.writePptxOptions();
+  const record=ctx._cloudRowToEntry({id:'50',json_data:JSON.stringify({proposalMode:'pv_only',pptxOptions:saved})});
+  ctx.writePptxOptions(record.pptxOptions,record.proposalMode);
+  assert.equal(ctx.readPptxOptions().programLabel,'太陽光のみ申請予定');
+  ctx.switchPptxProposalMode('pv_battery');
+  assert.equal(ctx.readPptxOptions().programLabel,'創蓄のみ対象');
+  assert.equal(ctx.confirmedSubsidyFor('pv_battery',30,200),30);
+  ctx.switchPptxProposalMode('battery_only');
+  assert.equal(ctx.confirmedSubsidyFor('battery_only',30,200),0);
+});
+
+test('legacy confirmed state applies only to the saved proposal and excludes over-cost amounts',()=>{
+  ctx.writePptxOptions({subsidyStatus:'confirmed',programLabel:'旧案件'},'pv_only');
+  assert.equal(ctx.confirmedSubsidyFor('pv_only',30,200),30);
+  assert.equal(ctx.confirmedSubsidyFor('pv_only',201,200),0);
+  ctx.switchPptxProposalMode('pv_battery');
+  assert.equal(ctx.readPptxOptions().subsidyStatus,'pending');
 });
