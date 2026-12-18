@@ -30,7 +30,7 @@
     const normalized=model?'':note.trim().replace(/\s+/g,' ');
     function wrap(s,width){const arr=Array.from(s),lines=[]; for(let i=0;i<arr.length;i+=width)lines.push(arr.slice(i,i+width).join(''));return lines;}
     let page=0;
-    const unit=x=>x/54;
+    const unit=x=>x/72;
     function frame(title='',desc='',foot=stdFooter) {
       const sl=pres.addSlide(); page++; sl.background={color:'FDFCFA'};
       const box=(x,y,w,h,color)=>{if(w>0&&h>0)sl.addShape(pres.ShapeType.rect,{x:unit(x),y:unit(y),w:unit(w),h:unit(h),line:{transparency:100},fill:{color}});};
@@ -106,7 +106,7 @@
     }
     {
       const p=frame('機器の保証と、停電への備え','どこまで保証され、停電時に何を使えるかを確かめます。');
-      p.img('warranty',29,68,292,210);
+      p.img('warranty',29,89,281,201);
       p.card(360,105,329,'機器の保証期間','契約前に確認','試算期間とは別。製品・出力・蓄電容量は保証書を確認');
       p.tx('修理時の工事費や出張費も、契約前に確認します。',360,224,329,36,13,{color:M});
       p.band('停電のとき、ご家族で何を使いたいですか？','使える回路・家電・時間は、蓄電残量や日照、設備出力により変わります。');
@@ -134,7 +134,7 @@
     }
     {
       const p=frame(who+'の電気の'+percent(f.useShare)+'を「わが家産」に','昼につくった電気を、ご家族がそろう夜に。');
-      p.img('bowl',46,71,209,209);
+      p.img('bowl',46,87,197,197);
       p.tx('太陽光 '+num(c.solarCapacityKW,2)+' kW ＋ 蓄電池 '+num(c.batteryCapacityKWh,2)+' kWh',279,89,411,43,20,{serif:true,color:G});
       p.tx(period+'の家計：'+delta(grossGap,'負担')+'（補助金なし）',279,140,411,35,15,{bold:true});
       p.tx('電気の明細、使う時間帯、停電時に使いたい家電を一緒に確認します。',279,176,411,31,11,{color:M});
