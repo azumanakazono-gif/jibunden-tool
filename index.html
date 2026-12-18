@@ -8,6 +8,7 @@
 <meta http-equiv="Expires" content="0">
 <title>じぶん電気 提案書作成ツール</title>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="./ochapan-export.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 :root {
@@ -9517,7 +9518,25 @@ async function generatePPTX(mode) {
   try {
     await new Promise(r=>setTimeout(r,50));
 
-    // ── モデルケース版 ──────────────────────────────────────────
+    const selectedMetrics=outModel?hM:m;
+    if ((outModel||outReal) && window.JibundenOcha?.canUse(proposalMode,selectedCfg,selectedMetrics)) {
+      setProgress('お茶篇：提案書を作成中…');
+      const pres=new PptxGenJS();
+      pres.layout='LAYOUT_16x9';
+      pres.title='じぶん電気のご提案｜お茶篇';
+      const assets=await window.JibundenOcha.assetData(document.baseURI);
+      const saleCard=fitPeriodSaleCard(selectedCfg.warrantyYears);
+      const saleNote=[saleCard.label,saleCard.value,saleCard.sub,saleCard.note].filter(Boolean).join('　').replace(/\s+/g,' ');
+      window.JibundenOcha.render(pres,{
+        c:selectedCfg,m:selectedMetrics,f:outModel?figsH:figs,model:outModel,name:proposalName,
+        beforePlan:getOfficialPlanName(exportData.kyudenPlan,exportData.utilityCompany),
+        afterPlan:getOfficialPlanName(exportData.postKyudenPlan,exportData.utilityCompany),
+        note:outReal&&!/^[⚠]/u.test(aiClosingCommentRaw)?aiClosingCommentRaw:'',
+        subsidyStatus:exportData.subsidyStatus,saleNote,
+      },assets);
+      await pres.writeFile({fileName:safeName(outModel?'モデルケース':proposalName||'ご提案')+'_じぶん電気_お茶篇.pptx'});
+    } else {
+    // ── 既存の提案書（ローン・太陽光のみ・蓄電池のみ） ─────────
     let presM, presR;
     if (outModel) {
     presM = new PptxGenJS();
@@ -10105,6 +10124,7 @@ async function generatePPTX(mode) {
     await new Promise(r=>setTimeout(r,30));
     await presR.writeFile({ fileName: `${safeName(proposalName||'ご提案')}_実データシミュレーション版.pptx` });
     } // end if (outReal)
+    } // end legacy templates
 
     // 履歴保存
     saveCustomer(cfg);
