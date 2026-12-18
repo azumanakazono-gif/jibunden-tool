@@ -47,3 +47,13 @@ test('existing specialized output remains for a loan or single equipment',()=>{
   assert(!ocha.canUse('pv_battery',{...c,batteryCapacityKWh:0},m));
   assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/await pres\.writeFile\(\{fileName:safeName\(outModel\?'モデルケース'/);
 });
+
+test('a long customer comment remains in the visible final slide, not notes',()=>{
+  const note='日中は屋根でつくった電気をそのまま使います。夕方以降は蓄電池から使い、足りない分だけ買います。使い方を確認してからご提案します。';
+  const p=render({model:false,note});
+  const text=p.slides.at(-1).lines.join('');
+  assert(text.includes(note));
+  assert(!text.includes('…'));
+  assert(!line(render({note}),9).includes('日中は屋根'));
+  assert.throws(()=>render({model:false,note:'長'.repeat(121)}),/120文字以内/);
+});

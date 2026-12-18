@@ -9,6 +9,17 @@
     const amount=Math.abs(v)<10000?yen(Math.abs(v)):'約'+man(Math.abs(v));
     return [amount,v>0?'の'+kind+'です。':'の増加です。'];
   };
+  const noteLines=(note)=>{
+    const chars=Array.from(note.replace(/\s+/g,' ').trim());
+    if(chars.length>120)throw Error('お茶篇のコメントは120文字以内に整えてから、もう一度出力してください。');
+    const result=[];
+    while(chars.length){
+      let end=Math.min(chars.length,40);
+      if(end<chars.length && '、。）」！？'.includes(chars[end]))end++;
+      result.push(chars.splice(0,end).join(''));
+    }
+    return result;
+  };
   const canUse=(proposalMode,c,m)=>proposalMode==='pv_battery'&&c.solarCapacityKW>0&&c.batteryCapacityKWh>0&&!c.monthlyLoanPayment&&!!m;
   // Geometry in the reference PDF's point coordinates, converted at the renderer boundary.
   const art={
@@ -29,6 +40,7 @@
     return bundledAssets;
   }
   function render(pres,{c,m,f,model=false,name='',beforePlan='',afterPlan='',note='',subsidyStatus='',saleNote=''},images) {
+    const comments=model?[]:noteLines(note);
     const nameTag=model?'モデルケース':(name.trim()||'ご自宅');
     const years=c.warrantyYears, period=years+'年間', generation=kwh(f.generation), use=kwh(f.usage);
     const hasSub=f.subsidy>0 && !['none','unconfirmed','確認中','なし','対象外'].includes(String(subsidyStatus).trim());
@@ -198,14 +210,10 @@
       p.tx(period+'の総支出は約'+man(f.baseline)+'から約'+man(netTotal)+'へ。',331,181,358,32,14);
       p.rule(330,215,360);
       [['設備費の自己負担',man(hasSub?f.net:f.gross,1)],['月々の電気代',a+'から約'+b+'に']].forEach(([label,val],i)=>{
-        const y=218+i*31;p.tx(label,331,y,154,28,13,{color:K.muted});p.tx(val,477,y,212,28,15,{bold:true,align:'right'});
+        const y=(comments.length===3?214:218)+i*(comments.length===3?29:31);p.tx(label,331,y,154,28,13,{color:K.muted});p.tx(val,477,y,212,28,15,{bold:true,align:'right'});
       });
-      if(note){
-        const clean=note.replace(/\s+/g,' ').trim();
-        const chars=Array.from(clean);
-        p.tx(chars.slice(0,37).join('')+(chars.length>37?'…':''),330,274,360,22,10,{color:K.muted});
-        if(chars.length>37)p.sl.addNotes?.(clean);
-      }
+      const firstY=comments.length===1?276:comments.length===2?274:270;
+      comments.forEach((line,i)=>p.tx(line,330,firstY+i*9.8,360,10,comments.length===1?10:8.7,{color:K.muted}));
       p.band(month===0?[ps('月々の電気代は同額です。停電にも備えられます。',K.white)]:[ps('電気代は',K.white),ps(monthFinal,K.gold,19),ps('、停電にも備えられます。',K.white)],300,52);
     }
     return pres;
