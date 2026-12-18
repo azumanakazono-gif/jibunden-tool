@@ -9,12 +9,11 @@
     const amount=Math.abs(v)<10000?yen(Math.abs(v)):'約'+man(Math.abs(v));
     return [amount,v>0?'の'+kind+'です。':'の増加です。'];
   };
-  const noteLines=(note)=>{
-    const chars=Array.from(note.replace(/\s+/g,' ').trim());
-    if(chars.length>120)throw Error('お茶篇のコメントは120文字以内に整えてから、もう一度出力してください。');
+  const noteLines=(note,width)=>{
+    const chars=Array.from(note);
     const result=[];
     while(chars.length){
-      let end=Math.min(chars.length,40);
+      let end=Math.min(chars.length,width);
       if(end<chars.length && '、。）」！？'.includes(chars[end]))end++;
       result.push(chars.splice(0,end).join(''));
     }
@@ -40,7 +39,9 @@
     return bundledAssets;
   }
   function render(pres,{c,m,f,model=false,name='',beforePlan='',afterPlan='',note='',subsidyStatus='',saleNote=''},images) {
-    const comments=model?[]:noteLines(note);
+    const normalizedNote=model?'':note.replace(/\s+/g,' ').trim();
+    const expanded=Array.from(normalizedNote).length>120;
+    const comments=noteLines(normalizedNote,expanded?60:40);
     const nameTag=model?'モデルケース':(name.trim()||'ご自宅');
     const years=c.warrantyYears, period=years+'年間', generation=kwh(f.generation), use=kwh(f.usage);
     const hasSub=f.subsidy>0 && !['none','unconfirmed','確認中','なし','対象外'].includes(String(subsidyStatus).trim());
@@ -204,17 +205,30 @@
     {
       const p=slide({logo:true,footer:'試算です。保証条件と停電時に使える回路は、ご契約時にご確認ください。'});
       p.title(f.useShare==null?[ps(nameTag+'のじぶん電気のご提案')]:[ps(nameTag+'の電気の'),ps(ratio(f.useShare),K.jade),ps('が「わが家産」に')]);
-      p.img('cups');if((hasSub?f.savingsWith:f.savingsWithout)>0)p.img('value');
+      if(expanded){
+        p.sl.addImage({data:images.cups,x:sz(25),y:sz(82),w:sz(245),h:sz(164)});
+      } else p.img('cups');
+      if((hasSub?f.savingsWith:f.savingsWithout)>0)p.img('value');
       p.tx(hasSub?'補助金'+man(f.subsidy,1)+'を受け取る場合':period+'の総支出を比べると',381,80,308,45,15,{min:true});
       p.tx([ps(period+'で'),ps(netMoney[0],K.jade,34),ps(netMoney[1].replace(/です。$/,''))],327,125,362,56,20,{min:true});
-      p.tx(period+'の総支出は約'+man(f.baseline)+'から約'+man(netTotal)+'へ。',331,181,358,32,14);
-      p.rule(330,215,360);
+      p.tx(period+'の総支出は約'+man(f.baseline)+'から約'+man(netTotal)+'へ。',331,expanded?172:181,358,32,14);
+      p.rule(330,expanded?202:215,360);
       [['設備費の自己負担',man(hasSub?f.net:f.gross,1)],['月々の電気代',a+'から約'+b+'に']].forEach(([label,val],i)=>{
-        const y=(comments.length===3?214:218)+i*(comments.length===3?29:31);p.tx(label,331,y,154,28,13,{color:K.muted});p.tx(val,477,y,212,28,15,{bold:true,align:'right'});
+        const y=expanded?202+i*24:(comments.length===3?214:218)+i*(comments.length===3?29:31);p.tx(label,331,y,154,28,13,{color:K.muted});p.tx(val,477,y,212,28,15,{bold:true,align:'right'});
       });
-      const firstY=comments.length===1?276:comments.length===2?274:270;
-      comments.forEach((line,i)=>p.tx(line,330,firstY+i*9.8,360,10,comments.length===1?10:8.7,{color:K.muted}));
-      p.band(month===0?[ps('月々の電気代は同額です。停電にも備えられます。',K.white)]:[ps('電気代は',K.white),ps(monthFinal,K.gold,19),ps('、停電にも備えられます。',K.white)],300,52);
+      if(expanded){
+        p.shape(30,255,660,53,K.mint);
+        comments.slice(0,4).forEach((line,i)=>p.tx(line,44,258+i*11.5,632,11.5,9.7,{color:K.muted}));
+      }else{
+        const firstY=comments.length===1?276:comments.length===2?274:270;
+        comments.forEach((line,i)=>p.tx(line,330,firstY+i*9.8,360,10,comments.length===1?10:8.7,{color:K.muted}));
+      }
+      p.band(month===0?[ps('月々の電気代は同額です。停電にも備えられます。',K.white)]:[ps('電気代は',K.white),ps(monthFinal,K.gold,19),ps('、停電にも備えられます。',K.white)],expanded?314:300,expanded?39:52);
+    }
+    for(let start=4;expanded&&start<comments.length;start+=18){
+      const p=slide({logo:true,footer:'試算に基づくご提案です。'});
+      p.title([ps('ご提案コメント',K.jade),ps('（続き）')]);
+      comments.slice(start,start+18).forEach((line,i)=>p.tx(line,44,66+i*15,632,15,9.7,{color:K.muted}));
     }
     return pres;
   }

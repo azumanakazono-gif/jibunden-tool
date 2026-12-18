@@ -55,5 +55,16 @@ test('a long customer comment remains in the visible final slide, not notes',()=
   assert(text.includes(note));
   assert(!text.includes('…'));
   assert(!line(render({note}),9).includes('日中は屋根'));
-  assert.throws(()=>render({model:false,note:'長'.repeat(121)}),/120文字以内/);
+  for(const len of [121,150,200,240]){
+    const long='長'.repeat(len-2)+'末尾';
+    const expanded=render({model:false,note:long});
+    assert.equal(expanded.slides.length,9);
+    assert(line(expanded,9).replaceAll('\n','').includes(long));
+  }
+  const oversized='長'.repeat(300)+'ここが末尾です。';
+  const continuation=render({model:false,note:oversized});
+  assert.equal(continuation.slides.length,10);
+  const first=line(continuation,9).match(/長+/g).join('');
+  const rest=line(continuation,10).split('ご提案コメント（続き）')[1].replaceAll('\n','');
+  assert.equal(first+rest,oversized);
 });
