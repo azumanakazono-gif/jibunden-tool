@@ -48,7 +48,7 @@ function run(html,assert) {
   q.restore({pkgSelect:'',ck:0,systemDesignSolarOnly:{pkgSelectSo:'',ck:0}},true);assert.equal(value('ck'),0);assert.equal(value('ck-so'),0);assert.equal(q.missing(),false);
   q.restore({ck:300},false);assert.equal(value('ck'),311);
   state.PACKAGES['7+7'].cost=315;q.refresh({'7+7':{...state.PACKAGES['7+7'],cost:311}},oldPV);assert.equal(value('ck'),315);
-  assert.match(html,/generatePPTX\(mode\)[\s\S]{0,160}hasMissingLockedQuotePrice/);
+  assert.match(html,/generatePPTX\(mode, theme=[\s\S]{0,160}hasMissingLockedQuotePrice/);
   return 'PASS: new/restore, late CSV, compare, cancellation, reprice, retired package, missing amounts and manual zero';
 }
 console.log(run(html,assert));
