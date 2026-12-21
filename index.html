@@ -629,14 +629,6 @@ canvas#mini-chart { height: 220px !important; }
   <!-- ── 入力フォーム ── -->
   <div class="form-body" id="section-form">
 
-    <a class="section-card appliance-interview-card" href="./prototypes/appliance-interview/index.html" target="_blank" rel="noopener noreferrer" aria-labelledby="appliance-interview-title" aria-describedby="appliance-interview-summary appliance-interview-action">
-      <span>
-        <strong id="appliance-interview-title">電化製品使用ヒアリング</strong>
-        <span class="interview-summary" id="appliance-interview-summary">家電の使用時間や30分値CSVから、電気の使い方を確認できます。</span>
-      </span>
-      <span class="interview-action" id="appliance-interview-action">別タブで開く <span aria-hidden="true">↗</span></span>
-    </a>
-
     <div style="display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px">
       <button class="tab-btn" id="tab-hypothesis" onclick="switchTab('hypothesis')">🔬 仮説モデル入力</button>
       <button class="tab-btn active" id="tab-customer" onclick="switchTab('customer')" style="border-left:1px solid var(--border)">👤 お客様ヒアリング入力</button>
@@ -727,6 +719,14 @@ canvas#mini-chart { height: 220px !important; }
         </div>
       </div>
     </div>
+
+    <a class="section-card appliance-interview-card" href="./prototypes/appliance-interview/index.html" target="_blank" rel="noopener noreferrer" aria-labelledby="appliance-interview-title" aria-describedby="appliance-interview-summary appliance-interview-action">
+      <span>
+        <strong id="appliance-interview-title">電化製品使用ヒアリング</strong>
+        <span class="interview-summary" id="appliance-interview-summary">家電の使用時間や30分値CSVから、電気の使い方を確認できます。</span>
+      </span>
+      <span class="interview-action" id="appliance-interview-action">別タブで開く <span aria-hidden="true">↗</span></span>
+    </a>
 
     <div class="section-card">
       <div class="section-title">👤 お客様情報</div>
