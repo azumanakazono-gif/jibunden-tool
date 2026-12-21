@@ -1,0 +1,523 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>じぶん電気　【電化製品使用ヒアリング】</title>
+<style>
+:root{--ink:#20392f;--green:#2d6550;--base:#f4f6f1;--line:#dce4da;--muted:#4e665a;--lime:#dce9b7}*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font:15px/1.55 "Yu Gothic UI",Meiryo,system-ui,sans-serif}header{border-bottom:1px solid var(--line);background:#fff}nav,main{max-width:1270px;margin:auto;padding-inline:30px}nav{min-height:68px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:8px}nav b{font-size:21px;letter-spacing:.08em}nav b:before{content:"☀";display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--lime);margin-right:10px}small,.muted{color:var(--muted)}.badge{font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:30px}.hero{padding:37px 0 24px}.eyebrow{font-size:12px;letter-spacing:.15em;color:var(--green);font-weight:bold}h1{font-size:clamp(24px,3.5vw,37px);margin:4px 0}p{margin:7px 0}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(315px,355px);gap:22px;align-items:start}.box,.answer{border:1px solid var(--line);border-radius:16px;padding:21px;background:white;margin-bottom:16px}.answer{position:sticky;top:18px;background:#eff3e5}.title{display:flex;align-items:center;gap:10px;margin-bottom:12px}h2{font-size:18px;margin:0}h3{margin:0;font-size:16px}.num{background:#e6efe6;border-radius:9px;padding:4px 8px;font-weight:bold;color:var(--green);font-size:13px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}button,input,select{font:inherit;color:inherit;border-radius:8px;min-height:40px}input,select{border:1px solid #bbcbbd;background:#fff;padding:5px 9px;max-width:100%}button{cursor:pointer;border:1px solid #a1b7a5;background:#fff;padding:5px 11px;font-weight:600}button:hover{background:#edf4e8}button[aria-pressed=true]{background:#e3eedc;border-color:#61916d}button.primary{background:#2d6550;color:white;border-color:#2d6550}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #526c04;outline-offset:2px}.card{border:1px solid var(--line);border-radius:12px;padding:13px;margin-top:10px}.deviceSetup{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:2px 0 10px}.deviceSetup label{display:flex;flex-direction:column;gap:3px;font-size:12px}.deviceSetup .counts{width:70px}.deviceSetup .place{width:170px}.acHint{font-size:12px;color:var(--muted);margin:0 0 9px}.deviceActions{display:flex;flex-wrap:wrap;gap:6px;padding-top:7px}.deviceActions button{font-size:12px;min-height:34px}.extraRow{margin:8px 0;padding:8px 10px 10px;border-left:3px solid #c3d5bf;background:#f5f8f2;border-radius:8px}.extraTop{display:flex;justify-content:space-between;gap:6px;align-items:center;margin-bottom:4px}.addSlot{margin-top:8px;min-height:36px;font-size:13px}.extraRow .grid label{font-size:12px}.cardtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid label{display:flex;flex-direction:column;font-size:12px;gap:3px}.grid input,.grid select{width:100%;font-size:15px}.seasonPanel{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.seasonFields{display:grid;grid-template-columns:minmax(82px,1fr) repeat(3,minmax(0,1fr));gap:8px;margin-top:7px}.seasonFields label,.seasonType{display:flex;flex-direction:column;font-size:12px;gap:3px}.seasonFields input,.seasonFields select{font-size:15px;width:100%}.seasonTabs{margin:10px 0}.seasonTabs button[aria-pressed=true]{background:var(--green);color:white}.details{margin-top:9px;font-size:13px}.details summary{cursor:pointer;color:var(--green);min-height:34px;padding-top:5px}.details label{display:block}.check{display:flex;align-items:center;gap:6px;font-size:13px}.check input{min-height:auto;width:17px;height:17px}.compare{background:white;border-radius:11px;padding:11px 13px;margin:10px 0}.compare strong{font-size:26px}.save strong{font-size:32px;color:#205c43}.bar{height:7px;border-radius:9px;background:#e5ebdf;margin:6px 0}.bar span{display:block;height:100%;background:#619777;border-radius:9px}.warn{color:#873519;font-weight:600}.dense{font-size:13px}footer{margin:15px 0 30px;color:var(--muted)}[hidden]{display:none!important}@media(max-width:800px){nav,main{padding-inline:14px}.layout{grid-template-columns:1fr;gap:0}.hero{padding-top:23px}.answer{position:static}.box,.answer{padding:15px}nav{min-height:58px;height:auto}nav b{font-size:16px;letter-spacing:0}nav .badge{white-space:nowrap}}@media(max-width:460px){.seasonFields{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:365px){.grid{grid-template-columns:1fr 1fr}} 
+[hidden]{display:none!important}.csvGraph{height:58px;display:grid;grid-template-columns:repeat(48,1fr);gap:1px;align-items:end;margin-top:8px;border-bottom:1px solid var(--line)}.csvGraph span{display:block;background:#4f8d70;border-radius:2px 2px 0 0}.csvTicks{display:flex;justify-content:space-between;font-size:11px}.csvCols{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.csvBox select,.csvBox input[type=file]{max-width:100%}.csvBox label{min-width:0}.csvBox p{margin-block:8px}.csvBox .row{margin-block:8px}
+#sampleNote{margin:12px 0 0;padding:10px 12px;background:#f4f8ed;border-left:3px solid var(--green);border-radius:4px}#sampleNote p{margin:2px 0}.sampleBadge{font-weight:bold;color:#275e49}
+#annualOut{border-top:1px solid var(--line);margin-top:17px;padding-top:10px}#annualOut h3{margin:0 0 8px}#annualOut .save{margin-block:8px}#annualOut .compare{margin-top:5px}
+#batterySettings{margin:10px 0}#batterySettings input[type=number]{width:94px}.batteryResult{border-left:3px solid #3a765a;padding-left:10px;margin:12px 0}
+#pvStatus{margin-top:8px}.pvBreakdown{margin:13px 0;padding:10px 12px;background:#eef5ec;border-radius:7px}.pvBreakdown h4{margin:0 0 6px}.pvBreakdown dl{margin:0}.pvBreakdown dt{font-weight:700}.pvBreakdown dd{margin:0 0 6px}
+
+#seasonTabs{position:sticky;top:0;z-index:10;display:flex;flex-wrap:nowrap;gap:8px;padding:8px 10px;margin:0 0 12px;background:#f4f6f1;border:1px solid var(--line);border-radius:12px;box-shadow:0 3px 8px #20392f14}
+#seasonTabs button{min-height:42px;white-space:nowrap}
+#seasonTabs:not([hidden]) ~ .layout .answer{top:80px}
+html{scroll-padding-top:80px}
+@media(max-width:520px){#seasonTabs button{flex:1;min-width:0;padding-inline:6px}}
+</style></head><body>
+<header><nav><b>じぶん電気　【電化製品使用ヒアリング】</b><span class="badge">営業用・確認版</span></nav></header>
+<main><section class="hero"><h1>どの家電を、いつ使いますか？</h1><p class="muted">いつもの使い方を聞きながら、昼に移すと買う電気がどう変わるかを見てみましょう。</p></section><div class="row seasonTabs" id="seasonTabs" role="group" aria-label="比較する季節"></div>
+<div class="layout"><div><section class="box csvBox" aria-labelledby="csvHeading"><div class="title"><span class="num">00</span><h2 id="csvHeading">データ入力方法</h2></div>
+<label for="csvMode">試算に使うデータ</label> <select id="csvMode"><option value="interview">家電ヒアリング</option><option value="csv">30分値CSV</option></select>
+<div id="csvPanel" hidden><p class="muted">電力会社のマイページで取得した30分ごとの電力量（kWh）を使います。ファイルはブラウザー内で読み込み、送信・保存しません。</p>
+<div class="row"><label for="csvFile">30分値CSV</label><input id="csvFile" type="file" accept=".csv,text/csv,text/tab-separated-values"><button id="csvDemo" type="button">架空CSVで試す</button><button id="csvClear" type="button">読み込みを解除</button></div>
+<p id="csvStatus" class="dense" role="status"></p>
+<div id="csvSettings" hidden><div class="csvCols"><label>CSVの時刻<select id="csvTiming"><option value="">選択してください</option><option value="start">枠の開始時刻</option><option value="end">枠の終了時刻</option></select></label>
+<label>データの区分<select id="csvBasis"><option value="">不明／電力会社からの買電</option><option value="load">太陽光・蓄電池設置前の家全体の使用量</option></select></label></div>
+<details id="csvMap" open><summary>CSVの列を確認・変更</summary><div class="csvCols"><label>日時（1列の場合）<select id="csvstamp"></select></label><label>日付（日時が別々）<select id="csvdate"></select></label><label>時刻（日時が別々）<select id="csvtime"></select></label><label>使用量（kWh）<select id="csvval"></select></label></div><p class="muted dense">「日時」が1列なら日付・時刻を別指定する必要はありません。</p></details></div>
+<p class="muted dense">一般的な縦持ち（日時・kWh）と横持ち（日付・30分×48枠）のCSVに対応。UTF-8／Shift_JIS、最大8 MB。期間の不足分を月・年へ水増ししません。</p></div></section>
+<section class="box csvBox"><div class="title"><span class="num">PV</span><h2>太陽光の容量・発電量</h2></div>
+<div class="csvCols"><label>太陽光パネル容量（kW）<input id="pvCap" type="number" min="0" max="100" step="any" value="7.02"></label>
+<label>1 kWあたりの年間発電量（kWh）<input id="pvYield" type="number" min="0" max="3000" step="any" value="1100"></label>
+<label>設計資料の年間発電量（kWh・任意）<input id="pvOverride" type="number" min="0" max="300000" step="any" placeholder="分かれば入力"></label></div>
+<p id="pvStatus" class="dense" role="status"></p><p class="dense muted">1,100はサンプルの仮定です。設計資料の年間発電量を入れるとそちらを優先。時間ごとの発電配分は季節別モデルで、屋根の方位・影・天候は個別には計算しません。</p></section>
+<section class="box csvBox"><div class="title"><span class="num">＋</span><h2>蓄電池で夕方・夜の買電を減らす</h2></div>
+<label class="check"><input id="batteryOn" type="checkbox" checked> 蓄電池ありも比較する</label>
+<div id="batterySettings" class="csvCols"><label>蓄電できる容量（kWh）<input id="batteryCap" type="number" min="0" max="100" step="any" value="7.7"></label><label>最大充放電出力（kW）<input id="batteryPower" type="number" min=".1" max="30" step="any" value="3"></label><label>往復効率（％）<input id="batteryEff" type="number" min="1" max="100" step="any" value="90"></label><label>放電開始<select id="batteryFrom"><option value="16">16時</option><option value="17" selected>17時</option><option value="18">18時</option><option value="19">19時</option><option value="20">20時</option><option value="21">21時</option></select></label></div>
+<p class="muted dense">昼の太陽光の余りで充電し、指定時刻から24時まで使うモデルです。数値は試算用の仮定で、特定機種の仕様ではありません。系統充電・料金差による節約は含みません。</p></section>
+<div id="interviewPanel">
+<section class="box"><div class="title"><span class="num">01</span><h2>電気明細の月間使用量</h2></div>
+<div class="row"><label for="total">月の使用量</label><input id="total" type="number" min="0" max="5000" step="any" inputmode="decimal" placeholder="例：300" style="width:108px"><span>kWh／月</span><label class="check"><input type="checkbox" id="unknown">あとで入力</label></div><p class="muted dense">上の季節を切り替えると、その代表月の明細を別々に入力できます。分からなくても聞き取りは先に進められます。</p></section>
+<section class="box"><div class="title"><span class="num">02</span><h2>聞く家電を選ぶ</h2></div><p class="muted dense">最初はリビングのエアコンだけ。ほかの部屋や家電は、必要なときだけ追加します。</p>
+<div class="row" id="pick" aria-label="家電を選ぶ"></div><div id="cards"></div><p class="muted dense">毎日なら各時間帯を週7回。朝と夜に毎日1回ずつなら2行に分けて入力します。</p></section>
+</div></div>
+<aside class="answer" aria-labelledby="rh"><div class="title"><span class="num">03</span><h2 id="rh">買う電気を比べる</h2></div>
+<p class="dense muted">太陽光のみと、太陽光＋蓄電池のモデルケース</p><div class="row"><button class="primary" id="demo" type="button">記入例を読み込む</button></div>
+<div id="sampleNote"><p class="sampleBadge">入力済みサンプル｜架空の4人世帯</p><p class="dense">リビング14畳用・寝室6畳用のエアコン、エコキュート、食洗機の例。夜の沸き上げと夕食後の食洗機を昼に移す想定です。沸き上げの変更は対応機器・設定が前提です。</p><button id="blankSample" type="button">空欄のヒアリングに戻す</button></div><div id="out" aria-live="polite"></div><div id="annualOut" aria-live="polite"></div><p id="interviewNote" class="dense muted">発電は季節別の仮データを使い、代表月を30日として計算。その他の使用量は均等配分しています。年間は季節別の代表月による概算です。実際の見積や保証には使いません。</p></aside>
+</div><footer>確認版：入力内容は保存・送信されません。家電の標準値は試作用の仮定です。</footer></main>
+<script>
+const presets={ac:{name:'エアコン',unit:'w',value:600},water:{name:'エコキュート',unit:'w',value:1000},dry:{name:'洗濯乾燥機',unit:'k',value:1.8},dish:{name:'食器洗い乾燥機',unit:'k',value:.8},ev:{name:'EV充電',unit:'w',value:3000},other:{name:'その他の家電',unit:'w',value:300}};
+const dayPV=[0,0,0,0,0,0,0,.03,.12,.23,.33,.43,.5,.48,.38,.28,.16,.06,0,0,0,0,0,0];
+const seasons={summer:{name:'夏',example:'8月の例',pv:[0,0,0,0,0,0,.025,.08,.18,.3,.42,.52,.58,.56,.49,.39,.28,.15,.06,.015,0,0,0,0]},winter:{name:'冬',example:'1月の例',pv:[0,0,0,0,0,0,0,0,.03,.1,.21,.32,.38,.34,.26,.16,.05,0,0,0,0,0,0,0]},mid:{name:'春・秋',example:'10月の例',pv:dayPV}};
+// Panasonic Eolia 2026 F series (housing models), rated cooling/heating input W, one unit.
+const acRated={6:[635,470],8:[680,630],10:[770,870],12:[1370,1200],14:[1380,1400],18:[2280,2030]};
+function acReference(size,season){
+ const ref=acRated[size]; if(!ref)return null;
+ if(season==='summer')return {value:ref[0],label:'冷房'};
+ if(season==='winter')return {value:ref[1],label:'暖房'};
+ return {value:Math.round((ref[0]+ref[1])/2),label:'冷暖房の中間値'};
+}
+function resolvePower(preset,ref,raw,overrideUnit,seasonValue){
+ const unit=raw!==''?overrideUnit:ref?'w':preset.unit;
+ const shared=raw!==''?Number(raw):ref?.value??preset.value;
+ return {unit,shared,value:seasonValue?Number(seasonValue):shared};
+}
+function slotEnergy(unit,value,duration,count=1){return count*(unit==='w'?value*duration/1000:value);}
+function activeSchedule(base,mode,seasonal){
+ if(mode==='off')return null;
+ return mode==='own'?seasonal:base;
+}
+function dispatchBattery(load,pv,b,startSoc=0,stepHours=1,hourAt=i=>i*stepHours){
+ let soc=startSoc,grid=0,peakGrid=0,baseline=0,baselinePeak=0,charged=0,delivered=0;
+ const eta=Math.sqrt(b.eff);
+ for(let i=0;i<load.length;i++){
+  let buy=Math.max(0,load[i]-pv[i]);
+  const spill=Math.max(0,pv[i]-load[i]),isPeak=hourAt(i)>=b.from;
+  baseline+=buy;if(isPeak)baselinePeak+=buy;
+  const charge=Math.max(0,Math.min(spill,b.power*stepHours,(b.cap-soc)/eta));
+  soc+=charge*eta;charged+=charge;
+  if(isPeak){
+   const used=Math.min(buy,b.power*stepHours,soc*eta);
+   soc-=used/eta;buy-=used;delivered+=used;peakGrid+=buy;
+  }
+  grid+=buy;
+ }
+ return {soc,grid,peakGrid,baseline,baselinePeak,charged,delivered};
+}
+function representativeBattery(load,pv,b){
+ let lo=0,hi=b.cap;
+ for(let i=0;i<40;i++){
+  const mid=(lo+hi)/2;
+  if(dispatchBattery(load,pv,b,mid).soc>mid)lo=mid;else hi=mid;
+ }
+ return dispatchBattery(load,pv,b,(lo+hi)/2);
+}
+function calc(total,items,pv=dayPV,b=null){
+ const used=items.reduce((n,a)=>n+a.energy*a.freq*30/7,0);
+ if(used>total+1e-8)return {used,over:true};
+ const base=(total-used)/30/24;
+ function profile(move){const hours=Array(24).fill(Math.max(0,base));for(const a of items){let remain=a.duration,start=move&&a.move?12:a.hour;while(remain>1e-9){const weight=Math.min(1,remain);hours[start%24]+=a.energy/a.duration*(a.freq/7)*weight;remain-=weight;start++;}}return hours;}
+ const use=hours=>hours.reduce((n,d,i)=>n+Math.min(pv[i],d),0)*30;
+ const normal=profile(false),moved=profile(true),before=use(normal),after=use(moved);
+ const rep=b?representativeBattery(normal,pv,b):null,shift=b?representativeBattery(moved,pv,b):null;
+ return {used,before:total-before,after:total-after,saving:after-before,...(rep?{storage:rep.grid*30,peakBefore:rep.baselinePeak*30,peakStorage:rep.peakGrid*30,both:shift.grid*30}:{})};
+}
+const $=id=>document.getElementById(id), pick=$('pick'),cards=$('cards');
+const els=new Map();let sequence=0;
+const hourOptions='<option value="">不明</option>'+Array.from({length:24},(_,i)=>'<option value="'+i+'">'+i+'時ごろ</option>').join('');
+let active='summer';
+const monthly=Object.fromEntries(Object.keys(seasons).map(k=>[k,{value:'',unknown:false}]));
+function extraControls(){return '<div class="slotControls"><div class="extraRows"></div><button type="button" class="addSlot">＋ 使用時間を追加</button></div>';}
+function addSlot(area,sample){
+ const rows=area.querySelector('.extraRows'), row=document.createElement('div');row.className='extraRow';
+ row.innerHTML='<div class="extraTop"><label class="check"><input type="checkbox" class="move">この使用枠を昼12時へ移す</label><button type="button" class="removeSlot" aria-label="この追加の使用枠を削除">削除</button></div><div class="grid"><label>'+ (area.closest('article')?.dataset.id==='water'?'沸き上げ開始':'使い始め') +'<select class="hour">'+hourOptions+'</select></label><label>1回の時間（時間）<input type="number" class="hours" min=".25" max="24" step="any" placeholder="不明"></label><label>週の回数（回）<input type="number" class="freq" min=".1" max="168" step="any" placeholder="不明"></label></div>';
+ if(sample){row.querySelector('.hour').value=sample[0];row.querySelector('.hours').value=sample[1];row.querySelector('.freq').value=sample[2];row.querySelector('.move').checked=sample[3];}
+ row.querySelector('.removeSlot').onclick=()=>{row.remove();render();};
+ rows.append(row);
+}
+function seasonPanel(){
+ return Object.entries(seasons).map(([k,v])=>'<div class="seasonPanel" data-season="'+k+'"><label class="seasonType">'+v.name+'の使い方<select class="mode"><option value="base">通年と同じ</option><option value="own">この季節だけ変更</option><option value="off">使わない</option></select></label><div class="seasonFields" hidden><label>使い始め<select class="hour">'+hourOptions+'</select></label><label>1回（時間）<input class="hours" type="number" min=".25" max="24" step="any" placeholder="不明"></label><label>週の回数<input class="freq" type="number" min=".1" max="168" step="any" placeholder="不明"></label><label>季節の個別値<input class="seasonOverride" type="number" min=".01" step="any" placeholder="共通値"></label></div><small class="seasonUnit" hidden></small><label class="check seasonalMove" hidden><input type="checkbox" class="move">この使用枠を昼12時へ移す</label><div class="seasonExtra" hidden>'+extraControls()+'</div></div>').join('');
+}
+function showSeason(k){
+ active=k;
+ $('total').value=monthly[k].value;
+ $('unknown').checked=monthly[k].unknown;
+ $('total').labels[0].textContent=seasons[k].name+'の月間使用量';
+ for(const b of $('seasonTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.season===k));
+ render();
+}
+for(const [k,v] of Object.entries(seasons)){const b=document.createElement('button');b.type='button';b.textContent=v.name;b.dataset.season=k;b.onclick=()=>showSeason(k);$('seasonTabs').append(b);}
+
+const fmt=n=>Math.max(0,n).toLocaleString('ja-JP',{maximumFractionDigits:1});
+function add(id, sample, place=''){
+ const p=presets[id],d=document.createElement('article'),key=++sequence;d.className='card';d.dataset.id=id;d.dataset.key=key;
+ d.innerHTML='<div class="cardtop"><h3>'+p.name+'</h3><label class="check"><input class="move" type="checkbox">この使用枠を昼12時へ移す</label></div><div class="grid"><label>使い始め<select class="hour"><option value="">不明</option>'+Array.from({length:24},(_,i)=>'<option value="'+i+'">'+i+'時ごろ</option>').join('')+'</select></label><label>1回の時間（時間）<input class="hours" type="number" inputmode="decimal" min=".25" max="24" step="any" placeholder="不明"></label><label>週の回数（回）<input class="freq" type="number" inputmode="decimal" min=".1" max="168" step="any" placeholder="不明"></label></div><details class="details"><summary>消費電力を変更 <span class="source"></span></summary><div class="row"><label>入力単位<select class="unit"><option value="w">平均消費電力（W）</option><option value="k">1回の使用量（kWh／回）</option></select></label><label>分かる場合だけ入力<input class="override" type="number" inputmode="decimal" min=".01" step="any" placeholder="標準値を使う"></label><button type="button" class="restore">標準に戻す</button></div><p class="muted">Wは運転中の平均。最大・定格Wしか分からない場合は概算として扱います。</p></details>';
+ d.insertAdjacentHTML('beforeend','<details class="details seasonal"><summary>季節で使い方が変わる</summary><p class="muted">変わる季節だけ変更できます。消費電力の単位は共通設定を引き継ぎ、季節の個別値を空欄にすると共通値を使います。</p>'+seasonPanel()+'</details>');
+ d.querySelector('.cardtop').insertAdjacentHTML('afterend','<div class="deviceSetup"><label>同じ使い方の台数 <input class="counts" type="number" min="1" max="99" step="1" inputmode="numeric" value="1"></label><label>場所など（任意）<input class="place" type="text" maxlength="40" placeholder="例：リビング"></label></div>');
+ d.querySelector('.place').value=place;
+ if(id==='ac'){
+  d.querySelector('.deviceSetup').insertAdjacentHTML('beforeend','<label>エアコンは何畳用？<select class="tatami"><option value="">不明・その他</option>'+Object.keys(acRated).map(k=>'<option value="'+k+'">'+k+'畳用</option>').join('')+'</select></label>');
+  d.querySelector('.deviceSetup').insertAdjacentHTML('afterend','<p class="acHint"><span class="acRef"></span> <a href="https://panasonic.jp/housing-aircon/Fseries.html" target="_blank" rel="noopener noreferrer">定格値の出典</a></p>');
+ }
+ if(id==='ac'){d.querySelector('.cardtop h3').textContent=place?'エアコン（'+place+'）':'エアコン（追加）';d.querySelector('.place').addEventListener('input',e=>{const name=e.target.value.trim();d.querySelector('.cardtop h3').textContent=name?'エアコン（'+name+'）':'エアコン（追加）';});}
+ d.insertAdjacentHTML('beforeend','<div class="deviceActions"><button type="button" class="addDevice">＋ 同じ種類を別枠で追加</button><button type="button" class="removeDevice">この機器枠を削除</button></div>');
+ if(id==='ac')d.querySelector('.addDevice').textContent='＋ 別の部屋のエアコンを追加';
+ d.querySelector('.addDevice').onclick=()=>{const n=add(id);n.scrollIntoView({block:'nearest'});n.querySelector('.place').focus({preventScroll:true});render();};
+ d.querySelector('.removeDevice').onclick=()=>{remove(key);render();};
+ d.querySelector('.grid').insertAdjacentHTML('afterend','<div class="commonExtra">'+extraControls()+'</div>');
+ for(const area of d.querySelectorAll('.slotControls')){
+  area.querySelector('.addSlot').onclick=()=>{addSlot(area);render();};
+ }
+ if(id==='water'){
+  for(const label of d.querySelectorAll('.grid .hour,.seasonFields .hour'))label.parentNode.firstChild.textContent='沸き上げ開始';
+  d.insertAdjacentHTML('beforeend','<p class="muted dense">入浴時刻ではなく、沸き上げの設定時刻を入力します。</p>');
+ }
+ const f=s=>d.querySelector('.'+s);
+ if(sample){f('hour').value=sample[0];f('hours').value=sample[1];f('freq').value=sample[2];f('move').checked=sample[3];}
+ f('unit').value=p.unit;f('restore').onclick=()=>{f('unit').value=p.unit;f('override').value='';render();};
+ d.addEventListener('input',render);d.addEventListener('change',render);
+ cards.append(d);els.set(key,d);pick.querySelector('[data-id="'+id+'"]').setAttribute('aria-pressed','true');return d;
+}
+function device(id){return [...els.values()].find(d=>d.dataset.id===id);}
+function remove(key){
+ const el=els.get(key),id=el.dataset.id;
+ el.remove();els.delete(key);
+ pick.querySelector('[data-id="'+id+'"]').setAttribute('aria-pressed',String(!!device(id)));
+}
+for(const [id,p] of Object.entries(presets)){const b=document.createElement('button');b.type='button';b.dataset.id=id;b.textContent=p.name;b.setAttribute('aria-pressed','false');b.onclick=()=>{const existing=device(id);if(existing){existing.scrollIntoView({block:'nearest'});existing.querySelector('.counts').focus({preventScroll:true});}else{add(id,undefined,id==='ac'?'リビング':'');}render();};pick.append(b);}
+let showSampleBadge=true;
+function collectSlots(season,paint=false){
+ const rows=[];let incomplete=0, invalid=false;
+ for(const d of els.values()){
+  const id=d.dataset.id,p=presets[id],get=s=>d.querySelector('.'+s),raw=get('override').value,supplied=raw!=='',size=get('tatami')?.value,ref=id==='ac'?acReference(size,season):null;
+  const {shared:common,unit:u}=resolvePower(p,ref,raw,get('unit').value);
+  if(paint&&id==='ac')get('acRef').textContent=ref?'定格目安：冷房 '+acRated[size][0].toLocaleString('ja-JP')+' W ／ 暖房 '+acRated[size][1].toLocaleString('ja-JP')+' W。実際の平均消費電力ではありません。':'畳数が不明な場合は試作仮値の600 W。実測値があれば変更できます。';
+  const counts=get('counts'),count=Number(counts.value);
+  if(paint)get('source').textContent='｜1台あたり '+(supplied?'個別入力':ref?ref.label+'の目安':'試作標準')+' '+common+(u==='w'?' W':' kWh／回');
+  if(paint)for(const panel of d.querySelectorAll('.seasonPanel')){
+   const own=panel.querySelector('.mode').value==='own';
+   panel.querySelector('.seasonFields').hidden=!own;
+   panel.querySelector('.seasonUnit').hidden=!own;
+   panel.querySelector('.seasonalMove').hidden=!own;
+   panel.querySelector('.seasonExtra').hidden=!own;
+   panel.querySelector('.seasonUnit').textContent='季節の個別値の単位：'+(u==='w'?'平均 W':'kWh／回');
+  }
+  const panel=d.querySelector('.seasonPanel[data-season="'+season+'"]'),mode=panel.querySelector('.mode').value;
+  const seasonalValue=mode==='own'?panel.querySelector('.seasonOverride'):null;
+  const v=resolvePower(p,ref,raw,get('unit').value,seasonalValue?.value).value;
+  const holder=activeSchedule(d,mode,panel);
+  if(!holder)continue;
+  if(!counts.validity.valid||!Number.isInteger(count)||count<1){invalid=true;continue;}
+  const first=mode==='own'?panel.querySelector('.seasonFields'):d.querySelector('.grid');
+  const mainMove=mode==='own'?panel.querySelector('.seasonalMove input'):d.querySelector('.cardtop .move');
+  const extras=holder.querySelectorAll(mode==='own'?'.seasonExtra .extraRow':'.commonExtra .extraRow');
+  if(!(seasonalValue?.value?seasonalValue.validity.valid:get('override').validity.valid)||!(v>0)){invalid=true;continue;}
+  let applianceHours=0;
+  for(const [block,move] of [[first,mainMove],...[...extras].map(e=>[e,e.querySelector('.move')])]){
+   const f=sel=>block.querySelector('.'+sel);
+   const h=f('hour').value,dur=Number(f('hours').value),freq=Number(f('freq').value);
+   if(['hours','freq'].some(k=>!f(k).validity.valid)){invalid=true;continue;}
+   if(h===''||!dur||!freq){incomplete++;continue;}
+   applianceHours+=freq*dur;
+   rows.push({hour:Number(h),duration:dur,freq,move:move.checked,energy:slotEnergy(u,v,dur,count)});
+  }
+  if(applianceHours>168)invalid=true;
+ }
+ return {rows,incomplete,invalid};
+}
+const pvSeasonForMonth=m=>[6,7,8,9].includes(m)?'summer':[12,1,2,3].includes(m)?'winter':'mid';
+const sumPV=k=>seasons[k].pv.reduce((a,v)=>a+v,0);
+const yearWeatherCache=new Map();
+function profileFor(k,annual,calendarYear=null){
+ if(annual===null||annual===undefined)return seasons[k].pv;
+ let denom=0;
+ if(calendarYear!==null){
+  if(!yearWeatherCache.has(calendarYear)){
+   for(let m=1;m<=12;m++)denom+=sumPV(pvSeasonForMonth(m))*new Date(Date.UTC(calendarYear,m,0)).getUTCDate();
+   yearWeatherCache.set(calendarYear,denom);
+  }
+  denom=yearWeatherCache.get(calendarYear);
+ }else for(const [season,months] of Object.entries(annualMonths))denom+=sumPV(season)*30*months;
+ return seasons[k].pv.map(v=>v*annual/denom);
+}
+function pvConfig(){
+ const c=$('pvCap'),y=$('pvYield'),o=$('pvOverride');
+ const invalid=!c.validity.valid||c.value===''||!o.validity.valid||(o.value===''&&(!y.validity.valid||y.value===''))||(Number(c.value)===0&&o.value!==''&&Number(o.value)>0);
+ if(invalid){$('pvStatus').textContent='太陽光の容量と発電量の入力を確認してください。';return null;}
+ const annual=o.value===''?Number(c.value)*Number(y.value):Number(o.value);
+ $('pvStatus').textContent='年間の予測発電量：'+fmt(annual)+' kWh（'+(o.value===''?'容量×1 kWあたりの発電量':'設計資料の入力値')+'）';
+ return annual;
+}
+function usageStats(gen,demand,buy){
+ const used=Math.max(0,Math.min(gen,demand,demand-buy));
+ return {used,self:gen>0?100*used/gen:null,coverage:demand>0?100*used/demand:null};
+}
+function pvBreakdown(gen,demand,items,period){
+ const rate=x=>x===null?'—':fmt(x)+'%';
+ return '<div class="pvBreakdown"><h4>発電のうち、家で使う電気</h4><p class="dense">予測発電量 <b>'+fmt(gen)+'</b> kWh'+(period==='対象期間'?'（対象期間）':'／'+period)+' ／ 家全体の使用量 '+fmt(demand)+' kWh'+(period==='対象期間'?'（対象期間）':'／'+period)+'</p><dl>'
+ +items.map(([label,buy])=>{const u=usageStats(gen,demand,buy);return '<dt>'+label+'</dt><dd><b>'+fmt(u.used)+' kWh</b> ｜自家消費率 '+rate(u.self)+' ｜家の使用量を賄う割合 '+rate(u.coverage)+'</dd>';}).join('')
+ +'</dl><p class="dense muted">自家消費率＝家で使った太陽光由来の電気÷発電量。家の使用量を賄う割合＝同じ電気÷家全体の使用量。蓄電池に残った電気や充放電ロスは家で使った量に含めません。</p></div>';
+}
+function batteryConfig(){
+ const enabled=$('batteryOn').checked;
+ $('batterySettings').hidden=!enabled;
+ if(!enabled)return {b:null,error:false};
+ if(['batteryCap','batteryPower','batteryEff'].some(k=>!$(k).validity.valid||$(k).value===''))return {b:null,error:true};
+ return {b:{cap:Number($('batteryCap').value),power:Number($('batteryPower').value),eff:Number($('batteryEff').value)/100,from:Number($('batteryFrom').value)},error:false};
+}
+function batteryBlock(r,b,period){
+ const storageDelta=Math.max(0,r.before-r.storage);
+ return '<div class="batteryResult"><div class="compare">太陽光＋蓄電池・今の使い方 <strong>'+fmt(r.storage)+'</strong> kWh／'+period+'</div>'
+ +'<div class="compare">太陽光＋蓄電池・家電も昼へ <strong>'+fmt(r.both)+'</strong> kWh／'+period+'</div>'
+ +'<p class="dense">家電の使い方を変えずに蓄電池だけ追加：<b>'+fmt(storageDelta)+' kWh／'+period+'削減</b>。'+b.from+'〜24時の買電 '+fmt(r.peakBefore)+' → '+fmt(r.peakStorage)+' kWh／'+period+'。</p></div>';
+}
+const annualMonths={summer:4,winter:4,mid:4};
+function yearly(inputs,b=null,annual=null){
+ const result={without:0,before:0,after:0,moving:0,withMoveVsNoPV:0,ready:true,missing:[],generation:0,storage:0,both:0,peakBefore:0,peakStorage:0};
+ for(const [k,months] of Object.entries(annualMonths)){
+  const entry=inputs[k], n=Number(entry?.value);
+  if(!entry||entry.unknown||!String(entry.value??'').trim()||!Number.isFinite(n)||n<0||n>5000||entry.invalid||entry.incomplete||!entry.rows.length){result.missing.push(k);continue;}
+  const pv=profileFor(k,annual),r=calc(n,entry.rows,pv,b);
+  if(r.over){result.missing.push(k);continue;}
+  result.without+=n*months;result.before+=r.before*months;result.after+=r.after*months;result.generation+=pv.reduce((a,v)=>a+v,0)*30*months;
+  if(b)for(const key of ["storage","both","peakBefore","peakStorage"])result[key]+=r[key]*months;
+ }
+ result.ready=result.missing.length===0;
+ result.moving=result.before-result.after;
+ result.withMoveVsNoPV=result.without-result.after;
+ return result;
+}
+function renderAnnual(annual){
+ const target=$('annualOut');
+ const {b,error}=batteryConfig();
+ const r=yearly(Object.fromEntries(Object.keys(seasons).map(k=>[k,{...monthly[k],...collectSlots(k)}])),b,annual);
+ const title='<h3>年間の買電削減量（概算）</h3>';
+ if(!r.ready){
+  target.innerHTML=title+'<p class="dense muted">年間を出すには、'+r.missing.map(k=>seasons[k].name).join('・')+'の月間使用量と家電欄を確認してください。未入力の季節は推測で埋めません。</p>';
+  return;
+ }
+ const diff=r.moving>.049?'昼への移行だけの効果：<strong>年間 '+fmt(r.moving)+' kWh 削減</strong>':r.moving<-.049?'昼へ移すと年間 <strong>'+fmt(-r.moving)+' kWh 増加</strong>':'昼への移行による年間の差はほぼありません。';
+ target.innerHTML=title+'<div class="compare">太陽光なし <strong>'+fmt(r.without)+'</strong> kWh／年</div>'
+ +'<div class="compare">太陽光あり・今の使い方 <strong>'+fmt(r.before)+'</strong> kWh／年</div>'
+ +'<div class="compare">太陽光あり・昼に移行 <strong>'+fmt(r.after)+'</strong> kWh／年</div>'
+ +'<p class="save">太陽光なしと比べて <strong>'+fmt(r.withMoveVsNoPV)+' kWh／年 削減</strong></p><p class="dense">'+diff+'</p>'
+ +pvBreakdown(r.generation,r.without,[['太陽光のみ・今の使い方',r.before],['太陽光のみ・家電を昼へ',r.after],...(b?[['太陽光＋蓄電池・今の使い方',r.storage],['太陽光＋蓄電池・家電を昼へ',r.both]]:[])],'年')
+ +(b?batteryBlock(r,b,'年'):error?'<p class="warn">蓄電池の容量・出力・効率を確認してください。</p>':'')
+ +'<p class="dense muted">夏（6〜9月）・冬（12〜3月）・春秋（4〜5月／10〜11月）の代表月を各4か月分合算。発電は仮データです。電気料金・売電は計算していません。</p>';
+}
+function render(){
+ const usingCsv=$('csvMode').value==='csv';
+ $('csvPanel').hidden=!usingCsv;$('interviewPanel').hidden=usingCsv;$('seasonTabs').hidden=usingCsv;$('demo').hidden=usingCsv;$('interviewNote').hidden=usingCsv;$('sampleNote').hidden=usingCsv||!showSampleBadge;
+ $('annualOut').hidden=usingCsv;
+ const annual=pvConfig();
+ if(usingCsv){batteryConfig();renderCsv(annual);return;}
+ if(annual===null){$('out').textContent='太陽光の入力が正しくなると試算を表示します。';$('annualOut').replaceChildren();return;}
+ $('total').disabled=$('unknown').checked;
+ const {rows,incomplete,invalid}=collectSlots(active,true);
+ renderAnnual(annual);
+ const out=$('out'); 
+ if(invalid){out.innerHTML='<p class="warn">家電の台数・時間・回数・個別値を確認してください。</p>';return;}
+ if($('total').disabled||$('total').value===''||!$('total').validity.valid){out.innerHTML='<p>月の使用量を入力すると比較できます。家電の入力はそのまま残ります。</p>';return;}
+ if(!rows.length){out.innerHTML='<p>家電を1件入力すると比較できます。</p>';return;}
+ const {b,error}=batteryConfig();
+ const n=Number($('total').value),r=calc(n,rows,profileFor(active,annual),b);
+ if(r.over){out.innerHTML='<p class="warn">家電だけで月'+fmt(r.used)+' kWh。電気明細の'+fmt(n)+' kWhを超えています。単位・時間・回数をご確認ください。</p>';return;}
+ const box=(title,k)=>'<div class="compare"><div>'+title+'</div><strong>'+fmt(k)+'</strong> <small>kWh／月</small><div class="bar" aria-hidden="true"><span style="width:'+(n?100*k/n:0)+'%"></span></div></div>';
+ let msg;
+ if(!rows.some(x=>x.move))msg='<p class="dense">家電の「この使用枠を昼12時へ移す」にチェックすると、違いを確認できます。</p>';
+ else if(r.saving>.049)msg='<p class="save">昼に移すと <strong>'+fmt(r.saving)+'</strong> kWh／月 減る見込み</p>';
+ else if(r.saving<-.049)msg='<p>この組み合わせでは月<strong>'+fmt(-r.saving)+'</strong> kWh増える見込みです。</p>';
+ else msg='<p>このモデルでは買電量にほぼ差がありません。</p>';
+ out.innerHTML='<p class="dense"><b>'+seasons[active].name+'の代表月</b>（'+seasons[active].example+'）</p>'+box('太陽光なし・月の使用量',n)+box('太陽光あり・今の使い方',r.before)+box('太陽光あり・選んだ家電を昼へ',r.after)+msg+(b?batteryBlock(r,b,'月'):error?'<p class="warn">蓄電池の入力を確認してください。</p>':'')+(incomplete?'<p class="dense muted">聞き取り途中 '+incomplete+'枠は家電別の計算から除外。</p>':'');
+}
+$('total').addEventListener('input',()=>{monthly[active].value=$('total').value;render();});
+$('unknown').addEventListener('change',()=>{monthly[active].unknown=$('unknown').checked;render();});
+function setSeason(id,k,mode,h,duration,freq,value){
+ const panel=device(id).querySelector('.seasonPanel[data-season="'+k+'"]');
+ panel.querySelector('.mode').value=mode;
+ if(mode==='own'){panel.querySelector('.hour').value=h;panel.querySelector('.hours').value=duration;panel.querySelector('.freq').value=freq;panel.querySelector('.seasonalMove .move').checked=device(id).querySelector('.cardtop .move').checked;if(value)panel.querySelector('.seasonOverride').value=value;}
+}
+function loadHouseholdSample(){
+ showSampleBadge=true;
+ for(const key of [...els.keys()])remove(key);
+ monthly.summer={value:'400',unknown:false};monthly.winter={value:'460',unknown:false};monthly.mid={value:'300',unknown:false};
+ const living=add('ac',[18,4,7,false],'リビング');living.querySelector('.tatami').value='14';
+ const bedroom=add('ac',[22,2,5,false],'寝室');bedroom.querySelector('.tatami').value='6';
+ add('water',[2,3,7,true]);
+ add('dish',[8,1,7,false]);addSlot(device('dish').querySelector('.commonExtra .slotControls'),[20,1,7,true]);
+ add('dry',[20,2,3,false]);
+ setSeason('ac','summer','own',18,4,7);
+ setSeason('ac','winter','own',6,3,7);
+ setSeason('ac','mid','off');
+ for(const k of ['winter','mid'])bedroom.querySelector('.seasonPanel[data-season="'+k+'"] .mode').value='off';
+ setSeason('water','winter','own',2,4,7,1250);
+ showSeason('summer');
+}
+$('demo').onclick=loadHouseholdSample;
+$('blankSample').onclick=()=>{
+ showSampleBadge=false;
+ for(const key of [...els.keys()])remove(key);
+ for(const k of Object.keys(monthly))monthly[k]={value:'',unknown:false};
+ add('ac',undefined,'リビング');
+ showSeason('summer');
+};
+const HALF=1800000, DAY=86400000, MAX_CSV=8*1024*1024;
+let csvState=null, csvRevision=0;
+function csvRows(input,delimiter){
+ const rows=[];let row=[], value='', mode=0;
+ function cell(){row.push(value.trim());value='';mode=0;}
+ for(let i=0;i<input.length;i++){
+  const c=input[i];
+  if(mode===1){if(c==='"'){if(input[i+1]==='"'){value+='"';i++;}else mode=2;}else value+=c;continue;}
+  if(c===delimiter){cell();continue;}
+  if(c==='\n'||c==='\r'){if(c==='\r'&&input[i+1]==='\n')i++;cell();if(row.some(Boolean))rows.push(row);row=[];continue;}
+  if(c==='"'&&mode===0&&!value.trim()){mode=1;value='';continue;}
+  if(mode===2){if(!/\s/.test(c))throw Error('CSVの引用符の後に不正な文字があります。');continue;}
+  value+=c;
+ }
+ if(mode===1)throw Error('CSVの引用符が閉じていません。');
+ cell();if(row.some(Boolean))rows.push(row);
+ return rows;
+}
+const norm=x=>String(x??'').normalize('NFKC').toLowerCase().trim();
+function clockValue(s){
+ const m=norm(s).match(/^(\d{1,2}):([03]0)(?::00)?$/);
+ return m&&(+m[1]<24||(+m[1]===24&&m[2]==='00'))?+m[1]*60+Number(m[2]):null;
+}
+function dateValue(s){
+ const m=norm(s).match(/^(\d{4})[\/.-](\d\d?)[\/.-](\d\d?)$/)||norm(s).match(/^(\d{4})(\d\d)(\d\d)$/);
+ if(!m||+m[1]<1990||+m[1]>2100)return null;
+ const ts=Date.UTC(+m[1],+m[2]-1,+m[3]),d=new Date(ts);
+ return d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3]?ts:null;
+}
+function stampValue(s){
+ const m=norm(s).match(/^(\d{4}[\/.-]\d\d?[\/.-]\d\d?|\d{8})[ t](\d\d?:[03]0(?::00)?)(?:\+09:00)?$/);
+ if(!m)return null;
+ const day=dateValue(m[1]), min=clockValue(m[2]);
+ return day===null||min===null?null:day+min*60000;
+}
+function energyValue(s){
+ const x=norm(s).replace(/ kwh$/,'');
+ if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(x))return null;
+ const n=Number(x.replace(/,/g,''));return Number.isFinite(n)&&n>=0?n:null;
+}
+function csvSource(text){
+ const head=text.replace(/^\uFEFF/,'').trim();
+ if(!head)throw Error('CSVにデータがありません。');
+ const delim=head.split(/\r?\n/).slice(0,30).some(l=>l.includes('\t'))?'\t':',';
+ const rows=csvRows(head,delim);
+ const classify=row=>{
+  const keys=row.map(norm);
+  const date=keys.findIndex(x=>/^(日付|使用日|ご使用日|計測日|年月日|date)$/.test(x));
+  const stamp=keys.findIndex(x=>/日時|timestamp|date[ _-]?time/.test(x));
+  const time=keys.findIndex(x=>x==='時間'||x==='時刻'||x==='time'||/^(計測時刻|計測時間|開始時刻|終了時刻|時間帯|対象時刻|時分)$/.test(x));
+  const val=keys.findIndex(x=>/使用量|使用電力量|買電量|電力量|consumption|usage|^kwh$/.test(x)&&!/(売電|発電|逆潮流|料金|単価|合計|累計|積算|指示数)/.test(x));
+  const slots=row.map((x,i)=>{const p=norm(x).split(/[~〜～–－]/)[0].trim();return [i,clockValue(p)];}).filter(x=>x[1]!==null);
+  return {date,stamp,time,val,slots};
+ };
+ let header=rows.slice(0,35).findIndex(r=>{const m=classify(r);return (m.date>=0&&m.slots.length===48)||(m.val>=0&&(m.stamp>=0||m.date>=0&&m.time>=0));});
+ const auto=header>=0;if(!auto)header=0;
+ const cols=rows[header], m=classify(cols);
+ return {rows:rows.slice(header+1),cols,...m,auto,wide:m.date>=0&&m.slots.length===48};
+}
+function csvRead(src,map,endTime){
+ const unique=new Map();let rejected=0,duplicates=0,conflicts=0;
+ function set(ts,value){
+  if(ts===null||value===null){rejected++;return;}
+  if(unique.has(ts)){if(unique.get(ts)===value){duplicates++;return;}if(unique.get(ts)!==null)conflicts++;unique.set(ts,null);return;}
+  unique.set(ts,value);
+ }
+ if(src.wide){
+  const minutes=src.slots.map(x=>x[1]);
+  if(new Set(minutes).size!==48||endTime&&minutes.includes(0)||!endTime&&minutes.includes(1440))throw Error('横持ちの時刻見出しと開始／終了の指定が一致しません。');
+  for(const row of src.rows){
+   const day=dateValue(row[src.date]);
+   if(day===null){rejected++;continue;}
+   for(const [i,min] of src.slots)set(day+min*60000-(endTime?HALF:0),energyValue(row[i]));
+  }
+ }else{
+  if(map.val<0||(map.stamp<0&&(map.date<0||map.time<0)))throw Error('日時（または日付と時刻）と、使用量（kWh）の列を指定してください。');
+  const used=map.stamp>=0?[map.stamp,map.val]:[map.date,map.time,map.val];
+  if(new Set(used).size!==used.length)throw Error('別々の列を指定してください。');
+  for(const row of src.rows){
+   let ts;
+   if(map.stamp>=0)ts=stampValue(row[map.stamp]);
+   else{const date=dateValue(row[map.date]), clock=clockValue(row[map.time]);ts=date===null||clock===null?null:date+clock*60000;}
+   if(ts!==null&&endTime)ts-=HALF;
+   set(ts,energyValue(row[map.val]));
+  }
+ }
+ return {series:[...unique].filter(x=>x[1]!==null).sort((a,b)=>a[0]-b[0]),rejected,duplicates,conflicts};
+}
+const iso=ts=>new Date(ts).toISOString().slice(0,16).replace('T',' ');
+function measured(data,annual=null){
+ let total=0,daylight=0,self=0,generation=0;
+ const halfHours=Array(48).fill(0), frequency=Array(48).fill(0);
+ for(const [ts,v] of data.series){
+  const d=new Date(ts),mon=d.getUTCMonth()+1,r=d.getUTCHours()*2+d.getUTCMinutes()/30;
+  const season=pvSeasonForMonth(mon);
+  total+=v; if(r>=18&&r<34)daylight+=v;
+  const g=annual===null?0:profileFor(season,annual,d.getUTCFullYear())[Math.floor(r/2)]/2;self+=Math.min(g,v);generation+=g;
+  halfHours[r]+=v;frequency[r]++;
+ }
+ const first=data.series[0]?.[0],last=data.series.at(-1)?.[0];
+ const gaps=first===undefined?0:Math.round((last-first)/HALF)+1-data.series.length;
+ return {total,daylight,self,generation,first,last,gaps,profile:halfHours.map((v,i)=>frequency[i]?v/frequency[i]:null)};
+}
+function csvOptions(){
+ if(!csvState)return;
+ const s=csvState.src;
+ $('csvMap').hidden=s.wide;
+ for(const k of ['stamp','date','time','val']){
+  const select=$('csv'+k);
+  select.replaceChildren(new Option('指定しない','-1'),...s.cols.map((x,i)=>new Option(String(x||'列 '+(i+1)).slice(0,85),String(i))));
+  select.value=String(s[k]);
+ }
+ $('csvTiming').value=s.wide&&s.slots.some(x=>x[1]===1440)?'end':s.wide||csvState.demo?'start':'';
+ $('csvBasis').value=csvState.demo?'load':'';
+}
+function csvBattery(data,b,annual){
+ const load=[],pv=[];
+ for(const [ts,v] of data.series){
+  const d=new Date(ts),mon=d.getUTCMonth()+1;
+  const k=pvSeasonForMonth(mon);
+  load.push(v);pv.push(profileFor(k,annual,d.getUTCFullYear())[d.getUTCHours()]/2);
+ }
+ return dispatchBattery(load,pv,b,0,.5,i=>new Date(data.series[i][0]).getUTCHours());
+}
+function renderCsv(annual){
+ const out=$('out');
+ if(!csvState){out.innerHTML='<p>30分値CSVを選ぶと、ここに読み込み結果が出ます。</p>';return;}
+ if(csvState.error){out.textContent=csvState.error;return;}
+ try{
+  const timing=$('csvTiming').value;
+  if(!timing){out.textContent='CSVの時刻が、30分枠の開始か終了かを指定してください。例：00:30が00:00〜00:30の値なら「終了」。';return;}
+  const data=csvRead(csvState.src,Object.fromEntries(['stamp','date','time','val'].map(x=>[x,Number($('csv'+x).value)])),timing==='end');
+  const m=measured(data,annual);
+  if(m.first===undefined){out.textContent='有効な30分値がありません。列・日付形式・単位（kWh）を確認してください。';return;}
+  const flagged=data.rejected||data.conflicts||m.gaps;
+  const canCompare=$('csvBasis').value==='load'&&!flagged&&annual!==null;
+  const {b,error}=batteryConfig(),br=canCompare&&b?csvBattery(data,b,annual):null;
+  let label=$('csvBasis').value==='load'?'対象期間の実測使用量':'対象期間のCSV計測量（買電または未確認）';
+  const high=Math.max(...m.profile.filter(x=>x!==null),0.001);
+  const bars=m.profile.map((v,i)=>'<span title="'+String(Math.floor(i/2)).padStart(2,'0')+':'+(i%2?'30':'00')+' '+(v===null?'欠測':v.toFixed(3)+' kWh')+'" style="height:'+Math.max(1,v===null?1:100*v/high)+'%"></span>').join('');
+  out.innerHTML='<p class="dense">'+iso(m.first)+' 〜 '+iso(m.last+HALF)+'（日本時間）<br>'+data.series.length.toLocaleString()+'枠・重複除外 '+data.duplicates+'枠</p>'
+   +'<div class="compare">'+label+'<br><strong>'+fmt(m.total)+'</strong> kWh</div>'
+   +'<p class="dense">9〜17時：'+fmt(m.daylight)+' kWh（'+(m.total?fmt(100*m.daylight/m.total):'0')+'%）</p>'
+   +'<div class="csvGraph" role="img" aria-label="30分ごとの平均電力量">'+bars+'</div><div class="csvTicks"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>24時</span></div>'
+   +(flagged?'<p class="warn">無効 '+data.rejected+'件、値が異なる重複 '+data.conflicts+'枠、期間内の欠測 '+m.gaps+'枠。欠測を0にせず、太陽光の比較は保留します。</p>':'')
+   +(canCompare?'<div class="compare">太陽光あり・買電見込み<br><strong>'+fmt(Math.max(0,m.total-m.self))+'</strong> kWh</div><p class="dense">対象期間に太陽光でまかなう見込み：'+fmt(m.self)+' kWh。発電は季節別の仮データ。ここまでは蓄電池なしです。</p>':'<p class="dense">太陽光試算は、設置前の家全体の使用量と確認でき、欠測等がない場合だけ表示します。</p>')
+   +(canCompare?pvBreakdown(m.generation,m.total,[['太陽光のみ',Math.max(0,m.total-m.self)],...(br?[['太陽光＋蓄電池',br.grid]]:[])],'対象期間'):'')
+   +(br?'<div class="batteryResult"><div class="compare">太陽光＋蓄電池・対象期間の買電 <strong>'+fmt(br.grid)+'</strong> kWh</div><p class="dense">'+b.from+'〜24時の買電 '+fmt(br.baselinePeak)+' → '+fmt(br.peakGrid)+' kWh。初期残量0、家電の使用時刻は変更していません。</p></div>':error?'<p class="warn">蓄電池の入力を確認してください。</p>':'');
+ }catch(e){out.textContent=e.message;}
+}
+function showCsvControls(state){
+ csvState=state;
+ $('csvSettings').hidden=!state?.src;
+ $('csvStatus').textContent=state?.error??(state?.demo?'架空データ（7日分）':state?.src?(state.src.wide?'横持ち：1日48枠':'縦持ち：日時・使用量の列を確認'):'');
+ if(state?.src)csvOptions();
+ render();
+}
+$('csvFile').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;const revision=++csvRevision;
+ try{
+  if(file.size>MAX_CSV)throw Error('8 MBまでのCSVを選んでください。');
+  const bytes=await file.arrayBuffer();let raw;
+  try{raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{raw=new TextDecoder('shift_jis',{fatal:true}).decode(bytes);}
+  if(revision===csvRevision)showCsvControls({src:csvSource(raw)});
+ }catch(err){if(revision===csvRevision)showCsvControls({error:'読み込めませんでした。'+err.message});}
+};
+$('csvDemo').onclick=()=>{
+ csvRevision++;$('csvFile').value='';
+ const lines=['日時,使用量(kWh)'];
+ for(let j=0;j<7*48;j++){
+  const ts=Date.UTC(2026,7,1)+j*HALF,h=(j%48)/2;
+  lines.push(iso(ts)+','+(h>=18&&h<23?.60:h>=9&&h<17?.32:.16).toFixed(2));
+ }
+ showCsvControls({src:csvSource(lines.join('\n')),demo:true});
+};
+$('csvClear').onclick=()=>{csvRevision++;$('csvFile').value='';showCsvControls(null);};
+$('csvMode').onchange=()=>render();
+for(const k of ['pvCap','pvYield','pvOverride','batteryOn','batteryCap','batteryPower','batteryEff','batteryFrom']){$(k).addEventListener('input',render);$(k).addEventListener('change',render);}
+$('csvSettings').onchange=()=>render();
+
+loadHouseholdSample();
+</script></body></html>
