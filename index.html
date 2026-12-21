@@ -55,6 +55,13 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 
 .form-body { padding: 24px 32px; }
 .section-card { background: var(--card); border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border: 1px solid var(--border); }
+/* ── 電化製品使用ヒアリングへの入口 ── */
+.appliance-interview-card { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 20px; padding:14px 18px; color:var(--dg); text-decoration:none; }
+.appliance-interview-card:hover { background:var(--pg); border-color:var(--mg); }
+.appliance-interview-card:focus-visible { outline:3px solid var(--mg); outline-offset:3px; }
+.appliance-interview-card strong,.appliance-interview-card .interview-summary { display:block; }
+.appliance-interview-card .interview-summary { margin-top:4px; color:var(--muted); font-size:13px; line-height:1.5; }
+.appliance-interview-card .interview-action { color:var(--mg); font-size:13px; font-weight:700; }
 .section-title { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--mg); margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid var(--pg); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
@@ -621,6 +628,14 @@ canvas#mini-chart { height: 220px !important; }
 
   <!-- ── 入力フォーム ── -->
   <div class="form-body" id="section-form">
+
+    <a class="section-card appliance-interview-card" href="./prototypes/appliance-interview/index.html" target="_blank" rel="noopener noreferrer" aria-labelledby="appliance-interview-title" aria-describedby="appliance-interview-summary appliance-interview-action">
+      <span>
+        <strong id="appliance-interview-title">電化製品使用ヒアリング</strong>
+        <span class="interview-summary" id="appliance-interview-summary">家電の使用時間や30分値CSVから、電気の使い方を確認できます。</span>
+      </span>
+      <span class="interview-action" id="appliance-interview-action">別タブで開く <span aria-hidden="true">↗</span></span>
+    </a>
 
     <div style="display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px">
       <button class="tab-btn" id="tab-hypothesis" onclick="switchTab('hypothesis')">🔬 仮説モデル入力</button>
