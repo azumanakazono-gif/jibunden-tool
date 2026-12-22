@@ -7,6 +7,15 @@
   const state = byId('interview-main-status');
   const output = byId('interview-main-values');
   const erase = byId('interview-main-clear');
+  const lifestyleField=byId('ls-preset')?.closest('.field');
+  if(link&&lifestyleField&&link.parentElement&&lifestyleField.parentElement?.parentElement===link.parentElement){
+    const section=document.createElement('section');
+    section.id='lifestyle-interview-followup';
+    section.className='section-card';
+    section.setAttribute('aria-label','生活スタイル・備考');
+    link.insertAdjacentElement('afterend',section);
+    section.append(lifestyleField);
+  }
   if (!link || !panel || !state || !output || !erase || !('BroadcastChannel' in window)) return;
   function addTariffOutput(parentId) {
     const parent=byId(parentId);
