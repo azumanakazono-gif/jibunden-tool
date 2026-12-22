@@ -1,4 +1,4 @@
-/* Session-only bridge for the appliance interview preview. */
+/* Comparison and explicit proposal-history staging via the private tab channel. */
 (() => {
   'use strict';
   const byId = id => document.getElementById(id);
@@ -211,7 +211,13 @@
         if(scope!==customerScope() || billContext.stamp!==mainBill().stamp || !equal(context,mainConfig())) {
           channel.postMessage({kind:'rejected'});return;
         }
-        channel.postMessage({kind:'context',config:context,seasonalBill:billContext.seasonal,canCompare});return;
+        channel.postMessage({kind:'context',config:context,seasonalBill:billContext.seasonal,canCompare,saved:readApplianceInterview()});return;
+      }
+      if(p?.kind==='stage'){
+        const valid=scope===customerScope()&&equal(context,mainConfig())&&billContext.stamp===mainBill().stamp;
+        if(!valid||!stageApplianceInterview(p.settings)){channel.postMessage({kind:'stage-rejected'});return;}
+        state.textContent='ヒアリング入力を受け取りました。「データ保存」でこの案件の履歴に残せます。';
+        channel.postMessage({kind:'staged'});return;
       }
       if (p?.kind!=='result') return;
       if (!canCompare) {channel.postMessage({kind:'rejected'});return;}

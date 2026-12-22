@@ -4879,6 +4879,21 @@ function restoreTariffRatios(data) {
   updateBeforeRatioStyleStatus();
   updateRatioStyleStatus();
 }
+// Interview drafts are scoped to the currently loaded proposal, never a global template.
+let applianceDraft=null,applianceDraftName='';
+function applianceName(){return String(document.getElementById('cn')?.value||'').trim();}
+function readApplianceInterview(){return applianceDraftName===applianceName()?applianceDraft:null;}
+function stageApplianceInterview(raw){
+  if(RETAILER_TRIAL)return false;
+  const clean=window.JibundenInterviewData?.clean(raw);
+  if(!clean)return false;
+  applianceDraft=clean;applianceDraftName=applianceName();return true;
+}
+function resetApplianceInterview(raw){
+  applianceDraft=window.JibundenInterviewData?.clean(raw)??null;
+  applianceDraftName=applianceName();
+  custData.applianceInterview=applianceDraft;
+}
 function saveFormToData(data) {
   data.cn = document.getElementById('cn').value;
   data.fmSelect = document.getElementById('fm').value;
@@ -4944,7 +4959,7 @@ function autoSaveToCurrent() {
   _autoSaveTimer = setTimeout(() => {
     try {
       saveFormToData(custData);
-      localStorage.setItem('jibunden_current', JSON.stringify(custData));
+      localStorage.setItem('jibunden_current', JSON.stringify({...custData,applianceInterview:applianceDraftName===applianceName()?custData.applianceInterview:null}));
     } catch(e) {}
   }, 300);
 }
@@ -4953,7 +4968,7 @@ function autoSaveImmediate() {
   if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
   try {
     saveFormToData(custData);
-    localStorage.setItem('jibunden_current', JSON.stringify(custData));
+    localStorage.setItem('jibunden_current', JSON.stringify({...custData,applianceInterview:applianceDraftName===applianceName()?custData.applianceInterview:null}));
   } catch(e) {}
 }
 
@@ -4970,6 +4985,7 @@ function loadDataToForm(data, keepPrice = data.pkgSelect !== undefined || data.p
   dcSoManualEdited = !!data.dcSoManualEdited;
   _updateBcManualUI();
   document.getElementById('cn').value = data.cn || '';
+  resetApplianceInterview(data.applianceInterview);
   document.getElementById('fm').value = data.fmSelect || data.fm || '4人家族（夫婦＋子ども2人）';
   document.getElementById('fm-custom').value = data.fmCustom || '';
   document.getElementById('fm-custom').style.display = document.getElementById('fm').value === 'custom' ? '' : 'none';
@@ -8543,6 +8559,8 @@ function clearForm() {
     return;
   }
   if(!confirm('フォームをリセットしますか？')) return;
+  document.dispatchEvent(new Event('jibunden:context-changed'));
+  resetApplianceInterview(null);
   resetQuotePriceLocks();
   ['cn','ls'].forEach(id=>{ const d={'cn':'○○様○○システム','ls':'日中は共働きで外出多め・夜間使用が中心'}; document.getElementById(id).value=d[id]||''; });
   document.getElementById('fm').value='4人家族（夫婦＋子ども2人）';
@@ -8827,7 +8845,8 @@ function _applyMonthlyData(monthly, afterRestore, stillCurrent = () => true) {
 
 // ── Googleスプレッドシート連携（GAS Upsert） ──
 // GASウェブアプリのデプロイURLを設定（未設定の場合は送信スキップ）
-const GAS_SHEET_ENDPOINT = window.JIBUNDEN_GAS_URL || 'https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec';
+const DEFAULT_GAS_SHEET_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec';
+const GAS_SHEET_ENDPOINT = window.JIBUNDEN_GAS_URL || DEFAULT_GAS_SHEET_ENDPOINT;
 
 // ── 現在の使用者（ヘッダー表示） ──
 // GASの Session.getActiveUser() → 端末に設定した担当者名 → ゲストユーザー の順で決定（保存ログと同じ規則）
@@ -8933,6 +8952,12 @@ function _remapHistoryId(oldId, newId) {
 function syncCustomerToSheet(entry) {
   if (RETAILER_TRIAL) return Promise.resolve(false);
   if (!GAS_SHEET_ENDPOINT || !entry) return Promise.resolve(false);
+  // Only a deliberately configured, separate, access-verified test endpoint may receive household schedules.
+  if (entry.applianceInterview && (GAS_SHEET_ENDPOINT===DEFAULT_GAS_SHEET_ENDPOINT ||
+      window.JIBUNDEN_INTERVIEW_TEST_GAS_URL!==GAS_SHEET_ENDPOINT)) {
+    _setCloudStatus('ヒアリングは端末に保存しました。クラウド同期先は未確認です。','#d97706');
+    return Promise.resolve(false);
+  }
   try {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       console.warn('[Sheet同期] オフラインのため送信をスキップ');
@@ -8952,6 +8977,10 @@ function syncCustomerToSheet(entry) {
       aiClosingComment: String(entry.aiClosingComment || ''),
       operation: '提案保存' // 使用者ログの「操作内容」
     };
+    if(entry.applianceInterview && payload.json_data.length>48000){
+      _setCloudStatus('保存データが大きいため、ヒアリングは端末にのみ保存しました。','#d97706');
+      return Promise.resolve(false);
+    }
     const body = JSON.stringify(payload);
     // text/plain でプリフライト（OPTIONS）を回避し、GASの302リダイレクトにも追従
     return fetch(GAS_SHEET_ENDPOINT, {
@@ -9056,8 +9085,11 @@ function saveCustomer(paymentPlanOverride = null) {
         }
     }
 
+    const interview=readApplianceInterview();
+    delete base.applianceInterview;
     const entry = {
         ...base,
+        ...(interview?{applianceInterview:interview}:{}),
         id: overwriteId || _newUniqueId(merged),
         author: me, // 読み込んだデータの作成者ではなく、保存した本人を記録
         updatedAt: Date.now(),
@@ -9112,6 +9144,7 @@ function saveCustomer(paymentPlanOverride = null) {
         toast('履歴の保存に失敗しました（保存容量を確認してください）', 'error');
         return null;
     }
+    custData.applianceInterview=interview;
     autoSaveImmediate(); // 現在の入力内容（jibunden_current）も即時保存
     // スプレッドシートへ非同期Upsert（失敗しても操作は継続）
     Object.defineProperty(entry, '_sheetSync', { value: syncCustomerToSheet(entry), enumerable: false });
@@ -10313,6 +10346,7 @@ function setFormData(data) {
   const tariff=tariffFieldsForRestore(data);
   // An older record with missing fields must not inherit values from the previous customer.
   Object.assign(custData,data,tariff,{
+    applianceInterview: window.JibundenInterviewData?.clean(data.applianceInterview)??null,
     pkgSelect: data.pkgSelect ?? data.systemDesignSolarAndBattery?.pkgSelect ?? '',
     pkgSelectPv: data.pkgSelectPv ?? '',
     pkgExtra: data.pkgExtra ?? data.systemDesignSolarAndBattery?.pkgExtra ?? 0,
@@ -10615,6 +10649,7 @@ window.addEventListener('storage', e => {
   }
 });
 </script>
+<script src="./prototypes/appliance-interview/interview-data.js"></script>
 <script src="./prototypes/appliance-interview/main-bridge.js"></script>
 </body>
 </html>
