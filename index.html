@@ -4616,11 +4616,13 @@ function updateRealPptxBtnState() {
   const customerTabIssue = activeTab === 'hypothesis' ? '実データ版は「お客様ヒアリング入力」から出力してください' : '';
   const ochaValid = !!window.JibundenOcha?.canUse(proposalMode,formatCfg,true);
   const okomeValid = !!window.JibundenOkome?.canUse(proposalMode,formatCfg,true);
-  const reason = customerTabIssue || realPptxCommentIssue(textEl.value,status,ochaValid);
+  const privateOutput=window.JibundenPrivateOutput===true;
+  const privateNotice='顧客情報保護版は太陽光＋蓄電池の現金案（容量入力済み）が対象です';
+  const reason = customerTabIssue || (privateOutput ? (ochaValid?'':privateNotice) : realPptxCommentIssue(textEl.value,status,ochaValid));
   btn.disabled = pptxExportBusy || !!reason;
   btn.title = reason;
   if (okome) {
-    const okomeReason = customerTabIssue || (okomeValid ? realPptxCommentIssue(textEl.value,status,true) : 'お米篇は太陽光＋蓄電池の現金案（容量入力済み）が対象です');
+    const okomeReason = customerTabIssue || (okomeValid ? (privateOutput?'':realPptxCommentIssue(textEl.value,status,true)) : 'お米篇は太陽光＋蓄電池の現金案（容量入力済み）が対象です');
     okome.disabled = pptxExportBusy || !!okomeReason;
     okome.title = okomeReason;
   }
@@ -9608,10 +9610,12 @@ async function generatePPTX(mode, theme='ocha') {
   if (hasMissingLockedQuotePrice()) { alert('保存時の税込額が未記録のため、金額を確認してください。'); return; }
   const outModel = mode === 'model';
   const outReal  = mode === 'real';
+  const privateOutput=window.JibundenPrivateOutput===true;
+  if (privateOutput && !outModel && !outReal) return;
   if (outReal && activeTab === 'hypothesis') { alert('実データ版は「お客様ヒアリング入力」から出力してください。'); return; }
   saveFormToData(activeTab === 'hypothesis' ? hypData : custData);
   const cfg = buildCfg(custData, custData.lp, custData.ly,true);
-  const proposalName = String(custData.cn ?? '');
+  const proposalName = privateOutput ? '' : String(custData.cn ?? '');
   const proposalHeading = heading => proposalName ? `${proposalName}　${heading}` : heading;
   const exportData = outModel ? hypData : custData;
   if (![exportData.kyudenPlan,exportData.postKyudenPlan].every(code=>buyerPlanApproved(code) &&
@@ -9652,7 +9656,7 @@ async function generatePPTX(mode, theme='ocha') {
   }
 
   const safeName = n => (n||'お客様').replace(/[\\/:*?"<>|]/g,'_');
-  const aiClosingCommentRaw = (document.getElementById('ai-comment-text')?.value || '').trim();
+  const aiClosingCommentRaw = privateOutput ? '' : (document.getElementById('ai-comment-text')?.value || '').trim();
   const aiClosingComment = aiClosingCommentRaw || 'じぶん電気について、お気軽にご相談ください 🌿';
 
   const selectedMetrics=outModel?hM:m;
@@ -9662,7 +9666,11 @@ async function generatePPTX(mode, theme='ocha') {
     alert('お米篇は太陽光＋蓄電池の現金案（容量入力済み）が対象です。通常の出力ボタンをご利用ください。');
     return;
   }
-  if (outReal) {
+  if(privateOutput && !(theme==='okome'?useOkome:useOcha)){
+    alert('顧客情報保護版の出力は太陽光＋蓄電池の現金案（容量入力済み）が対象です。従来帳票への切り替えは行いません。');
+    return;
+  }
+  if (outReal && !privateOutput) {
     const issue=realPptxCommentIssue(aiClosingCommentRaw,document.getElementById('ai-comment-status')?.textContent||'',useOcha||useOkome);
     if (issue) { alert(issue); return; }
   }
@@ -9672,6 +9680,42 @@ async function generatePPTX(mode, theme='ocha') {
   updateRealPptxBtnState();
 
   try {
+    const preCode=exportData.kyudenPlan,postCode=exportData.postKyudenPlan;
+    const privateNumbers=(source,keys)=>Object.fromEntries(keys.split(' ').flatMap(k=>{
+      const v=source[k];
+      if(v===null||Number.isFinite(v))return [[k,v]];
+      if(typeof v==='string'&&/^-?\d+(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v)))return [[k,Number(v)]];
+      return [];
+    }));
+    const planLabel=code=>privateOutput
+      ? (typeof OFFICIAL_PLAN_NAMES!=='undefined' && Object.hasOwn(OFFICIAL_PLAN_NAMES,code)
+         ? getOfficialPlanName(code,'') : '設定された料金プラン')
+      : getOfficialPlanName(code,exportData.utilityCompany);
+    const named=privateOutput&&outReal;
+    const cover=named?await window.JibundenExportRecipient?.forCustomerSlide():null;
+    const checkScope=()=>{
+      if(!named||cover?.stillCurrent?.()===true)return true;
+      alert('宛名未確認、または案件・ログイン状態が変更されたため出力しません。対象案件を開き直してください。');
+      return false;
+    };
+    if(!checkScope())return;
+    const rawFigures=outModel?figsH:figs;
+    const slideFields={
+      c:privateOutput?{
+        ...privateNumbers(selectedCfg,'batteryCapacityKWh batteryConsumptionKWh currentUnitPrice directConsumptionKWh escalationRate monthlyElectricBill monthlyLoanPayment solarCapacityKW warrantyYears'),
+        beforeBillLabel:selectedCfg.beforeBillLabel==='請求実績（12か月）'?'請求実績（12か月）':'入力条件による概算',
+      }:selectedCfg,
+      m:privateOutput?privateNumbers(selectedMetrics,'annualBill remainBill remainKWh'):selectedMetrics,
+      f:privateOutput?privateNumbers(rawFigures,'baseline electricityAfter electricitySavings generation generationShare gross net savingsWith savingsWithout self sellRevenue sold subsidy totalWith totalWithout unitWith unitWithout usage useShare'):rawFigures,
+      model:outModel,name:proposalName,coverRecipient:cover?.coverRecipient||'',
+      beforePlan:planLabel(preCode),afterPlan:planLabel(postCode),
+      note:outReal&&!privateOutput&&!/^[⚠]/u.test(aiClosingCommentRaw)?aiClosingCommentRaw:'',
+      subsidyStatus:privateOutput?(['none','unconfirmed','確認中','なし','対象外'].includes(exportData.subsidyStatus)?'unconfirmed':''):exportData.subsidyStatus,
+    };
+    const saleNoteForSlides=card=>privateOutput
+      ? (_ppSaleP>0?'入力売電単価：'+_ppSaleP+' 円/kWh':'')
+      : [card.label,card.value,card.sub,card.note].filter(Boolean).join('　').replace(/\s+/g,' ');
+    const filenamePrefix=safeName(outModel?'モデルケース':proposalName||'ご提案');
     await new Promise(r=>setTimeout(r,50));
 
     if (theme==='okome'){
@@ -9682,22 +9726,17 @@ async function generatePPTX(mode, theme='ocha') {
       const assets=await window.JibundenOkome.assetData(document.baseURI);
       const card=fitPeriodSaleCard(selectedCfg.warrantyYears);
       // Only show time-of-use comparisons from the currently configured plan, not the sample PDF.
-      const tariff=exportData.kyudenPlan==='kyushu_denka_night'?(()=>{
+      const tariff=preCode==='kyushu_denka_night'?(()=>{
         const t=KYUSHU_DENKA_NIGHT.tariff;
-        const adjustment=SAIENE_LEVY+fuelForPlan(exportData.kyudenPlan);
+        const adjustment=SAIENE_LEVY+fuelForPlan(preCode);
         const lo=Math.min(t.weekdaySummerWinter,t.weekdaySpringFall,t.weekendSummerWinter,t.weekendSpringFall)+adjustment;
         const hi=Math.max(t.weekdaySummerWinter,t.weekdaySpringFall,t.weekendSummerWinter,t.weekendSpringFall)+adjustment;
         const night=t.night+adjustment;
         return {rows:[['昼間 8時〜22時',lo.toFixed(2)+'〜'+hi.toFixed(2)+'円/kWh'],['夜間 22時〜翌8時',night.toFixed(2)+'円/kWh']],lowest:Number(Math.min(lo,night).toFixed(2)),lowestLabel:night<=lo?'最も安い夜間の購入単価':'最も安い昼間の購入単価'};
       })():null;
-      window.JibundenOkome.render(pres,{
-        c:selectedCfg,m:selectedMetrics,f:outModel?figsH:figs,model:outModel,name:proposalName,tariff,
-        beforePlan:getOfficialPlanName(exportData.kyudenPlan,exportData.utilityCompany),
-        afterPlan:getOfficialPlanName(exportData.postKyudenPlan,exportData.utilityCompany),
-        note:outReal&&!/^[⚠]/u.test(aiClosingCommentRaw)?aiClosingCommentRaw:'',
-        subsidyStatus:exportData.subsidyStatus,saleNote:[card.label,card.value,card.sub,card.note].filter(Boolean).join('　').replace(/\s+/g,' '),
-      },assets);
-      await pres.writeFile({fileName:safeName(outModel?'モデルケース':proposalName||'ご提案')+'_じぶん電気_お米篇.pptx'});
+      if(!checkScope())return;
+      window.JibundenOkome.render(pres,{...slideFields,tariff,saleNote:saleNoteForSlides(card)},assets);
+      await pres.writeFile({fileName:filenamePrefix+'_じぶん電気_お米篇.pptx'});
     } else if (useOcha) {
       setProgress('お茶篇：提案書を作成中…');
       const pres=new PptxGenJS();
@@ -9705,15 +9744,9 @@ async function generatePPTX(mode, theme='ocha') {
       pres.title='じぶん電気のご提案｜お茶篇';
       const assets=await window.JibundenOcha.assetData(document.baseURI);
       const saleCard=fitPeriodSaleCard(selectedCfg.warrantyYears);
-      const saleNote=[saleCard.label,saleCard.value,saleCard.sub,saleCard.note].filter(Boolean).join('　').replace(/\s+/g,' ');
-      window.JibundenOcha.render(pres,{
-        c:selectedCfg,m:selectedMetrics,f:outModel?figsH:figs,model:outModel,name:proposalName,
-        beforePlan:getOfficialPlanName(exportData.kyudenPlan,exportData.utilityCompany),
-        afterPlan:getOfficialPlanName(exportData.postKyudenPlan,exportData.utilityCompany),
-        note:outReal&&!/^[⚠]/u.test(aiClosingCommentRaw)?aiClosingCommentRaw:'',
-        subsidyStatus:exportData.subsidyStatus,saleNote,
-      },assets);
-      await pres.writeFile({fileName:safeName(outModel?'モデルケース':proposalName||'ご提案')+'_じぶん電気_お茶篇.pptx'});
+      if(!checkScope())return;
+      window.JibundenOcha.render(pres,{...slideFields,saleNote:saleNoteForSlides(saleCard)},assets);
+      await pres.writeFile({fileName:filenamePrefix+'_じぶん電気_お茶篇.pptx'});
     } else {
     // ── 既存の提案書（ローン・太陽光のみ・蓄電池のみ） ─────────
     let presM, presR;
@@ -10306,7 +10339,7 @@ async function generatePPTX(mode, theme='ocha') {
     } // end legacy templates
 
     // お米篇の確認用出力は見積履歴を変更しない。
-    if(theme!=='okome'){
+    if(theme!=='okome'&&!privateOutput){
       saveCustomer(cfg);
       renderSidebarHistory();
     }
@@ -10315,8 +10348,8 @@ async function generatePPTX(mode, theme='ocha') {
     toast(`${proposalHeading('提案書')}（${outNames}）を生成しました！`);
 
   } catch(err) {
-    console.error(err);
-    toast('エラーが発生しました: '+err.message, 'error');
+    if(!privateOutput)console.error(err);
+    toast(privateOutput?'提案書を出力できませんでした。':'エラーが発生しました: '+err.message, 'error');
   } finally {
     pptxExportBusy = false;
     document.getElementById('progress').classList.remove('show');
