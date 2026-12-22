@@ -555,6 +555,12 @@ canvas#mini-chart { height: 220px !important; }
 .rate-candidate-btn{color:#154735;background:white;border:1px solid #528b72;border-radius:7px;padding:6px 10px;font:inherit;font-weight:700;cursor:pointer;margin-top:4px}
 #rate-use-bill{background:#176747;color:white}
 </style>
+<style>
+.customer-master-banner:not([hidden]){display:flex;width:100%;text-align:left;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.8rem 1rem;margin:.65rem 0;background:#e9f5ec;border:1px solid #9ac1a5;color:#174629;border-radius:.65rem;cursor:pointer;font:inherit}
+.customer-master-banner span{font-size:.82rem}
+.customer-master-banner:disabled{background:#f0f1f0;border-color:#c9cdca;color:#535b55;cursor:not-allowed}
+.customer-master-banner:focus-visible{outline:2px solid #287343;outline-offset:2px}
+</style>
 </head>
 <body>
 <div class="app">
@@ -761,6 +767,8 @@ canvas#mini-chart { height: 220px !important; }
       </div>
     </div>
 
+    <div data-jibunden-customer-master></div>
+
     <a class="section-card appliance-interview-card" href="./prototypes/appliance-interview/index.html" target="_blank" rel="noopener noreferrer" aria-labelledby="appliance-interview-title" aria-describedby="appliance-interview-summary appliance-interview-action">
       <span>
         <strong id="appliance-interview-title">電化製品使用ヒアリング</strong>
@@ -768,7 +776,7 @@ canvas#mini-chart { height: 220px !important; }
       </span>
       <span class="interview-action" id="appliance-interview-action">別タブで開く <span aria-hidden="true">↗</span></span>
     </a>
-    <div data-jibunden-customer-master></div>
+
 
     <section class="section-card" id="interview-main-result" style="margin-top:10px" hidden aria-labelledby="interview-main-heading">
       <div class="section-title" id="interview-main-heading">家電ヒアリングを反映した比較</div>
