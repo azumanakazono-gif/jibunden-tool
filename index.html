@@ -7,6 +7,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>じぶん電気 提案書作成ツール</title>
+<script src="/api/proposal-runtime"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="./ochapan-export.js"></script>
 <script src="./okome-export.js?rev=reference-20261222"></script>
@@ -7492,8 +7493,8 @@ function updateSelfSummary(dc, bc, ag, mb, up, remainKWh, remainBill, bk) {
       monthlyBill:           v('mb') || 0,
       currentBuyUnitPrice:   Number.isFinite(Number(up)) && Number(up) > 0 ? Number(up) : '',
       monthlyRemainingCost:  remainBill || 0,
-      customerName:          _cleanCn,
     });
+    if(!_privateProposalIndexMode)_poParams.set('customerName',_cleanCn);
     // 現在選択中の提案モードの年間発電量を20年間の総発電量に換算
     const _poAnnualGeneration = proposalMode === 'pv_only'
       ? Number(document.getElementById('ag-so')?.value)
@@ -7503,9 +7504,9 @@ function updateSelfSummary(dc, bc, ag, mb, up, remainKWh, remainBill, bk) {
     }
     // 保存済み顧客レコードがあればIDを渡し、詳細資料の将来設計設定を同じDBレコードへ戻す
     const _cleanProposalKey = x => String(x || '').replace('（内容変更版）', '').replaceAll(' ', '').replaceAll('　', '').trim();
-    const _savedProposal = getMergedHistory().find(x => _cleanProposalKey(x.cn || x.customerName) === _cleanProposalKey(_cleanCn));
+    const _savedProposal = _privateProposalIndexMode ? null : getMergedHistory().find(x => _cleanProposalKey(x.cn || x.customerName) === _cleanProposalKey(_cleanCn));
     if (_savedProposal && _savedProposal.id) _poParams.set('proposalId', String(_savedProposal.id));
-    const _pendingLifecycle = (() => {
+    const _pendingLifecycle = _privateProposalIndexMode ? null : (() => {
       try {
         const pending = JSON.parse(localStorage.getItem('jibunden_lifecycle_pending') || '{}');
         return pending[_cleanProposalKey(_cleanCn)] || null;
@@ -8778,7 +8779,23 @@ function clearPaymentSaveRequired() {
 }
 // 導入手段は保存済み提案だけを開く。保存直後も再読込不要でIDを反映。
 function openPaymentOptionsIfSaved(event,link) {
-  if (_privateProposalIndexMode) { event?.preventDefault(); showPaymentSaveRequired('社内提案の支払条件はまだ有効になっていません。'); return false; }
+  if (_privateProposalIndexMode) {
+    const id=_privateLoadedProposal?.id;
+    if(RETAILER_TRIAL||window.JibundenPrivateRoutingReady!==true||!id||
+       String(custData.id)!==id||activeTab!=='customer'||document.body.classList.contains('master-buy-blocked')){
+      event?.preventDefault();showPaymentSaveRequired('社内の保存済み提案を開いてから進んでください。');return false;
+    }
+    const target=new URL(link.href,location.href);
+    if(target.origin!==location.origin||!target.pathname.endsWith('/payment-options.html')){
+      event?.preventDefault();return false;
+    }
+    const allowed=new Set(['totalCost','subsidy','downPayment','interestRate','loanCount','monthlyBill','currentBuyUnitPrice',
+      'monthlyRemainingCost','generationKwh20','saleIncome','surplusKwhYear','fitPeriodId','fitCapacity','saleMode','postFitUnit','startingSaleUnit']);
+    for(const key of [...target.searchParams.keys()])if(!allowed.has(key))target.searchParams.delete(key);
+    target.searchParams.set('proposalId',id);
+    link.href=target.toString();
+    return true;
+  }
   if (RETAILER_TRIAL) { event?.preventDefault(); return false; }
   if (document.body.classList.contains('master-buy-blocked')) { event?.preventDefault(); return false; }
   const p=new URL(link.href,location.href);
@@ -8858,6 +8875,7 @@ function _setCloudStatus(msg, color) {
 }
 
 async function _fetchPrivateProposalIndex() {
+  if(window.JibundenPrivateRoutingReady!==true){_setCloudStatus('社内DBは利用準備中です。','#b45309');return;}
   const generation=++_privateIndexGeneration;
   const rows=await _privateIndexClient()?.index();
   if(generation!==_privateIndexGeneration)return;
@@ -9329,6 +9347,7 @@ function saveCustomer(paymentPlanOverride = null) {
 let _aiSaveStatusTimer = null;
 let _protectedSaveInProgress=false;
 async function _createProtectedProposal(show,btn){
+  if(window.JibundenPrivateRoutingReady!==true){show('社内DBは利用準備中です。','#b45309');return;}
   if(_protectedSaveInProgress||activeTab!=='customer'||custData.id!=null)return;
   const generation=_privateOpenGeneration;
   const stillSame=()=>generation===_privateOpenGeneration&&activeTab==='customer'&&custData.id==null;
@@ -9371,6 +9390,7 @@ async function _createProtectedProposal(show,btn){
   }finally{_protectedSaveInProgress=false;if(btn)btn.disabled=false;}
 }
 async function _saveProtectedProposalRevision(show,btn){
+  if(window.JibundenPrivateRoutingReady!==true){show('社内DBは利用準備中です。','#b45309');return;}
   if(_protectedSaveInProgress)return;
   const base=_privateLoadedProposal, generation=_privateOpenGeneration;
   if(activeTab!=='customer'||!base?.revision||String(custData.id)!==base.id){
