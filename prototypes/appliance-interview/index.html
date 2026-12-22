@@ -12,8 +12,9 @@
 #seasonTabs:not([hidden]) ~ .layout .answer{top:80px}
 html{scroll-padding-top:80px}
 @media(max-width:520px){#seasonTabs button{flex:1;min-width:0;padding-inline:6px}}
+.proposalRibbon{max-width:1270px;margin:auto;padding:0 30px 12px;display:flex;align-items:baseline;gap:10px;color:#234c3a}.proposalRibbon span{background:#e6efe6;border-radius:7px;padding:2px 8px;font-size:12px;font-weight:700;flex-shrink:0}.proposalRibbon strong{font-size:clamp(15px,2.2vw,20px);min-width:0;overflow-wrap:anywhere}.proposalRibbon[data-stale=true]{color:#873519}@media(max-width:800px){.proposalRibbon{padding-inline:14px}}
 </style></head><body>
-<header><nav><b>じぶん電気　【電化製品使用ヒアリング】</b><span class="badge">営業用・確認版</span></nav></header>
+<header><nav><b>じぶん電気　【電化製品使用ヒアリング】</b><span class="badge">営業用・確認版</span></nav><div class="proposalRibbon" role="status" aria-live="polite"><span>ご提案名</span><strong id="hearingProposalName">未連携（本体から開くと表示）</strong></div></header>
 <main><section class="hero"><h1>どの家電を、いつ使いますか？</h1><p class="muted">いつもの使い方を聞きながら、昼に移すと買う電気がどう変わるかを見てみましょう。</p></section><div class="row seasonTabs" id="seasonTabs" role="group" aria-label="比較する季節"></div>
 <div class="layout"><div><section class="box csvBox" aria-labelledby="csvHeading"><div class="title"><span class="num">00</span><h2 id="csvHeading">データ入力方法</h2></div>
 <label for="csvMode">試算に使うデータ</label> <select id="csvMode"><option value="interview">家電ヒアリング</option><option value="csv">30分値CSV</option></select>
