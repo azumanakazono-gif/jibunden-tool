@@ -85,3 +85,16 @@ test('sheet accepts attribution only for the signed proposal ID in its validity 
  assert.equal(verify({id,usageAudit:signedUsageAudit(key,id,usageId,time-120001)}),'');
  assert.equal(verify({id,usageId}),'');
 });
+
+test('default server-generated proposal ID stays in the safe and reserved numeric range',async()=>{
+ const result=await registerProposal({sub:subject,payload:base,query:async(sql,params)=>{
+  assert.equal(params[0],subject);
+  if(sql.includes('reserve_new_proposal')){
+    assert.match(params[2],/^7\d{15}$/);
+    assert.ok(Number.isSafeInteger(Number(params[2])));
+    return {rows:[{id:params[2],usage_id:'12345678-abcd-4aaa-8aaa-000000000000'}]};
+  }
+  return {rows:[{ready:true}]};
+ },send:async data=>({ok:true,id:data.id,action:'inserted'})});
+ assert.equal(result.status,200);
+});
