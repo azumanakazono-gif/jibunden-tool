@@ -5,6 +5,8 @@
  let generation=0;
  document.addEventListener('jibunden:interview-case',()=>{generation++;});
  document.addEventListener('jibunden:context-changed',()=>{generation++;});
+ document.addEventListener('jibunden:staff-session-clearing',()=>{generation++;});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)generation++;});
  const active=()=>window.JibundenInterviewCase?.current()?.id;
  async function forCustomerSlide() {
   const id=active(), epoch=generation;
