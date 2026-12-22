@@ -32,7 +32,7 @@ const loanMethod = oneOf('zansai','kinri','gankin');
 const ratios = object(numbers('day hol living ngt ohisama peak'));
 const tariffCard = object({plan:tariff, ratios, ...booleans('changed manual')});
 const row = object(numbers('bill kwh tou0 tou1 tou2'));
-const lender = oneOf('orico_reform','orico_solar_variable','orico_general_variable','jaccs_fixed','jaccs_variable');
+const lender = oneOf('manual','orico_reform','orico_solar_variable','orico_general_variable','jaccs_fixed','jaccs_variable');
 const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value) ? value : undefined;
 const payment = object({
   version:oneOf(1), selectedPayment:oneOf('cash','loan'), mode:oneOf('manual','preset'), lender, method:loanMethod,
