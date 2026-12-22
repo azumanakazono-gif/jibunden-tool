@@ -9,12 +9,8 @@
     {
       "source": "/(.*)",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-store, must-revalidate"
-        }
+        { "key": "Cache-Control", "value": "no-store, must-revalidate" }
       ]
     }
-  ],
-  "buildCommand": "node tests/hearing-live-preview.mjs"
+  ]
 }
