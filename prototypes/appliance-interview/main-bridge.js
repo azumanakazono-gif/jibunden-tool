@@ -38,7 +38,9 @@
     const nominal = val('bk');
     let capacity = nominal > 0 && typeof effectiveBatteryKwh === 'function' ? Number(effectiveBatteryKwh(nominal)) : nominal;
     if (!Number.isFinite(capacity) || capacity < 0) capacity = 0;
-    return {packGeneration:rounded(packGeneration),pvGeneration:rounded(pvGeneration),capacity:rounded(capacity),nominal:rounded(nominal)};
+    return {packGeneration:rounded(packGeneration),pvGeneration:rounded(pvGeneration),capacity:rounded(capacity),nominal:rounded(nominal),
+      packKw:rounded(val('sk')),pvKw:rounded(val('sk-so')),
+      preferredDesign:typeof proposalMode!=='undefined'&&proposalMode==='pv_only'?'pv':'pack'};
   }
   function equal(a,b) { return !!a && !!b && Object.keys(a).every(k => a[k] === b[k]); }
   function number(v,max) { return typeof v==='number' && Number.isFinite(v) && v>=0 && v<=max; }
@@ -102,7 +104,7 @@
   function recheck() {
     queued=false;
     if (!accepted) return;
-    if (scope!==customerScope() || !equal(accepted.config,mainConfig()) || billContext?.stamp!==mainBill().stamp) { clear('設備条件または月別の電気明細が変わりました。ヒアリングを開き直して再反映してください。');return;}
+    if (scope!==customerScope() || !equal(accepted.config,mainConfig()) || billContext?.stamp!==mainBill().stamp) { clear('システム設計または月別の電気明細が変わりました。ヒアリングを開き直して再反映してください。');return;}
     rows(accepted);
   }
   const onInput=()=>{if(!queued&&accepted){queued=true;setTimeout(recheck,0);}};
@@ -112,7 +114,7 @@
   document.addEventListener('click',onInput);
   erase.addEventListener('click',()=>{epoch++; channel?.close(); channel=null; clear('反映を解除しました。既存の試算は変更されていません。');});
   link.addEventListener('click',event=>{
-    if (!window.crypto?.randomUUID) return;
+    if (!window.crypto?.randomUUID) {link.href=page.href;return;}
     const cfg=mainConfig();
     const canCompare=cfg.pvGeneration>0 && cfg.packGeneration>0 && cfg.capacity>0;
     const params=new URL(page); const token=crypto.randomUUID(); params.hash='trial='+token;
@@ -131,7 +133,7 @@
       }
       if (p?.kind!=='result') return;
       if (!canCompare) {channel.postMessage({kind:'rejected'});return;}
-      if (scope!==customerScope() || !equal(context,mainConfig()) || !equal(context,p.config) || billContext.stamp!==mainBill().stamp) {state.textContent='設備条件または月別の電気明細が変わりました。ヒアリングを開き直してください。';channel.postMessage({kind:'rejected'});return;}
+      if (scope!==customerScope() || !equal(context,mainConfig()) || !equal(context,p.config) || billContext.stamp!==mainBill().stamp) {state.textContent='システム設計または月別の電気明細が変わりました。ヒアリングを開き直してください。';channel.postMessage({kind:'rejected'});return;}
       const battery=p.battery;
       if (!number(p.load,60000)||p.load<=0||typeof p.sample!=='boolean'||(billContext.count>0 && p.sample)||
           (billContext.total!==null && Math.abs(billContext.total-p.load)>1e-6)||!battery||!number(battery.power,30)||battery.power<=0||

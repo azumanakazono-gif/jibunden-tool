@@ -14,12 +14,13 @@
     if (p?.kind==='context'&&p.config&&!cfg) {
       cfg=p.config; send.disabled=!p.canCompare;
       setMainBill(p.seasonalBill);
+      setMainDesign(cfg);
       if (p.canCompare) {
         el('batteryCap').value=cfg.capacity;
         el('batteryCap').readOnly=true;
         el('batteryOn').checked=true;
       }
-      status.textContent=(p.canCompare?'本体の2案の年間発電量と蓄電池の実効容量で試算します。充放電出力・効率・放電時間はこの画面で設定できます。':'本体に比較を戻すには、2案の年間発電量と蓄電池容量を設定して開き直してください。この画面だけの試算は使えます。')+
+      status.textContent=(p.canCompare?'本体へ戻す比較は、各案の設計値（年間発電量と蓄電池の実効容量）で計算します。充放電出力・効率・放電時間はこの画面で設定できます。':'本体に比較を戻すには、2案の年間発電量と蓄電池容量を設定して開き直してください。この画面だけの試算は使えます。')+
         (hasMainBill()?' 月別kWhが登録された季節は本体の電気明細を使います。':'');
       render();
     } else if (p?.kind==='accepted'||p?.kind==='rejected') {
