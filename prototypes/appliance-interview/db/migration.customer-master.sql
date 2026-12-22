@@ -72,4 +72,22 @@ REVOKE ALL ON FUNCTION jibunden_customer.read_customer(bigint,varchar,text),
 GRANT USAGE ON SCHEMA jibunden_customer TO jibunden_hearing_runtime;
 GRANT EXECUTE ON FUNCTION jibunden_customer.read_customer(bigint,varchar,text),
                           jibunden_customer.write_customer(bigint,varchar,int,text,text) TO jibunden_hearing_runtime;
+
+-- Separate from legacy reservation confirmation: only the authenticated creator is granted access.
+CREATE OR REPLACE FUNCTION jibunden_customer.confirm_private_proposal(p_sub text,p_request bigint,p_id bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $confirm$
+BEGIN
+ IF NOT jibunden_hearing.confirm_new_proposal(p_sub,p_request,p_id) THEN RETURN false; END IF;
+ INSERT INTO jibunden_customer.access_grants(proposal_id,google_sub,can_write)
+ SELECT p_id,p_sub,true FROM jibunden_hearing.proposals p
+ JOIN public.staff_registry s ON s.google_sub=p.owner_sub AND s.status='approved'
+ WHERE p.proposal_id=p_id AND p.owner_sub=p_sub
+ ON CONFLICT(proposal_id,google_sub) DO NOTHING;
+ RETURN EXISTS(SELECT 1 FROM jibunden_customer.access_grants g
+  WHERE g.proposal_id=p_id AND g.google_sub=p_sub AND g.can_write);
+END
+$confirm$;
+REVOKE ALL ON FUNCTION jibunden_customer.confirm_private_proposal(text,bigint,bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION jibunden_customer.confirm_private_proposal(text,bigint,bigint) TO jibunden_hearing_runtime;
+
 COMMIT;
