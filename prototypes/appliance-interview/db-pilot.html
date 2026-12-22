@@ -1,0 +1,35 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>じぶん電気｜DB保存テスト</title>
+<style>body{font:16px system-ui;background:#f4faf5;color:#193a2c;padding:16px}main{max-width:580px;margin:12px auto;background:#fff;border:1px solid #bcd3c6;border-radius:12px;padding:24px}label{display:block;margin:14px 0}input{width:8em;font:inherit;padding:5px;margin-left:10px}button,a{margin:7px 8px 7px 0}button{font:inherit;padding:8px}#status{min-height:2em}</style>
+<main><h1>じぶん電気｜DB保存テスト</h1><p>架空案件「4人世帯」専用です。顧客情報は入力しないでください。</p><p id="status" role="status">ログインと架空案件を確認中です。</p><form id="pilot"><label>冬の使用量（kWh/月）<input id="monthly" type="number" required min="0" max="5000" step="0.1" value="500"></label><label>蓄電池の実効容量（kWh）<input id="battery" type="number" required min="0" max="100" step="0.1" value="6.8"></label><button id="save" disabled>社内DBに保存</button><button id="reload" type="button" disabled>社内DBから読み直す</button></form><p><a href="../../index.html">本体のGoogleログインへ戻る</a></p></main>
+<script type="module">
+const status=document.getElementById('status'),form=document.getElementById('pilot'),monthly=document.getElementById('monthly'),battery=document.getElementById('battery'),save=document.getElementById('save'),reload=document.getElementById('reload');
+const url='/api/interview-settings-preview?id=990002';
+let revision=null, base=null,busy=false;
+const demo={version:1,active:'winter',monthly:{summer:{value:400,unknown:false},winter:{value:500,unknown:false},mid:{value:300,unknown:false}},devices:[],trial:null,battery:{enabled:true,a2:true,capacity:6.8,power:5.5,eff:90,from:'17'}};
+async function api(method, data){
+ const res=await fetch(url,{method,credentials:'same-origin',cache:'no-store',...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+ return {code:res.status,body:await res.json().catch(()=>null)};
+}
+function display(t){status.textContent=t;save.disabled=busy||revision===null;reload.disabled=busy;}
+function error(code){return code===401?'本体でGoogleログインしてから、このページを開き直してください。':code===404?'この架空案件は利用承認済みの検証アカウントで開いてください。':'通信または保存先を確認できませんでした。';}
+async function read(){
+ if(busy)return;
+ busy=true;display('確認中…');
+ try{const x=await api('GET');if(x.code!==200||!x.body?.ok){revision=null;status.textContent=error(x.code);return;}
+ revision=x.body.revision;base=x.body.settings??structuredClone(demo);monthly.value=base.monthly.winter.value;battery.value=base.battery.capacity;
+ status.textContent=x.body.settings?'社内DBから値を読み戻しました。':'架空の初期値です。値を変更して保存できます。';
+ }catch{revision=null;status.textContent=error(0);}finally{busy=false;display(status.textContent);}
+}
+form.addEventListener('submit',async event=>{
+ event.preventDefault();if(busy||revision===null||!base||!form.reportValidity())return;
+ const settings=structuredClone(base);settings.monthly.winter.value=monthly.valueAsNumber;settings.battery.capacity=battery.valueAsNumber;
+ busy=true;display('保存中…');
+ try{const x=await api('PUT',{revision,settings});if(x.code===409){revision=null;status.textContent='別の端末で更新されました。「読み直す」を押してください。';return;}
+ if(x.code!==200||!x.body?.ok){revision=null;status.textContent=error(x.code);return;}
+ const y=await api('GET');
+ if(y.code===200&&y.body?.revision===x.body.revision&&y.body.settings?.monthly?.winter?.value===settings.monthly.winter.value&&y.body.settings?.battery?.capacity===settings.battery.capacity){revision=y.body.revision;base=y.body.settings;status.textContent='社内DBに保存し、同じ値を読み戻しました。';}
+ else{revision=null;status.textContent='保存後の読み戻しに失敗しました。「読み直す」で確認してください。';}
+ }catch{revision=null;status.textContent=error(0);}finally{busy=false;display(status.textContent);}
+});
+reload.addEventListener('click',()=>read());read();
+</script></html>
