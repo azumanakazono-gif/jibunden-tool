@@ -41,7 +41,7 @@ html{scroll-padding-top:80px}
 </div></div>
 <aside class="answer" aria-labelledby="rh"><div class="title"><span class="num">03</span><h2 id="rh">買う電気を比べる</h2></div>
 <p class="dense muted">太陽光のみと、太陽光＋蓄電池のモデルケース</p><div class="row"><button class="primary" id="demo" type="button">記入例を読み込む</button></div>
-<div id="sampleNote"><p class="sampleBadge">入力済みサンプル｜架空の4人世帯</p><p class="dense">リビング14畳用・寝室6畳用のエアコン、エコキュート、食洗機の例。夜の沸き上げと夕食後の食洗機を昼に移す想定です。沸き上げの変更は対応機器・設定が前提です。</p><button id="blankSample" type="button">空欄のヒアリングに戻す</button></div><div id="out" aria-live="polite"></div><div id="annualOut" aria-live="polite"></div><p id="interviewNote" class="dense muted">発電は季節別の仮データを使い、代表月を30日として計算。その他の使用量は均等配分しています。年間は季節別の代表月による概算です。実際の見積や保証には使いません。</p></aside>
+<div id="sampleNote"><p class="sampleBadge">入力済みサンプル｜架空の4人世帯</p><p class="dense">リビング14畳用・寝室6畳用のエアコン、エコキュート、食洗機の例。夜の沸き上げと夕食後の食洗機を昼に移す想定です。沸き上げの変更は対応機器・設定が前提です。</p><button id="blankSample" type="button">空欄のヒアリングに戻す</button></div><section class="box" id="trialBridge" hidden aria-label="本体へ試算結果を反映"><h2>本体の比較に反映</h2><p id="trialStatus" class="dense" role="status">本体の試算条件を読み込んでいます。</p><button class="primary" type="button" id="trialSend" disabled>本体の比較に反映</button></section><div id="out" aria-live="polite"></div><div id="annualOut" aria-live="polite"></div><p id="interviewNote" class="dense muted">発電は季節別の仮データを使い、代表月を30日として計算。その他の使用量は均等配分しています。年間は季節別の代表月による概算です。実際の見積や保証には使いません。</p></aside>
 </div><footer>確認版：入力内容は保存・送信されません。家電の標準値は試作用の仮定です。</footer></main>
 <script>
 const presets={ac:{name:'エアコン',unit:'w',value:600},water:{name:'エコキュート',unit:'w',value:1000},dry:{name:'洗濯乾燥機',unit:'k',value:1.8},dish:{name:'食器洗い乾燥機',unit:'k',value:.8},ev:{name:'EV充電',unit:'w',value:3000},other:{name:'その他の家電',unit:'w',value:300}};
@@ -520,4 +520,4 @@ for(const k of ['pvCap','pvYield','pvOverride','batteryOn','batteryCap','battery
 $('csvSettings').onchange=()=>render();
 
 loadHouseholdSample();
-</script></body></html>
+</script><script src="./child-bridge.js"></script></body></html>
