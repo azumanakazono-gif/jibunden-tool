@@ -158,8 +158,8 @@ function add(id, sample, place=''){
  const p=presets[id],d=document.createElement('article'),key=++sequence;d.className='card';d.dataset.id=id;d.dataset.key=key;
  d.innerHTML='<div class="cardtop"><h3>'+p.name+'</h3><label class="check"><input class="move" type="checkbox">この使用枠を昼12時へ移す</label></div><div class="grid"><label>使い始め<select class="hour"><option value="">不明</option>'+Array.from({length:24},(_,i)=>'<option value="'+i+'">'+i+'時ごろ</option>').join('')+'</select></label><label>1回の時間（時間）<input class="hours" type="number" inputmode="decimal" min=".25" max="24" step="any" placeholder="不明"></label><label>週の回数（回）<input class="freq" type="number" inputmode="decimal" min=".1" max="168" step="any" placeholder="不明"></label></div><details class="details"><summary>消費電力を変更 <span class="source"></span></summary><div class="row"><label>入力単位<select class="unit"><option value="w">平均消費電力（W）</option><option value="k">1回の使用量（kWh／回）</option></select></label><label>分かる場合だけ入力<input class="override" type="number" inputmode="decimal" min=".01" step="any" placeholder="標準値を使う"></label><button type="button" class="restore">標準に戻す</button></div><p class="muted">Wは運転中の平均。最大・定格Wしか分からない場合は概算として扱います。</p></details>';
  d.insertAdjacentHTML('beforeend','<details class="details seasonal"><summary>季節で使い方が変わる</summary><p class="muted">変わる季節だけ変更できます。消費電力の単位は共通設定を引き継ぎ、季節の個別値を空欄にすると共通値を使います。</p>'+seasonPanel()+'</details>');
- d.querySelector('.cardtop').insertAdjacentHTML('afterend','<div class="deviceSetup"><label>同じ使い方の台数 <input class="counts" type="number" min="1" max="99" step="1" inputmode="numeric" value="1"></label><label>場所など（任意）<input class="place" type="text" maxlength="40" placeholder="例：リビング"></label></div>');
- d.querySelector('.place').value=place;
+ d.querySelector('.cardtop').insertAdjacentHTML('afterend','<div class="deviceSetup"><label>同じ使い方の台数 <input class="counts" type="number" min="1" max="99" step="1" inputmode="numeric" value="1"></label>'+(id==='water'?'':'<label>場所など（任意）<input class="place" type="text" maxlength="40" placeholder="例：リビング"></label>')+'</div>');
+ const placeInput=d.querySelector('.place');if(placeInput)placeInput.value=place;
  if(id==='ac'){
   d.querySelector('.deviceSetup').insertAdjacentHTML('beforeend','<label>エアコンは何畳用？<select class="tatami"><option value="">不明・その他</option>'+Object.keys(acRated).map(k=>'<option value="'+k+'">'+k+'畳用</option>').join('')+'</select></label>');
   d.querySelector('.deviceSetup').insertAdjacentHTML('afterend','<p class="acHint"><span class="acRef"></span> <a href="https://panasonic.jp/housing-aircon/Fseries.html" target="_blank" rel="noopener noreferrer">定格値の出典</a></p>');
@@ -167,7 +167,7 @@ function add(id, sample, place=''){
  if(id==='ac'){d.querySelector('.cardtop h3').textContent=place?'エアコン（'+place+'）':'エアコン（追加）';d.querySelector('.place').addEventListener('input',e=>{const name=e.target.value.trim();d.querySelector('.cardtop h3').textContent=name?'エアコン（'+name+'）':'エアコン（追加）';});}
  d.insertAdjacentHTML('beforeend','<div class="deviceActions"><button type="button" class="addDevice">＋ 同じ種類を別枠で追加</button><button type="button" class="removeDevice">この機器枠を削除</button></div>');
  if(id==='ac')d.querySelector('.addDevice').textContent='＋ 別の部屋のエアコンを追加';
- d.querySelector('.addDevice').onclick=()=>{const n=add(id);n.scrollIntoView({block:'nearest'});n.querySelector('.place').focus({preventScroll:true});render();};
+ d.querySelector('.addDevice').onclick=()=>{const n=add(id);n.scrollIntoView({block:'nearest'});(n.querySelector('.place')??n.querySelector('.counts'))?.focus({preventScroll:true});render();};
  d.querySelector('.removeDevice').onclick=()=>{remove(key);render();};
  d.querySelector('.grid').insertAdjacentHTML('afterend','<div class="commonExtra">'+extraControls()+'</div>');
  for(const area of d.querySelectorAll('.slotControls')){
