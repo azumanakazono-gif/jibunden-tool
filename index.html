@@ -1944,8 +1944,10 @@ canvas#mini-chart { height: 220px !important; }
           👤 実データ版PPTXを出力
         </button>
       </div>
-      <button type="button" id="okome-real-pptx-btn" class="gen-btn" onclick="generatePPTX('real','okome')" style="margin-top:12px">🌾 お米篇（社長案）・実データ版PPTXを出力</button>
-      <p style="font-size:12px;color:var(--muted)">太陽光＋蓄電池の現金案。計算は現行ツールのままです。</p>
+      <div id="okome-real-pptx-controls" hidden style="display:none">
+        <button type="button" id="okome-real-pptx-btn" class="gen-btn" onclick="generatePPTX('real','okome')" style="margin-top:12px">🌾 お米篇（社長案）・実データ版PPTXを出力</button>
+        <p style="font-size:12px;color:var(--muted)">太陽光＋蓄電池の現金案。計算は現行ツールのままです。</p>
+      </div>
       <div id="real-pptx-hint" style="display:none;margin-top:8px;padding:8px 12px;background:#FEF2F2;border:1px solid #FCA5A5;border-radius:8px;font-size:12px;font-weight:600;color:#B91C1C;line-height:1.5"></div>
     </div>
 
