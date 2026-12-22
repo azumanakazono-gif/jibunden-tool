@@ -44,7 +44,7 @@ html{scroll-padding-top:80px}
 </div></div>
 <aside class="answer" aria-labelledby="rh"><div class="title"><span class="num">03</span><h2 id="rh">買う電気を比べる</h2></div>
 <p class="dense muted">太陽光のみと、太陽光＋蓄電池のモデルケース</p><div class="row"><button class="primary" id="demo" type="button">記入例を読み込む</button></div>
-<div id="sampleNote"><p class="sampleBadge">入力済みサンプル｜架空の4人世帯</p><p class="dense">リビング14畳用・寝室6畳用のエアコン、エコキュート、食洗機の例。夜の沸き上げと夕食後の食洗機を昼に移す想定です。沸き上げの変更は対応機器・設定が前提です。</p><button id="blankSample" type="button">空欄のヒアリングに戻す</button></div><section class="box" id="trialBridge" hidden aria-label="本体へ試算結果を反映"><h2>本体の比較に反映</h2><p id="trialStatus" class="dense" role="status">本体の試算条件を読み込んでいます。</p><button class="primary" type="button" id="trialSend" disabled>本体の比較に反映</button><button type="button" id="trialStage" disabled>入力内容を本体に渡す</button><p id="trialStageStatus" class="dense" role="status">本体で「データ保存」すると、この案件の履歴から再開できます。30分値CSV・場所メモは保存しません。</p></section><div id="out" aria-live="polite"></div><div id="annualOut" aria-live="polite"></div><p id="interviewNote" class="dense muted">発電は季節別の仮データを使い、代表月を30日として計算。その他の使用量は均等配分しています。年間は季節別の代表月による概算です。実際の見積や保証には使いません。</p></aside>
+<div id="sampleNote"><p class="sampleBadge">入力済みサンプル｜架空の4人世帯</p><p class="dense">リビング12畳用・寝室6畳用のエアコン、エコキュート、食洗機の例。夜の沸き上げと夕食後の食洗機を昼に移す想定です。沸き上げの変更は対応機器・設定が前提です。</p><button id="blankSample" type="button">空欄のヒアリングに戻す</button></div><section class="box" id="trialBridge" hidden aria-label="本体へ試算結果を反映"><h2>本体の比較に反映</h2><p id="trialStatus" class="dense" role="status">本体の試算条件を読み込んでいます。</p><button class="primary" type="button" id="trialSend" disabled>本体の比較に反映</button><button type="button" id="trialStage" disabled>入力内容を本体に渡す</button><p id="trialStageStatus" class="dense" role="status">本体で「データ保存」すると、この案件の履歴から再開できます。30分値CSV・場所メモは保存しません。</p></section><div id="out" aria-live="polite"></div><div id="annualOut" aria-live="polite"></div><p id="interviewNote" class="dense muted">発電は季節別の仮データを使い、代表月を30日として計算。その他の使用量は均等配分しています。年間は季節別の代表月による概算です。実際の見積や保証には使いません。</p></aside>
 </div><footer>確認版：本体へ渡した家電設定は、本体の「データ保存」で案件履歴に保存できます。CSV原本は保存しません。</footer></main>
 <script>
 const presets={ac:{name:'エアコン',unit:'w',value:600},water:{name:'エコキュート',unit:'w',value:1000},dry:{name:'洗濯乾燥機',unit:'k',value:1.8},dish:{name:'食器洗い乾燥機',unit:'k',value:.8},ev:{name:'EV充電',unit:'w',value:3000},other:{name:'その他の家電',unit:'w',value:300}};
@@ -154,6 +154,7 @@ function showSeason(k){
 for(const [k,v] of Object.entries(seasons)){const b=document.createElement('button');b.type='button';b.textContent=v.name;b.dataset.season=k;b.onclick=()=>showSeason(k);$('seasonTabs').append(b);}
 
 const fmt=n=>Math.max(0,n).toLocaleString('ja-JP',{maximumFractionDigits:1});
+const primarySchedules=Object.freeze({living:Object.freeze([17,5,7,false]),water:Object.freeze([2,3,7,false])});
 function add(id, sample, place=''){
  const p=presets[id],d=document.createElement('article'),key=++sequence;d.className='card';d.dataset.id=id;d.dataset.key=key;
  d.innerHTML='<div class="cardtop"><h3>'+p.name+'</h3><label class="check"><input class="move" type="checkbox">この使用枠を昼12時へ移す</label></div><div class="grid"><label>使い始め<select class="hour"><option value="">不明</option>'+Array.from({length:24},(_,i)=>'<option value="'+i+'">'+i+'時ごろ</option>').join('')+'</select></label><label>1回の時間（時間）<input class="hours" type="number" inputmode="decimal" min=".25" max="24" step="any" placeholder="不明"></label><label>週の回数（回）<input class="freq" type="number" inputmode="decimal" min=".1" max="168" step="any" placeholder="不明"></label></div><details class="details"><summary>消費電力を変更 <span class="source"></span></summary><div class="row"><label>入力単位<select class="unit"><option value="w">平均消費電力（W）</option><option value="k">1回の使用量（kWh／回）</option></select></label><label>分かる場合だけ入力<input class="override" type="number" inputmode="decimal" min=".01" step="any" placeholder="標準値を使う"></label><button type="button" class="restore">標準に戻す</button></div><p class="muted">Wは運転中の平均。最大・定格Wしか分からない場合は概算として扱います。</p></details>';
@@ -185,7 +186,10 @@ function add(id, sample, place=''){
   d.insertAdjacentHTML('beforeend','<p class="muted dense">入浴時刻ではなく、沸き上げの設定時刻を入力します。</p>');
  }
  const f=s=>d.querySelector('.'+s);
- if(sample){f('hour').value=sample[0];f('hours').value=sample[1];f('freq').value=sample[2];f('move').checked=sample[3];}
+ const living=id==='ac'&&place==='リビング';
+ const schedule=sample??(id==='water'?primarySchedules.water:living?primarySchedules.living:null);
+ if(schedule){f('hour').value=schedule[0];f('hours').value=schedule[1];f('freq').value=schedule[2];f('move').checked=schedule[3];}
+ if(living)f('tatami').value='12';
  f('unit').value=p.unit;f('restore').onclick=()=>{f('unit').value=p.unit;f('override').value='';render();};
  d.addEventListener('input',render);d.addEventListener('change',render);
  cards.append(d);els.set(key,d);pick.querySelector('[data-id="'+id+'"]').setAttribute('aria-pressed','true');return d;
@@ -427,16 +431,12 @@ function loadHouseholdSample(){
  showSampleBadge=true;
  for(const key of [...els.keys()])remove(key);
  monthly.summer={value:'400',unknown:false};monthly.winter={value:'460',unknown:false};monthly.mid={value:'300',unknown:false};
- const living=add('ac',[18,4,7,false],'リビング');living.querySelector('.tatami').value='14';
+ add('ac',undefined,'リビング');
  const bedroom=add('ac',[22,2,5,false],'寝室');bedroom.querySelector('.tatami').value='6';
- add('water',[2,3,7,true]);
+ add('water',[...primarySchedules.water.slice(0,3),true]);
  add('dish',[8,1,7,false]);addSlot(device('dish').querySelector('.commonExtra .slotControls'),[20,1,7,true]);
  add('dry',[20,2,3,false]);
- setSeason('ac','summer','own',18,4,7);
- setSeason('ac','winter','own',6,3,7);
- setSeason('ac','mid','off');
  for(const k of ['winter','mid'])bedroom.querySelector('.seasonPanel[data-season="'+k+'"] .mode').value='off';
- setSeason('water','winter','own',2,4,7);
  showSeason('summer');
 }
 $('demo').onclick=loadHouseholdSample;
