@@ -127,6 +127,10 @@ function _headerMap(sheet) {
   const header = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim());
   const map = {};
   header.forEach((h, i) => { if (h) map[h] = i + 1; });
+  // Main ledger header aliases; public/browser payload retains the existing wire key.
+  const idColumns = header.map((h,i) => ['id','proposal_id','提案ID'].includes(h) ? i + 1 : 0).filter(Boolean);
+  if (idColumns.length > 1) throw new Error('Duplicate proposal ID column');
+  if (idColumns.length === 1) map.id = idColumns[0];
   let next = header.filter(h => h).length ? lastCol + 1 : 1;
   COLUMNS.forEach(c => {
     if (!map[c]) { sheet.getRange(1, next).setValue(c); map[c] = next++; }
