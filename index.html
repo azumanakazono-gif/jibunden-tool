@@ -8,6 +8,8 @@
 <meta http-equiv="Expires" content="0">
 <title>じぶん電気 提案書作成ツール</title>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="./ochapan-export.js"></script>
+<script src="./okome-export.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 :root {
@@ -561,6 +563,7 @@ canvas#mini-chart { height: 220px !important; }
     <button class="nav-btn" onclick="generatePPTX('model')" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);border-radius:8px;margin:6px 12px 2px;width:calc(100% - 24px);padding:9px 14px;font-size:13px;color:rgba(255,255,255,.9)">
       <span class="icon">🔬</span> モデルケース版（サンプル）
     </button>
+    <button class="nav-btn" id="okome-model-pptx-btn" onclick="generatePPTX('model','okome')" style="margin:3px 12px; width:calc(100% - 24px)"><span class="icon">🌾</span> お米篇・モデルケース</button>
     <div class="nav-section" style="margin-top:12px">操作</div>
     <button class="nav-btn" onclick="clearForm()">
       <span class="icon">🔄</span> フォームをリセット
@@ -1894,8 +1897,9 @@ canvas#mini-chart { height: 220px !important; }
 
       <!-- AIクロージングコメント（実データ版 最終ページ用） -->
       <div class="field" style="margin-top:24px">
-        <label>🤖 AIクロージングコメント（実データ版 最終ページに反映）</label>
-        <textarea id="ai-comment-text" rows="4" maxlength="200" placeholder="「AIコメント生成」を押すか、直接ご記入・編集してください（100〜150文字目安）"></textarea>
+        <label for="ai-comment-text">🤖 AIクロージングコメント（実データ版に反映）</label>
+        <textarea id="ai-comment-text" rows="4" aria-describedby="ai-comment-length-guide" placeholder="「AIコメント生成」を押すか、直接ご記入・編集してください"></textarea>
+        <small id="ai-comment-length-guide">お茶篇・お米篇では長いコメントも続きのページに掲載します。従来帳票は200文字までです。</small>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <button type="button" onclick="generateAIComment()" id="ai-comment-btn" style="padding:9px 18px;background:var(--mg);color:#fff;font-size:13px;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:inherit">✨ AIコメント生成</button>
           <button type="button" onclick="polishAIComment()" id="ai-comment-polish-btn" disabled title="今の文章のニュアンスを保ったまま、より伝わりやすいプロの営業トークへAIが添削します" style="padding:9px 18px;background:#fff;color:var(--mg);font-size:13px;font-weight:700;border:1.5px solid var(--mg);border-radius:8px;cursor:pointer;font-family:inherit">✨ AI添削・ブラッシュアップ</button>
@@ -1912,6 +1916,8 @@ canvas#mini-chart { height: 220px !important; }
           👤 実データ版PPTXを出力
         </button>
       </div>
+      <button type="button" id="okome-real-pptx-btn" class="gen-btn" onclick="generatePPTX('real','okome')" style="margin-top:12px">🌾 お米篇（社長案）・実データ版PPTXを出力</button>
+      <p style="font-size:12px;color:var(--muted)">太陽光＋蓄電池の現金案。計算は現行ツールのままです。</p>
       <div id="real-pptx-hint" style="display:none;margin-top:8px;padding:8px 12px;background:#FEF2F2;border:1px solid #FCA5A5;border-radius:8px;font-size:12px;font-weight:600;color:#B91C1C;line-height:1.5"></div>
     </div>
 
@@ -4552,33 +4558,44 @@ function autoResizeAIComment() {
 }
 window.addEventListener('resize', autoResizeAIComment);
 
-// クロージングコメント欄が「未入力（プレースホルダー表示のまま）」または
-// 「警告・エラー表示中」（文字数超過／スタッフ向け注意文未編集／生成・添削エラー）の場合、
-// お客様向け実データ版PPTXの出力ボタンを非活性にし、誤出力を未然に防ぐ
+// 実データ版は両テーマで同じ確認を行う。長文を分割できる帳票だけ従来の200文字制限を外す。
+let pptxExportBusy = false;
+function realPptxCommentIssue(text, status, supportsContinuation) {
+  if (!text.trim()) return '※AIクロージングコメントが未入力です。「✨ AIコメント生成」を押すか、コメントを直接入力してください';
+  if (/^[⚠❌]/u.test(status) || /^[⚠❌]/u.test(text.trim())) {
+    return '※コメント欄の警告・エラーを確認し、お客様向けの内容に修正してください';
+  }
+  if (!supportsContinuation && text.length > 200) return '※従来帳票のコメントは200文字までです。本文は残しているので、出力前に調整してください';
+  return '';
+}
 function updateRealPptxBtnState() {
   const btn = document.getElementById('real-pptx-btn');
+  const okome = document.getElementById('okome-real-pptx-btn');
   const textEl = document.getElementById('ai-comment-text');
-  const statusEl = document.getElementById('ai-comment-status');
+  const status = document.getElementById('ai-comment-status')?.textContent || '';
   if (!btn || !textEl) return;
-  const isEmpty = !textEl.value.trim();
-  const maxLen = textEl.maxLength > 0 ? textEl.maxLength : 200;
-  const isOverLimit = textEl.value.length > maxLen;
-  const statusText = statusEl?.textContent || '';
-  const isWarningOrError = /^(⚠️|❌)/.test(statusText);
-  btn.disabled = isEmpty || isOverLimit || isWarningOrError;
-  // 非活性の理由を出力ボタン直下に常時表示（解消されたら非表示）
+  const input = id => Number(document.getElementById(id)?.value) || 0;
+  const formatCfg = {
+    solarCapacityKW: input('sk'),
+    batteryCapacityKWh: input('bk'),
+    monthlyLoanPayment: document.getElementById('le')?.checked ? input('lp') : 0,
+    warrantyYears: input('wy') || 20,
+  };
+  const customerTabIssue = activeTab === 'hypothesis' ? '実データ版は「お客様ヒアリング入力」から出力してください' : '';
+  const ochaValid = !!window.JibundenOcha?.canUse(proposalMode,formatCfg,true);
+  const okomeValid = !!window.JibundenOkome?.canUse(proposalMode,formatCfg,true);
+  const reason = customerTabIssue || realPptxCommentIssue(textEl.value,status,ochaValid);
+  btn.disabled = pptxExportBusy || !!reason;
+  btn.title = reason;
+  if (okome) {
+    const okomeReason = customerTabIssue || (okomeValid ? realPptxCommentIssue(textEl.value,status,true) : 'お米篇は太陽光＋蓄電池の現金案（容量入力済み）が対象です');
+    okome.disabled = pptxExportBusy || !!okomeReason;
+    okome.title = okomeReason;
+  }
   const hintEl = document.getElementById('real-pptx-hint');
   if (hintEl) {
-    const reason = isEmpty
-      ? '※AIクロージングコメントが未入力のため出力できません。「✨ AIコメント生成」を押すか、コメントを直接入力してください'
-      : isOverLimit
-        ? `※AIクロージングコメントが${maxLen}文字を超えているため出力できません。文字数を調整してください`
-        : isWarningOrError
-          ? '※AIクロージングコメント欄の警告・エラーが解消されていないため出力できません。内容を確認・修正してください'
-          : '';
     hintEl.textContent = reason;
     hintEl.style.display = reason ? '' : 'none';
-    btn.title = reason;
   }
 }
 
@@ -9453,11 +9470,13 @@ function renderPptxPerKwh(pres,c,f,badge,fitInfo) {
   if(fitInfo.note) txt(fitInfo.note,0.48,4.96,9,0.26,{fontSize:8.5,color:C.gray});
 }
 
-async function generatePPTX(mode) {
+async function generatePPTX(mode, theme='ocha') {
+  if (pptxExportBusy) return;
   if (RETAILER_TRIAL) { alert('新電力の試験モードでは提出用PPTXは出力できません。'); return; }
   if (hasMissingLockedQuotePrice()) { alert('保存時の税込額が未記録のため、金額を確認してください。'); return; }
   const outModel = mode === 'model';
   const outReal  = mode === 'real';
+  if (outReal && activeTab === 'hypothesis') { alert('実データ版は「お客様ヒアリング入力」から出力してください。'); return; }
   saveFormToData(activeTab === 'hypothesis' ? hypData : custData);
   const cfg = buildCfg(custData, custData.lp, custData.ly,true);
   const proposalName = String(custData.cn ?? '');
@@ -9504,20 +9523,58 @@ async function generatePPTX(mode) {
   const aiClosingCommentRaw = (document.getElementById('ai-comment-text')?.value || '').trim();
   const aiClosingComment = aiClosingCommentRaw || 'じぶん電気について、お気軽にご相談ください 🌿';
 
-  // コスト差マイナス時の「スタッフ向け注意文」が未編集のままお客様向け実データ版PPTXに
-  // 差し込まれるのを防ぐガード。編集済みでなければ生成を止め、必ず見直しを促す
-  if (outReal && _aiCommentNegative && /^⚠️/.test(aiClosingCommentRaw)) {
-    alert('⚠️ 20年間のコスト差がマイナスの試算です。\nAIコメント欄がスタッフ向け注意文のままのため、お客様向け提案書は作成できません。\nプラン内容を見直すか、お客様向けの内容に編集してから再度お試しください。');
+  const selectedMetrics=outModel?hM:m;
+  const useOcha=(outModel||outReal)&&!!window.JibundenOcha?.canUse(proposalMode,selectedCfg,selectedMetrics);
+  const useOkome=theme==='okome'&&!!window.JibundenOkome?.canUse(proposalMode,selectedCfg,selectedMetrics);
+  if (theme==='okome'&&!useOkome) {
+    alert('お米篇は太陽光＋蓄電池の現金案（容量入力済み）が対象です。通常の出力ボタンをご利用ください。');
     return;
   }
-
+  if (outReal) {
+    const issue=realPptxCommentIssue(aiClosingCommentRaw,document.getElementById('ai-comment-status')?.textContent||'',useOcha||useOkome);
+    if (issue) { alert(issue); return; }
+  }
+  pptxExportBusy = true;
   document.getElementById('progress').classList.add('show');
   document.querySelectorAll('.gen-btn').forEach(b=>b.disabled=true);
+  updateRealPptxBtnState();
 
   try {
     await new Promise(r=>setTimeout(r,50));
 
-    // ── モデルケース版 ──────────────────────────────────────────
+    if (theme==='okome'){
+      setProgress('お米篇：提案書を作成中…');
+      const pres=new PptxGenJS();
+      pres.layout='LAYOUT_16x9';
+      pres.title='じぶん電気のご提案｜お米篇';
+      const assets=await window.JibundenOkome.assetData(document.baseURI);
+      const card=fitPeriodSaleCard(selectedCfg.warrantyYears);
+      window.JibundenOkome.render(pres,{
+        c:selectedCfg,m:selectedMetrics,f:outModel?figsH:figs,model:outModel,name:proposalName,
+        beforePlan:getOfficialPlanName(exportData.kyudenPlan,exportData.utilityCompany),
+        afterPlan:getOfficialPlanName(exportData.postKyudenPlan,exportData.utilityCompany),
+        note:outReal&&!/^[⚠]/u.test(aiClosingCommentRaw)?aiClosingCommentRaw:'',
+        subsidyStatus:exportData.subsidyStatus,saleNote:[card.label,card.value,card.sub,card.note].filter(Boolean).join('　').replace(/\s+/g,' '),
+      },assets);
+      await pres.writeFile({fileName:safeName(outModel?'モデルケース':proposalName||'ご提案')+'_じぶん電気_お米篇.pptx'});
+    } else if (useOcha) {
+      setProgress('お茶篇：提案書を作成中…');
+      const pres=new PptxGenJS();
+      pres.layout='LAYOUT_16x9';
+      pres.title='じぶん電気のご提案｜お茶篇';
+      const assets=await window.JibundenOcha.assetData(document.baseURI);
+      const saleCard=fitPeriodSaleCard(selectedCfg.warrantyYears);
+      const saleNote=[saleCard.label,saleCard.value,saleCard.sub,saleCard.note].filter(Boolean).join('　').replace(/\s+/g,' ');
+      window.JibundenOcha.render(pres,{
+        c:selectedCfg,m:selectedMetrics,f:outModel?figsH:figs,model:outModel,name:proposalName,
+        beforePlan:getOfficialPlanName(exportData.kyudenPlan,exportData.utilityCompany),
+        afterPlan:getOfficialPlanName(exportData.postKyudenPlan,exportData.utilityCompany),
+        note:outReal&&!/^[⚠]/u.test(aiClosingCommentRaw)?aiClosingCommentRaw:'',
+        subsidyStatus:exportData.subsidyStatus,saleNote,
+      },assets);
+      await pres.writeFile({fileName:safeName(outModel?'モデルケース':proposalName||'ご提案')+'_じぶん電気_お茶篇.pptx'});
+    } else {
+    // ── 既存の提案書（ローン・太陽光のみ・蓄電池のみ） ─────────
     let presM, presR;
     if (outModel) {
     presM = new PptxGenJS();
@@ -10105,21 +10162,25 @@ async function generatePPTX(mode) {
     await new Promise(r=>setTimeout(r,30));
     await presR.writeFile({ fileName: `${safeName(proposalName||'ご提案')}_実データシミュレーション版.pptx` });
     } // end if (outReal)
+    } // end legacy templates
 
-    // 履歴保存
-    saveCustomer(cfg);
-    renderSidebarHistory();
+    // お米篇の確認用出力は見積履歴を変更しない。
+    if(theme!=='okome'){
+      saveCustomer(cfg);
+      renderSidebarHistory();
+    }
 
-    document.getElementById('progress').classList.remove('show');
-    document.querySelectorAll('.gen-btn').forEach(b=>b.disabled=false);
     const outNames=[outModel&&'モデルケース版',outReal&&'実データシミュレーション版'].filter(Boolean).join('・');
     toast(`${proposalHeading('提案書')}（${outNames}）を生成しました！`);
 
   } catch(err) {
     console.error(err);
+    toast('エラーが発生しました: '+err.message, 'error');
+  } finally {
+    pptxExportBusy = false;
     document.getElementById('progress').classList.remove('show');
     document.querySelectorAll('.gen-btn').forEach(b=>b.disabled=false);
-    toast('エラーが発生しました: '+err.message, 'error');
+    updateRealPptxBtnState();
   }
 }
 
