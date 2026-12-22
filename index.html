@@ -8671,6 +8671,7 @@ const _privateProposalIndexMode = window.JibundenPrivateProposalIndex === true;
 let _privateProposalIndexClient = null;
 let _privateOpenGeneration=0;
 let _privateLoadedProposal=null;
+let _privateCreationPending=null;
 function _blankProtectedProposal(){
   const blank={...CUSTOMER_DEFAULTS};
   for(const field of TAB_FIELDS)blank[field]='';
@@ -8679,6 +8680,7 @@ function _blankProtectedProposal(){
 }
 function _wipeProtectedProposal(){
   _privateOpenGeneration++;
+  _privateCreationPending=null;
   if(!_privateLoadedProposal)return;
   _privateLoadedProposal=null;
   custData=_blankProtectedProposal();
@@ -8700,6 +8702,7 @@ async function _openProtectedProposal(rawId){
   const projected={..._blankProtectedProposal(),...selected.calculation,id:Number(id),cn:row.cn,
     customerName:'',fm:'',fmCustom:'',ls:'',author:'',pkgExtraNote:'',pkgExtraPvNote:'',aiClosingComment:'',applianceInterview:null};
   custData=_blankProtectedProposal();
+  _privateCreationPending=null;
   _privateLoadedProposal={id,revision:selected.revision};
   loanAmountEdited=false;
   setFormData(projected);
@@ -9325,6 +9328,48 @@ function saveCustomer(paymentPlanOverride = null) {
 // AIクロージングコメント欄の「💾 データ保存」ボタン：履歴保存＋スプレッドシートへ即時Upsert
 let _aiSaveStatusTimer = null;
 let _protectedSaveInProgress=false;
+async function _createProtectedProposal(show,btn){
+  if(_protectedSaveInProgress||activeTab!=='customer'||custData.id!=null)return;
+  const generation=_privateOpenGeneration;
+  const stillSame=()=>generation===_privateOpenGeneration&&activeTab==='customer'&&custData.id==null;
+  _protectedSaveInProgress=true;if(btn)btn.disabled=true;
+  show('社内DBへ新規提案を保存しています…');
+  try{
+    const {projectCalculationRecord}=await import('./privacy-staging/proposal-calculation.mjs');
+    if(!stillSame())return;
+    const requestId=_privateCreationPending?.requestId??String(1000000000000+Number(
+      crypto.getRandomValues(new BigUint64Array(1))[0]%9000000000000n));
+    const record=projectCalculationRecord(getFormData(),requestId);
+    if(!record||!(Number(record.ck)>0)||!(Number(record.sk)>0)){
+      show('新規保存前に、太陽光容量と税込額を確認してください。','#b45309');return;
+    }
+    const {id:local,cn,paymentPlan,paymentOptions,...calculation}=record;
+    const body=JSON.stringify({requestId,calculation});
+    if(_privateCreationPending&&_privateCreationPending.body!==body){
+      show('送信結果が未確認です。二重登録を避けるため、先に社内履歴を確認してください。','#b45309');return;
+    }
+    _privateCreationPending={requestId,body};
+    const response=await fetch('/api/proposal-create',{method:'POST',credentials:'same-origin',mode:'same-origin',
+      redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
+      headers:{'Content-Type':'application/json','X-Jibunden-Action':'proposal-create'},body});
+    if(!stillSame())return;
+    if([401,403,404,422].includes(response.status)){
+      _privateCreationPending=null;show('新規保存できません。ログイン状態・入力を確認してください。','#b45309');return;
+    }
+    if(!response.ok)throw Error();
+    const saved=await response.json();
+    if(!stillSame())return;
+    if(saved?.ok!==true||typeof saved.id!=='string'||!/^7[0-9]{15}$/.test(saved.id))throw Error();
+    await _fetchPrivateProposalIndex();
+    if(!stillSame())return;
+    if(!_cloudHistory.some(row=>String(row.id)===saved.id))throw Error();
+    await _openProtectedProposal(saved.id);
+    if(String(custData.id)!==saved.id||_privateLoadedProposal?.id!==saved.id)throw Error();
+    show('新規提案を作成し、社内DBから開き直しました。');
+  }catch{
+    if(stillSame())show('新規保存の結果を確認できません。同じ内容で再確認するか、先に社内履歴を確認してください。','#b45309');
+  }finally{_protectedSaveInProgress=false;if(btn)btn.disabled=false;}
+}
 async function _saveProtectedProposalRevision(show,btn){
   if(_protectedSaveInProgress)return;
   const base=_privateLoadedProposal, generation=_privateOpenGeneration;
@@ -9373,7 +9418,11 @@ function saveFromAIComment() {
     st.textContent = msg; st.style.color = color || 'var(--mg)';
     _aiSaveStatusTimer = setTimeout(() => { st.textContent = ''; }, 6000);
   };
-  if (_privateProposalIndexMode) { void _saveProtectedProposalRevision(show,btn); return; }
+  if (_privateProposalIndexMode) {
+    if(custData.id==null)void _createProtectedProposal(show,btn);
+    else void _saveProtectedProposalRevision(show,btn);
+    return;
+  }
   if (!ensureCurrentUser(saveFromAIComment)) { show('担当者名が未設定のため保存を中止しました', '#dc2626'); return; }
   if (btn) btn.disabled = true;
   const entry = saveCustomer(); // localStorage保存＋syncCustomerToSheet（内部で実行）
