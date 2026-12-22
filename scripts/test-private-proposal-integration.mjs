@@ -83,6 +83,28 @@ test('authenticated synthetic create, retry, read/update, assigned-only profile,
   const before=await call(read,{query:{id}});
   assert.equal(before.code,200,JSON.stringify(before.body));assert.equal(before.body.calculation.ck,280);
   assert.equal((await call(read,{sub:other,query:{id}})).code,200);
+  // Historical row: even an approved shared-viewer with an old grant cannot open it.
+  const older='900000000000123';
+  await db.exec('RESET ROLE');
+  await db.query('INSERT INTO jibunden_hearing.proposals VALUES ($1,$2)',[older,user]);
+  await db.query('INSERT INTO jibunden_hearing.access_grants VALUES ($1,$2,false)',[older,other]);
+  await db.exec('SET ROLE jibunden_hearing_runtime');
+  sheet.appendRow([older,'2026-12-01 12:00:00','架空担当','旧架空提案','','','','',JSON.stringify({id:Number(older),ck:267,sk:7.272,salePrice:0,proposalMode:'pv_only',saleMode:'post_fit'}),'']);
+  assert.equal((await call(read,{sub:other,query:{id:older}})).code,404);
+  const ownOlder=await call(read,{query:{id:older}});
+  assert.equal(ownOlder.code,200);
+  assert.equal(ownOlder.body.calculation.ck,267);
+  assert.equal(ownOlder.body.calculation.salePrice,0);
+  assert.equal(ownOlder.body.calculation.proposalMode,'pv_only');
+  const oldEdit={method:'POST',action:'proposal-update',body:{id:older,revision:ownOlder.body.revision,calculation:{sub:10}}};
+  assert.equal((await call(update,{...oldEdit,sub:other})).code,404);
+  assert.equal((await call(update,oldEdit)).code,200);
+  const oldRestored=(await call(read,{query:{id:older}})).body.calculation;
+  assert.equal(oldRestored.ck,267);
+  assert.equal(oldRestored.salePrice,0);
+  assert.equal(oldRestored.sub,10);
+  assert.equal((await db.query('SELECT jibunden_customer.can_read_proposal($1,$2) AS ok',[older,other])).rows[0].ok,false);
+
   const edit={method:'POST',action:'proposal-update',body:{id,revision:before.body.revision,calculation:{ck:290}}};
   assert.equal((await call(update,{...edit,sub:other})).code,404);
   const saved=await call(update,edit);

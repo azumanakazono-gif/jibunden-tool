@@ -25,14 +25,8 @@ export function makeCalculationHandler({
   if(!valid(id))return reply(400);
   try{
    const db=await pool();
-   const allowed=await db.query(`SELECT 1 FROM jibunden_hearing.proposals p JOIN public.staff_registry s
-      ON s.google_sub=$1 AND s.status='approved'
-      WHERE p.proposal_id=$2::bigint AND (
-        s.role='admin' OR jibunden_hearing.can_read_all_proposals(s.google_sub)
-        OR p.owner_sub=s.google_sub OR EXISTS(SELECT FROM jibunden_hearing.access_grants g
-            WHERE g.proposal_id=p.proposal_id AND g.google_sub=s.google_sub)
-      )`,[sub,id]);
-   if(allowed.rowCount!==1)return reply(404);
+   const allowed=await db.query('SELECT jibunden_customer.can_read_proposal($2::bigint,$1::varchar) AS allowed',[sub,id]);
+   if(allowed.rows[0]?.allowed!==true)return reply(404);
    const endpoint=new URL(env.JIBUNDEN_HEARING_PROPOSAL_SHEET_URL);
    const secret=env.JIBUNDEN_HEARING_LOG_SECRET;
    if(endpoint.origin!=='https://script.google.com'||endpoint.search||endpoint.hash||endpoint.username||endpoint.password||

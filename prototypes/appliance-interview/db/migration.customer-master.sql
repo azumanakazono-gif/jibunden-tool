@@ -73,6 +73,32 @@ GRANT USAGE ON SCHEMA jibunden_customer TO jibunden_hearing_runtime;
 GRANT EXECUTE ON FUNCTION jibunden_customer.read_customer(bigint,varchar,text),
                           jibunden_customer.write_customer(bigint,varchar,int,text,text) TO jibunden_hearing_runtime;
 
+CREATE TABLE IF NOT EXISTS jibunden_customer.shared_proposal_formats (
+ proposal_id bigint PRIMARY KEY REFERENCES jibunden_hearing.proposals(proposal_id)
+);
+REVOKE ALL ON jibunden_customer.shared_proposal_formats FROM PUBLIC,jibunden_hearing_runtime;
+-- Historical rows remain assigned-only. Broad sharing is enabled only for proposals created by
+-- the verified, non-identifying workflow, not by their numeric range, UI label, or an old name.
+CREATE OR REPLACE FUNCTION jibunden_customer.can_read_proposal(p_id bigint,p_sub varchar)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $read_gate$
+BEGIN
+ RETURN EXISTS(
+  SELECT 1 FROM jibunden_hearing.proposals p
+  JOIN public.staff_registry s ON s.google_sub=p_sub AND s.status='approved'
+  WHERE p.proposal_id=p_id AND (
+    p.owner_sub=s.google_sub OR s.role='admin' OR (
+     EXISTS(SELECT 1 FROM jibunden_customer.shared_proposal_formats f WHERE f.proposal_id=p_id)
+     AND (jibunden_hearing.can_read_all_proposals(s.google_sub) OR EXISTS (
+       SELECT 1 FROM jibunden_hearing.access_grants g WHERE g.proposal_id=p_id AND g.google_sub=s.google_sub
+     ))
+    )
+  )
+ );
+END
+$read_gate$;
+REVOKE ALL ON FUNCTION jibunden_customer.can_read_proposal(bigint,varchar) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION jibunden_customer.can_read_proposal(bigint,varchar) TO jibunden_hearing_runtime;
+
 -- Separate from legacy reservation confirmation: only the authenticated creator is granted access.
 CREATE OR REPLACE FUNCTION jibunden_customer.confirm_private_proposal(p_sub text,p_request bigint,p_id bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $confirm$
@@ -83,8 +109,11 @@ BEGIN
  JOIN public.staff_registry s ON s.google_sub=p.owner_sub AND s.status='approved'
  WHERE p.proposal_id=p_id AND p.owner_sub=p_sub
  ON CONFLICT(proposal_id,google_sub) DO NOTHING;
- RETURN EXISTS(SELECT 1 FROM jibunden_customer.access_grants g
-  WHERE g.proposal_id=p_id AND g.google_sub=p_sub AND g.can_write);
+ IF NOT EXISTS(SELECT 1 FROM jibunden_customer.access_grants g
+  WHERE g.proposal_id=p_id AND g.google_sub=p_sub AND g.can_write) THEN RETURN false; END IF;
+ INSERT INTO jibunden_customer.shared_proposal_formats(proposal_id) VALUES (p_id)
+ ON CONFLICT(proposal_id) DO NOTHING;
+ RETURN true;
 END
 $confirm$;
 REVOKE ALL ON FUNCTION jibunden_customer.confirm_private_proposal(text,bigint,bigint) FROM PUBLIC;

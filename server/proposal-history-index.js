@@ -41,9 +41,7 @@ export function makeIndexHandler({env=process.env,pool=getInterviewPool,fetcher=
    const data=await r.json();
    if(data?.ok!==true||!Array.isArray(data.rows)||data.rows.length>5000)return reply(502);
    const result=await db.query(`SELECT p.proposal_id::text AS id
-    FROM jibunden_hearing.proposals p JOIN public.staff_registry s ON s.google_sub=$1 AND s.status='approved'
-    WHERE s.role='admin' OR jibunden_hearing.can_read_all_proposals(s.google_sub)
-     OR p.owner_sub=s.google_sub OR EXISTS(SELECT FROM jibunden_hearing.access_grants g WHERE g.proposal_id=p.proposal_id AND g.google_sub=s.google_sub)`,[sub]);
+    FROM jibunden_hearing.proposals p WHERE jibunden_customer.can_read_proposal(p.proposal_id,$1::varchar)`,[sub]);
    return reply(200,{rows:projectIndex(data.rows,new Set(result.rows.map(row=>row.id)))});
   }catch{return reply(503);}
  };

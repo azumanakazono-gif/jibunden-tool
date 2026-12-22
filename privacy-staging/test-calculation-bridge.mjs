@@ -35,7 +35,7 @@ function gas(rows){
 test('server restores authorized fixture through signed Apps Script bridge and only returns projected data',async()=>{
  const db=gas([['提案ID','顧客名','json_data'],['123','Synthetic name',JSON.stringify({id:123,cn:'Sensitive Name',ck:300,monthly:[{kwh:600,notes:'Sensitive address'}]})],['456','Other',JSON.stringify({id:456})]]);
  const handler=makeCalculationHandler({env,session:()=> 'approved-subject',
-  pool:async()=>({query:async(q,args)=>{assert.deepEqual(args,['approved-subject','123']);assert.match(q,/status='approved'/);return {rowCount:1};}}),
+  pool:async()=>({query:async(q,args)=>{assert.deepEqual(args,['approved-subject','123']);assert.match(q,/can_read_proposal/);return {rowCount:1,rows:[{allowed:true}]};}}),
   fetcher:async(u,data)=>({ok:true,json:async()=>db.call(JSON.parse(data.body))})});
  const r=makeRes();await handler(req(),r);
  assert.equal(r.code,200);
@@ -48,7 +48,7 @@ test('server restores authorized fixture through signed Apps Script bridge and o
 test('anonymous, unapproved and cross-site callers do not reach Apps Script',async()=>{
  for(const [session,makeReq,status] of [[()=>null,req,401],[()=> 'other',req,404],[()=> 'other',()=>({...req(),headers:{...req().headers,'sec-fetch-site':'same-site'}}),403]]){
   const r=makeRes();
-  await makeCalculationHandler({env,session,pool:async()=>({query:async()=>({rowCount:0})}),
+  await makeCalculationHandler({env,session,pool:async()=>({query:async()=>({rowCount:0,rows:[]})}),
    fetcher:async()=>assert.fail('upstream called')})(makeReq(),r);
   assert.equal(r.code,status);
  }
