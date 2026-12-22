@@ -166,6 +166,7 @@ function doPost(e) {
     const data = JSON.parse((e.postData && e.postData.contents) || '{}');
     if (data.action === 'verifiedProposalIndex') return _proposalIndexForTool(data);
     if (data.action === 'verifiedProposalCalculation') return _proposalCalculationForTool(data);
+    if (data.action === 'verifiedPaymentPlanUpdate') return _verifiedPaymentPlanUpdate(data);
     if (!_tokenOk(data.token)) return _json({ ok: false, status: 'error', error: 'unauthorized' });
     if (PropertiesService.getScriptProperties().getProperty('JIBUNDEN_LOCK_RAW_WRITES') === 'enforce' && !_verifiedUsageId(data))
       return _json({ok:false,status:'error',error:'authenticated proposal save required'});
@@ -345,5 +346,58 @@ function _proposalCalculationForTool(data) {
   if(typeof raw!=='string'||raw.length>100000||
       sheet.getRange(matches[0],idColumn[0],1,1).getDisplayValue()!==id)
     return _json({ok:false,error:'not_available'});
-  return _json({ok:true,id,json_data:raw});
+  return _json({ok:true,id,json_data:raw,revision:_paymentPlanRevision(secret,id,raw)});
+}
+
+function _proposalHexHmac(secret,value) {
+  return Utilities.computeHmacSha256Signature(value,secret,Utilities.Charset.UTF_8)
+    .map(v=>(v&255).toString(16).padStart(2,'0')).join('');
+}
+function _paymentPlanRevision(secret,id,raw) {
+  return _proposalHexHmac(secret,JSON.stringify(['payment-plan-revision-v1',id,raw]));
+}
+function _verifiedPaymentPlanUpdate(data) {
+  const properties=PropertiesService.getScriptProperties();
+  if(properties.getProperty('JIBUNDEN_PROPOSAL_PAYMENT_WRITE')!=='enforce')
+    return _json({ok:false,error:'disabled'});
+  const secret=properties.getProperty('JIBUNDEN_HEARING_LOG_SECRET')||'';
+  const {id,time,revision,paymentJson,signature}=data;
+  const hex=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+  if(secret.length<32||typeof id!=='string'||!/^[1-9][0-9]{0,15}$/.test(id)||!Number.isSafeInteger(Number(id))||
+     typeof time!=='string'||!/^[0-9]{13}$/.test(time)||Math.abs(Date.now()-Number(time))>90000||
+     !hex(signature)||!hex(revision)||typeof paymentJson!=='string'||paymentJson.length>12000)
+    return _json({ok:false,error:'unauthorized'});
+  const expected=_proposalHexHmac(secret,JSON.stringify(['verified-payment-plan-update-v1',id,time,revision,paymentJson]));
+  let diff=0;
+  for(let i=0;i<64;i++)diff|=signature.charCodeAt(i)^expected.charCodeAt(i);
+  if(diff)return _json({ok:false,error:'unauthorized'});
+  let plan;
+  try{plan=JSON.parse(paymentJson);}catch(_){return _json({ok:false,error:'invalid_plan'});}
+  if(!plan||typeof plan!=='object'||Array.isArray(plan)||plan.version!==1)
+    return _json({ok:false,error:'invalid_plan'});
+  const sheet=_sheet(),n=sheet.getLastRow();
+  if(n<2)return _json({ok:false,error:'not_available'});
+  const headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0].map(x=>x.trim());
+  const columns=names=>headers.flatMap((x,i)=>names.includes(x)?[i+1]:[]);
+  const ids=columns(['id','proposal_id','提案ID']),jsons=columns(['json_data']);
+  if(ids.length!==1||jsons.length!==1)return _json({ok:false,error:'not_available'});
+  const matches=sheet.getRange(2,ids[0],n-1,1).getDisplayValues().flatMap((r,i)=>r[0]===id?[i+2]:[]);
+  if(matches.length!==1)return _json({ok:false,error:'not_available'});
+  const row=matches[0],cell=sheet.getRange(row,jsons[0],1,1),raw=cell.getValue();
+  if(typeof raw!=='string'||raw.length>100000||cell.getFormula()||
+     sheet.getRange(row,ids[0],1,1).getDisplayValue()!==id)return _json({ok:false,error:'not_available'});
+  if(_paymentPlanRevision(secret,id,raw)!==revision)return _json({ok:false,error:'conflict'});
+  let before;
+  try{before=JSON.parse(raw);}catch(_){return _json({ok:false,error:'not_available'});}
+  if(!before||typeof before!=='object'||Array.isArray(before)||
+     (before.id!==undefined&&String(before.id)!==id))return _json({ok:false,error:'not_available'});
+  const next=JSON.stringify({...before,paymentPlan:plan});
+  if(next.length>49000)return _json({ok:false,error:'too_large'});
+  if(cell.getValue()!==raw)return _json({ok:false,error:'conflict'});
+  if(next!==raw){
+    cell.setValue(next);
+    SpreadsheetApp.flush();
+    if(cell.getValue()!==next)return _json({ok:false,error:'verification_failed'});
+  }
+  return _json({ok:true,id,revision:_paymentPlanRevision(secret,id,next)});
 }
