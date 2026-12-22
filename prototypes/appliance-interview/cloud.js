@@ -96,6 +96,7 @@
   }catch{if(seq===generation){revision=null;show('保存結果を確認できません。再送せずDBから読み直してください。');}}
  };
  logout.onclick=async()=>{
+  document.dispatchEvent(new Event('jibunden:staff-session-clearing'));
   try{
    const z=await request(auth,{method:'DELETE'});
    if(z.status!==200||!z.body?.ok)throw Error();
@@ -106,6 +107,7 @@
    document.dispatchEvent(new Event('jibunden:context-changed'));
    show('社内DBからログアウトしました。');
   }catch{show('ログアウトを確認できません。画面を閉じて、再度確認してください。');}
+  finally{document.dispatchEvent(new Event('jibunden:staff-session-changed'));}
  };
  document.addEventListener('jibunden:interview-case',()=>{if(ready)read();});
  document.addEventListener('jibunden:interview-staged',()=>{if(ready&&authorized)show(window.JibundenInterviewCase?.get()?'端末側の変更を受け取りました。社内DBに保存するには保存ボタンを押してください。':'保存する入力を確認してください。');});
@@ -120,12 +122,14 @@
     if(!g?.credential)return;
     const code=canEnroll?enrollmentCode.value.trim():'';
     enrollmentCode.value='';
+    document.dispatchEvent(new Event('jibunden:staff-session-clearing'));
     try{const z=await request(auth,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:g.credential,...(code?{enrollmentCode:code}:{})})});
      authorized=z.status===200&&z.body?.approved===true;google.hidden=authorized;
      if(authorized){read();showStaff();}
      else if(z.status===202&&z.body?.pending){enrollment.open=false;show('利用申請を受け付けました。管理者の承認後、同じGoogleアカウントでログインし直してください。');}
      else show(z.status===403?'このGoogleアカウントは利用承認されていません。利用申請は指定アカウントと有効な申請コードが必要です。':'ログインできませんでした。');
     }catch{show('ログインの通信に失敗しました。');}
+    finally{document.dispatchEvent(new Event('jibunden:staff-session-changed'));}
    }});
    window.google?.accounts.id.renderButton(google,{theme:'outline',text:'signin_with'});
   };
