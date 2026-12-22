@@ -365,6 +365,7 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 
 </div>
 
+<script src="/prototypes/appliance-interview/private-history-client.js"></script>
 <script>
 function selectPayment(type) {
   const cashCard   = document.getElementById('card-cash');
@@ -404,7 +405,16 @@ const fmt0 = n => Math.round(n).toLocaleString('ja-JP');
 let currentMode = 'preset';
 
 // ── URL パラメータ解析 ──
+const _privatePaymentRequested = window.JibundenPrivatePayment === true;
+const _privatePaymentHistory = _privatePaymentRequested
+ ? window.JibundenPrivateHistory?.createPrivateHistoryClient({fetcher:fetch.bind(window)})
+ : null;
 const _urlParams       = new URLSearchParams(location.search);
+if (_privatePaymentRequested) {
+ _urlParams.delete('customerName');
+ _urlParams.delete('paymentPlan');
+ window.addEventListener('pagehide',()=>_privatePaymentHistory?.invalidate());
+}
 const _urlSaleIncome   = _urlParams.get('saleIncome');
 let saleIncome = _urlSaleIncome;
 const _surplusKwhYear  = parseFloat(_urlParams.get('surplusKwhYear')) || 0;
@@ -1309,6 +1319,7 @@ function _paymentSaveMessage(msg, success){
 const PAYMENT_CUSTOMER_DB_URL='https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec';
 let _paymentFieldsEdited=false;
 async function fetchPaymentCustomerRow(){
+ if(_privatePaymentRequested)throw Error('旧DBは使用できません。');
  const id=_urlParams.get('proposalId');
  if(!id)throw Error('顧客IDがありません。元のじぶん電気ツールで対象の顧客データを保存し直してください。');
  const res=await fetch(PAYMENT_CUSTOMER_DB_URL,{method:'GET',redirect:'follow',cache:'no-store'});
@@ -1327,9 +1338,11 @@ async function restorePaymentPlanFromCustomerDB(){
  if(!_urlParams.get('proposalId'))return;
  const status=document.getElementById('po-save-customer-status');
  try{
-  const row=await fetchPaymentCustomerRow();
+  const saved = _privatePaymentRequested
+   ? await _privatePaymentHistory?.open(_urlParams.get('proposalId'))
+   : JSON.parse((await fetchPaymentCustomerRow()).json_data||'{}');
   if(_paymentFieldsEdited)return;
-  const saved=JSON.parse(row.json_data||'{}');
+  if(!saved)throw Error('認証済みの案件データを確認できません。');
   if(saved.paymentPlan && saved.paymentPlan.version===1){
    _urlParams.set('paymentPlan',JSON.stringify(saved.paymentPlan));
    restorePaymentOptionsForCustomer();
@@ -1343,6 +1356,10 @@ async function restorePaymentPlanFromCustomerDB(){
  }
 }
 async function savePaymentOptionsDirectly(){
+ if(_privatePaymentRequested){
+  _paymentSaveMessage('新しい社内DBへの支払条件保存は未有効です。旧DBへは送信していません。',false);
+  return;
+ }
  const button=document.getElementById('po-save-customer-btn');
  if(button)button.disabled=true;
  _paymentSaveMessage('顧客DBを確認しています…');
