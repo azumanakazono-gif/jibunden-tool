@@ -11,10 +11,7 @@ export async function customerOperation(query,{method,id,sub,view,body}){
   const mode=view??'private';
   if(mode==='access'){
    // Only carry a decision to the banner. Names and addresses are fetched on explicit open.
-   const r=await query(`SELECT (g.can_write IS NOT NULL) AS can_view, coalesce(g.can_write,false) AS can_write
-     FROM public.staff_registry s
-     LEFT JOIN LATERAL jibunden_customer.read_customer($1::bigint,s.google_sub,'private') g ON true
-     WHERE s.google_sub=$2::varchar AND s.status='approved'`,[id,sub]);
+   const r=await query('SELECT * FROM jibunden_customer.profile_access($1::bigint,$2::varchar)',[id,sub]);
    const row=r.rows[0];
    return row?{status:200,canView:row.can_view===true,canWrite:row.can_write===true}:{status:403};
   }
