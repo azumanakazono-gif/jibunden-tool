@@ -238,19 +238,38 @@
     if (scope!==customerScope() || !equal(accepted.baseConfig,mainConfig()) || billContext?.stamp!==mainBill().stamp) { clear('システム設計または月別の電気明細が変わりました。ヒアリングを開き直して再反映してください。');return;}
     rows(accepted);
   }
-  const onInput=e=>{if(autoTou.contains(e.target))return;if(!queued&&accepted){queued=true;setTimeout(recheck,0);}};
-  document.addEventListener('jibunden:context-changed',()=>{if(!channel) return; epoch++; channel.close(); channel=null; clear('案件・入力タブを切り替えたため、ヒアリングの反映を解除しました。');});
+  function closeInterviewChannel(message) {
+    if(!channel)return;
+    epoch++;
+    channel.postMessage({kind:'context-invalidated'});
+    channel.close();channel=null;
+    if(message)clear(message);
+  }
+  function displayProposalName() {
+    const el=byId('cn');
+    const text=(el?.value||'').trim();
+    return text && text!==el?.defaultValue?.trim() ? text.slice(0,200) : '';
+  }
+  const onInput=e=>{
+    if(autoTou.contains(e.target))return;
+    if(channel&&scope!==customerScope()){
+      closeInterviewChannel('提案が切り替わりました。ヒアリングを開き直してください。');
+      return;
+    }
+    if(!queued&&accepted){queued=true;setTimeout(recheck,0);}
+  };
+  document.addEventListener('jibunden:context-changed',()=>closeInterviewChannel('案件・入力タブを切り替えたため、ヒアリングの反映を解除しました。'));
   document.addEventListener('input',onInput);
   document.addEventListener('change',onInput);
   document.addEventListener('click',onInput);
-  erase.addEventListener('click',()=>{epoch++; channel?.close(); channel=null; clear('反映を解除しました。既存の試算は変更されていません。');});
+  erase.addEventListener('click',()=>{closeInterviewChannel(); clear('反映を解除しました。既存の試算は変更されていません。');});
   link.addEventListener('click',event=>{
     if (!window.crypto?.randomUUID) {link.href=page.href;return;}
     const cfg=mainConfig();
     const canCompare=cfg.pvGeneration>0 && cfg.packGeneration>0 && cfg.pvKw>0 && cfg.packKw>0 && cfg.capacity>0;
     const params=new URL(page); const token=crypto.randomUUID(); params.hash='trial='+token;
     link.href=params.href; panel.hidden=false;
-    const n=++epoch; channel?.close(); channel=new BroadcastChannel('jibunden-interview-v1:'+token); context=cfg; scope=customerScope(); billContext=mainBill();
+    closeInterviewChannel(); const n=++epoch; const proposalName=displayProposalName(); channel=new BroadcastChannel('jibunden-interview-v1:'+token); context=cfg; scope=customerScope(); billContext=mainBill();
     clear('');erase.hidden=false;
     state.textContent=canCompare?'ヒアリング画面で「本体の比較に反映」を押してください。':'電気明細は引き継ぎます。本体に比較を戻すには、2案の年間発電量と蓄電池容量を設定して開き直してください。';
     channel.onmessage=event=>{
@@ -260,7 +279,7 @@
         if(scope!==customerScope() || billContext.stamp!==mainBill().stamp || !equal(context,mainConfig())) {
           channel.postMessage({kind:'rejected'});return;
         }
-        channel.postMessage({kind:'context',config:context,seasonalBill:billContext.seasonal,canCompare,saved:readApplianceInterview()});return;
+        channel.postMessage({kind:'context',config:context,seasonalBill:billContext.seasonal,canCompare,saved:readApplianceInterview(),proposalName});return;
       }
       if(p?.kind==='stage'){
         const valid=scope===customerScope()&&equal(context,mainConfig())&&billContext.stamp===mainBill().stamp;
