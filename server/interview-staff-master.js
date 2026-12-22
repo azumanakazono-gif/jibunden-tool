@@ -18,6 +18,9 @@ export default async function handler(req,res){
   const self=rows.find(x=>x.is_self===true);
   if(!self)return reply(403);
   const clean=rows.map(({usage_id,display_name,status,role,can_read_all})=>({usage_id,display_name,status,role,can_read_all}));
-  return reply(200,{usageId:self.usage_id,...(self.role==='admin'?{master:clean}:{})});
+  if(self.role!=='admin')return reply(200,{usageId:self.usage_id});
+  const pendingReview=process.env.JIBUNDEN_HEARING_ENROLLMENT_REVIEW==='enforce'
+   ?(await db.query('SELECT * FROM jibunden_hearing.staff_pending_review($1)',[sub])).rows:[];
+  return reply(200,{usageId:self.usage_id,master:clean,pendingReview});
  }catch{return reply(503);}
 }
