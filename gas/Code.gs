@@ -85,7 +85,7 @@ function _appendLog(who, operation, data, row, verifiedUsageId) {
     const header = log.getRange(1, 1, 1, width).getValues()[0].map(value => String(value).trim());
     const findColumn = name => header.indexOf(name) === header.lastIndexOf(name) ? header.indexOf(name) : -1;
     // Columns may be reordered; every existing record and subsequent write stays under its field name.
-    const indexes = LOG_HEADER.map(findColumn);
+    const indexes = LOG_HEADER.map(name => name === 'id' && header.includes('提案ID') ? findColumn('提案ID') : findColumn(name));
     if (indexes.some(col => col < 0)) return false;
     const legacyValues = [
       _nowJst(), _safeText(who.user), who.source, _safeText(operation),
