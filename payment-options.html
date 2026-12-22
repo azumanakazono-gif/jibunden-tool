@@ -406,6 +406,9 @@ let currentMode = 'preset';
 
 // ── URL パラメータ解析 ──
 const _privatePaymentRequested = window.JibundenPrivatePayment === true;
+let _privatePaymentSnapshot=null;
+let _privatePaymentGeneration=0;
+let _privatePaymentSaving=false;
 const _privatePaymentHistory = _privatePaymentRequested
  ? window.JibundenPrivateHistory?.createPrivateHistoryClient({fetcher:fetch.bind(window)})
  : null;
@@ -413,7 +416,13 @@ const _urlParams       = new URLSearchParams(location.search);
 if (_privatePaymentRequested) {
  _urlParams.delete('customerName');
  _urlParams.delete('paymentPlan');
- window.addEventListener('pagehide',()=>_privatePaymentHistory?.invalidate());
+ const clearPaymentSession=()=>{_privatePaymentGeneration++;_privatePaymentSnapshot=null;_privatePaymentHistory?.invalidate();};
+ window.addEventListener('pagehide',clearPaymentSession);
+ document.addEventListener('jibunden:staff-session-clearing',clearPaymentSession);
+ if(typeof window.BroadcastChannel==='function'){
+  const channel=new window.BroadcastChannel('jibunden-customer-session-v1');
+  channel.addEventListener('message',e=>{if(e.data==='clear'||e.data==='reload')clearPaymentSession();});
+ }
 }
 const _urlSaleIncome   = _urlParams.get('saleIncome');
 let saleIncome = _urlSaleIncome;
@@ -1338,10 +1347,13 @@ async function restorePaymentPlanFromCustomerDB(){
  if(!_urlParams.get('proposalId'))return;
  const status=document.getElementById('po-save-customer-status');
  try{
-  const saved = _privatePaymentRequested
-   ? await _privatePaymentHistory?.open(_urlParams.get('proposalId'))
-   : JSON.parse((await fetchPaymentCustomerRow()).json_data||'{}');
-  if(_paymentFieldsEdited)return;
+  const caseId=_urlParams.get('proposalId');
+  const generation=_privatePaymentGeneration;
+  const privateRead=_privatePaymentRequested?await _privatePaymentHistory?.openSnapshot(caseId):null;
+  if(_paymentFieldsEdited||generation!==_privatePaymentGeneration)return;
+  const saved=_privatePaymentRequested?privateRead?.calculation:JSON.parse((await fetchPaymentCustomerRow()).json_data||'{}');
+  if(_paymentFieldsEdited||generation!==_privatePaymentGeneration)return;
+  if(_privatePaymentRequested&&privateRead?.revision)_privatePaymentSnapshot={id:caseId,revision:privateRead.revision};
   if(!saved)throw Error('認証済みの案件データを確認できません。');
   if(saved.paymentPlan && saved.paymentPlan.version===1){
    _urlParams.set('paymentPlan',JSON.stringify(saved.paymentPlan));
@@ -1355,11 +1367,40 @@ async function restorePaymentPlanFromCustomerDB(){
   if(status){status.textContent='DBからの復元を確認できません：'+error.message;status.style.color='#b45309';}
  }
 }
+async function savePrivatePaymentPlan(){
+ if(_privatePaymentSaving)return;
+ const base=_privatePaymentSnapshot, generation=_privatePaymentGeneration;
+ const id=_urlParams.get('proposalId');
+ if(!base||base.id!==id){_paymentSaveMessage('先にページを開き直して保存済みの支払条件を確認してください。',false);return;}
+ const paymentPlan=collectPaymentOptionsForCustomer();
+ const button=document.getElementById('po-save-customer-btn');
+ _privatePaymentSaving=true;
+ _paymentSaveMessage('支払条件を保存しています…');
+ if(button)button.disabled=true;
+ try{
+  const res=await fetch('/api/proposal-payment',{method:'POST',credentials:'same-origin',mode:'same-origin',
+    cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json','X-Jibunden-Action':'payment-save'},
+    body:JSON.stringify({id,revision:base.revision,paymentPlan})});
+  if(generation!==_privatePaymentGeneration)return;
+  if(res.status===409){_privatePaymentSnapshot=null;_paymentSaveMessage('別の画面で更新されました。上書きせず、開き直して確認してください。',false);return;}
+  if([401,403,404].includes(res.status)){_privatePaymentSnapshot=null;_paymentSaveMessage('この案件の保存権限を確認できません。',false);return;}
+  if(!res.ok)throw Error();
+  const reply=await res.json();
+  if(generation!==_privatePaymentGeneration)return;
+  if(reply?.ok!==true||typeof reply.revision!=='string'||!/^[0-9a-f]{64}$/.test(reply.revision))throw Error();
+  const observed=await _privatePaymentHistory.openSnapshot(id);
+  if(generation!==_privatePaymentGeneration)return;
+  if(observed?.revision!==reply.revision||observed.calculation?.paymentPlan?.updatedAt!==paymentPlan.updatedAt)throw Error();
+  _privatePaymentSnapshot={id,revision:reply.revision};
+  _urlParams.set('paymentPlan',JSON.stringify(observed.calculation.paymentPlan));
+  updateSlideLink();
+  _paymentSaveMessage('社内DBに保存し、読み直して確認しました。',true);
+ }catch{
+  if(generation===_privatePaymentGeneration){_privatePaymentSnapshot=null;_paymentSaveMessage('保存結果を確認できません。再送せず、開き直して確認してください。',false);}
+ }finally{_privatePaymentSaving=false;if(button)button.disabled=false;}
+}
 async function savePaymentOptionsDirectly(){
- if(_privatePaymentRequested){
-  _paymentSaveMessage('新しい社内DBへの支払条件保存は未有効です。旧DBへは送信していません。',false);
-  return;
- }
+ if(_privatePaymentRequested)return savePrivatePaymentPlan();
  const button=document.getElementById('po-save-customer-btn');
  if(button)button.disabled=true;
  _paymentSaveMessage('顧客DBを確認しています…');
