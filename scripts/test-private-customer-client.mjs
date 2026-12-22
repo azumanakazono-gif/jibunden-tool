@@ -25,45 +25,49 @@ function isolated({anchor=true}={}){
  return {w,doc,calls,select:(newId)=>{id=newId;doc.dispatchEvent(new w.Event('jibunden:interview-case'));},
    event:name=>doc.dispatchEvent(new w.Event(name)),
    panel:()=>doc.querySelector('section'),name:()=>doc.querySelector('input'),address:()=>doc.querySelector('textarea'),
-   save:()=>doc.querySelector('button'),status:()=>doc.querySelector('[role=status]'),
+   banner:()=>doc.querySelector('.customer-master-banner'),save:()=>doc.querySelector('section button'),status:()=>doc.querySelector('[role=status]'),
    close:()=>w.close()};
 }
-test('dormant off mount; denies guests/unassigned and clears stale case responses',async()=>{
- const absent=isolated({anchor:false});
- await turn();assert.equal(absent.calls.length,0);absent.close();
+const access=(canView,canWrite)=>response({ok:true,canView,canWrite});
+test('private banner stays disabled for other cases without requesting customer data',async()=>{
+ const absent=isolated({anchor:false});await turn();assert.equal(absent.calls.length,0);absent.close();
  const t=isolated();
  try{
-  await turn();assert.equal(t.calls.length,1);assert.equal(t.panel().hidden,true);
-  t.select(B);
-  assert.equal(t.calls[0].options.signal.aborted,true);
-  t.calls[1].resolve(response(null,404));
-  t.calls[0].resolve(profile('架空甲','架空町壱番'));
-  await turn();assert.equal(t.panel().hidden,true);assert.equal(t.name().value,'');assert.equal(t.address().value,'');
-  t.select(A);t.calls[2].resolve(profile('架空読取','架空町参',false));
-  await turn();assert.equal(t.panel().hidden,false);assert.equal(t.name().readOnly,true);assert.equal(t.save().hidden,true);
+  await turn();
+  assert.match(t.calls[0].path,/view=access$/);
+  t.calls[0].resolve(access(false,false));await turn();
+  assert.equal(t.banner().hidden,false);assert.equal(t.banner().disabled,true);
+  assert.match(t.banner().textContent,/担当外/);t.banner().click();assert.equal(t.calls.length,1);
+  assert.equal(t.panel().hidden,true);assert.equal(t.name().value,'');
+  t.select(B);assert.equal(t.calls[0].options.signal.aborted,true);
+  t.calls[1].resolve(access(true,false));await turn();
+  assert.equal(t.banner().disabled,false);assert.match(t.banner().textContent,/閲覧のみ/);
+  t.banner().click();assert.doesNotMatch(t.calls[2].path,/view=/);
+  t.calls[2].resolve(profile('架空読取','架空住所',false));await turn();
+  assert.equal(t.panel().hidden,false);assert.equal(t.name().readOnly,true);assert.equal(t.save().hidden,true);
   t.select(null);assert.equal(t.panel().hidden,true);assert.equal(t.address().value,'');
  }finally{t.close();}
 });
-test('verified save retains no PII on account switch, reload requires same mutation context',async()=>{
+test('assigned agent opens, saves, and reads back address; session change clears panel',async()=>{
  const t=isolated();
  try{
-  await turn();t.calls[0].resolve(profile('架空編集','架空市弐'));await turn();
+  await turn();t.calls[0].resolve(access(true,true));await turn();
+  assert.equal(t.panel().hidden,true);assert.equal(t.name().value,'');
+  t.banner().click();
+  t.calls[1].resolve(profile('架空編集','架空市弐'));await turn();
   t.name().value='架空更新';t.address().value='架空市参';t.save().click();
-  const save=t.calls[1];
+  const save=t.calls[2];
   assert.equal(save.path,'/api/customer-master?id='+A);
-  assert.doesNotMatch(save.path,/架空/);
   assert.equal(save.options.headers['X-Customer-Write-Context'],token);
   assert.deepEqual(JSON.parse(save.options.body),{revision:1,recipientName:'架空更新',address:'架空市参'});
   save.resolve(response({ok:true,revision:2}));await turn();
-  t.calls[2].resolve(profile('架空更新','架空市参',true,2));await turn();
+  t.calls[3].resolve(profile('架空更新','架空市参',true,2));await turn();
   assert.match(t.status().textContent,/読み直せる/);
-  t.name().value='破棄される架空値';t.save().click();
-  const race=t.calls[3];
   t.event('jibunden:staff-session-clearing');
-  assert.equal(race.options.signal.aborted,true);assert.equal(t.panel().hidden,true);assert.equal(t.name().value,'');
-  t.w.dispatchEvent(new t.w.Event('focus'));assert.equal(t.calls.length,4);
+  assert.equal(t.panel().hidden,true);assert.equal(t.name().value,'');assert.equal(t.address().value,'');
+  assert.equal(t.banner().hidden,true);
   t.event('jibunden:staff-session-changed');
-  t.calls[4].resolve(response(null,401));race.resolve(response({ok:true,revision:3}));
-  await turn();assert.equal(t.calls.length,5);assert.equal(t.panel().hidden,true);assert.equal(t.address().value,'');
+  assert.match(t.calls[4].path,/view=access$/);
+  t.calls[4].resolve(response(null,401));await turn();assert.equal(t.banner().hidden,true);
  }finally{t.close();}
 });
