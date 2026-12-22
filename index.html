@@ -10610,7 +10610,11 @@ window.addEventListener('DOMContentLoaded', () => {
     _updateFormDefaultBtn();      // 保存済み初期値があれば「標準に戻す」ボタンを表示
     if (!RETAILER_TRIAL) loadPackagesFromSheet();      // システムパッケージ表をスプレッドシートから取得（失敗時は組込み値）
     // ヘッダーに現在の使用者を表示。未設定・ゲストなら担当者設定モーダルを自動表示
-    if (!RETAILER_TRIAL) fetchCurrentUser().then(() => { if (!_isValidUser(_currentUser)) openAuthorModal('はじめにあなたの名前を入力してください。保存データと使用者ログに記録されます。'); });
+    if (_privateProposalIndexMode) {
+      const signin=document.getElementById('current-user-badge');
+      if(signin){signin.textContent='社内Googleログイン';signin.title='社内DBのGoogleログインを開く';
+        signin.onclick=()=>{location.href='./prototypes/appliance-interview/index.html';};}
+    } else if (!RETAILER_TRIAL) fetchCurrentUser().then(() => { if (!_isValidUser(_currentUser)) openAuthorModal('はじめにあなたの名前を入力してください。保存データと使用者ログに記録されます。'); });
     _styleKyudenSelect('kyushu_juuryo_b');
     _applyWipLock();
     updateJuuryoPanel();          // 従量電灯B 段階料金パネルを初期表示

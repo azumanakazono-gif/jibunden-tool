@@ -169,6 +169,9 @@ function doPost(e) {
     if (data.action === 'verifiedPaymentPlanUpdate') return _verifiedPaymentPlanUpdate(data);
     if (data.action === 'verifiedProposalUpdate') return _verifiedProposalUpdate(data);
     if (data.action === 'verifiedPrivateProposalCreate') return _verifiedPrivateProposalCreate(data);
+    // Legacy usage signatures attest an ID only, not a complete authorized write.
+    // In canonical protected mode, only the action-specific handlers above can write.
+    if (_canonicalProtectedOnly()) return _json({ok:false,status:'error',error:'authenticated proposal save required'});
     if (!_tokenOk(data.token)) return _json({ ok: false, status: 'error', error: 'unauthorized' });
     if (PropertiesService.getScriptProperties().getProperty('JIBUNDEN_LOCK_RAW_WRITES') === 'enforce' && !_verifiedUsageId(data))
       return _json({ok:false,status:'error',error:'authenticated proposal save required'});
@@ -240,6 +243,11 @@ function doPost(e) {
 
 // 全行を JSON で返す（他端末からの一覧読込用）
 // ?action=whoami のときは現在の使用者だけを返す（画面ヘッダー表示用）
+// New property is read only by the new canonical deployment; never edit old versions.
+function _canonicalProtectedOnly() {
+  return PropertiesService.getScriptProperties().getProperty('JIBUNDEN_CANONICAL_PROTECTED_ONLY') === 'enforce';
+}
+
 function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
@@ -249,6 +257,7 @@ function doGet(e) {
     if (p.action === 'ping') {
       return _json({ ok: true, status: 'success', version: VERSION, sheet: _sheet().getName() });
     }
+    if (_canonicalProtectedOnly()) return _json({ok:false,status:'error',error:'authenticated proposal history required'});
     if (p.action === 'whoami') {
       const who = _resolveUser({ author: p.author });
       return _json({ ok: true, status: 'success', user: who.user, source: who.source });
