@@ -122,23 +122,30 @@
   const autoTou=document.createElement('div');
   autoTou.id='interview-auto-tou';autoTou.hidden=true;autoTou.setAttribute('aria-label','ヒアリング反映中の買電割合');
   const ratioPanel=byId('ratio-panel');
-  byId('ratio-zones')?.insertAdjacentElement('afterend',autoTou);
+  const manualRatios=byId('interview-manual-ratios');
+  (manualRatios||byId('ratio-zones'))?.insertAdjacentElement('afterend',autoTou);
+  function setTouLock(locked){
+    ratioPanel?.toggleAttribute('data-interview-auto',locked);
+    byId('price-breakdown')?.toggleAttribute('data-interview-legacy-breakdown',locked);
+    if(manualRatios)manualRatios.disabled=locked;
+    for(const id of ['btn-auto-night','btn-reset-ratio']){
+      const button=byId(id);if(button)button.disabled=locked;
+    }
+  }
   let touScenario=0;
   function resetTou(){
-    ratioPanel?.removeAttribute('data-interview-auto');
+    setTouLock(false);
     autoTou.hidden=true;autoTou.replaceChildren();
   }
   function renderTou(result){
     resetTou();
     if(!ratioPanel)return '';
     const plan=byId('post-kyuden-plan')?.value||'';
-    if(plan==='kyushu_denka_night')return '電化でナイトは平日・休日の買電を分ける入力がないため、手動調整のままです。';
-    if(!['kyushu_kiji','kyushu_ohisama'].includes(plan))return '';
+    if(!['kyushu_denka_night','kyushu_kiji','kyushu_ohisama'].includes(plan))return '';
     const key=result.config.preferredDesign==='pv'?'pv':'pack';
     const profile=result.profiles?.[key]?.[touScenario];
-    const q=profile&&JibundenInterviewTou.quote(plan,profile);
-    if(!q)return '時間帯別の買電データが未確定か、買電量がゼロのため、手動調整のままです。';
-    ratioPanel.dataset.interviewAuto='true';
+    const q=JibundenInterviewTou.quote(plan,profile);
+    setTouLock(true);
     autoTou.hidden=false;
     const title=document.createElement('p');
     title.textContent='ヒアリング反映中｜時間帯別の買電割合（編集不可）';
@@ -150,15 +157,26 @@
     select.value=String(touScenario);
     select.onchange=()=>{touScenario=Number(select.value);recheck();autoTou.querySelector('select')?.focus();};
     label.append(select);autoTou.append(title,label);
+    if(!q){
+      const note=document.createElement('p');note.className='interview-main-note';
+      note.textContent='時間帯別の買電量を確定できません。このヒアリング比較には手動割合を使いません。ヒアリングを確認して再反映するか、「反映を解除」で手動に戻してください。既存の見積計算は変更しません。';
+      autoTou.append(note);
+      return note.textContent;
+    }
     for(const z of q.zones){
       const line=document.createElement('label');line.className='interview-tou-zone';
-      line.textContent=z.label+' '+z.pct+'%・'+nf.format(z.kwh)+' kWh/年';
-      const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(z.pct);slider.disabled=true;
+      line.textContent=z.label+' '+(z.pct===null?'割合なし':z.pct+'%')+'・'+nf.format(z.kwh)+' kWh/年';
+      const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(z.pct??0);slider.disabled=true;
       line.append(slider);autoTou.append(line);
     }
     const note=document.createElement('p');note.className='interview-main-note';
-    note.textContent=(result.sample?'架空サンプル｜':'')+'買電 '+nf.format(q.kwh)+' kWh/年、時間帯別の電力量料金 約'+Math.round(q.yen/12).toLocaleString('ja-JP')+' 円/月。季節別代表日の概算。基本料・燃料費調整・再エネ賦課金は含みません。既存の見積計算には反映しません。';
-    const source=document.createElement('a');source.href=q.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='九電の料金表（2026年11月改定）';note.append(' ',source);autoTou.append(note);
+    note.textContent=(result.sample?'架空サンプル｜':'')+'買電 '+nf.format(q.kwh)+' kWh/年。'
+      +(q.kwh?'時間帯別の電力量料金 約'+Math.round(q.yen/12).toLocaleString('ja-JP')+' 円/月。':'買電量がゼロのため、割合は算出しません。')
+      +(q.calendarYear?' セレクト22想定。平日・休日も同じ季節別代表日を使い、'+q.calendarYear+'年の実際の平日・休日の日数で配分した概算です。':' 季節別代表日の概算。')
+      +'基本料・燃料費調整・再エネ賦課金は含みません。既存の見積計算には反映しません。';
+    const source=document.createElement('a');source.href=q.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='九電の料金表（2026年11月改定）';note.append(' ',source);
+    if(q.holidaySource){const calendar=document.createElement('a');calendar.href=q.holidaySource;calendar.target='_blank';calendar.rel='noopener noreferrer';calendar.textContent='内閣府の祝日表';note.append(' ／ ',calendar);}
+    autoTou.append(note);
     return '';
   }
   function clear(message) {
