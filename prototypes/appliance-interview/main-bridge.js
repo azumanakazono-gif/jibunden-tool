@@ -114,7 +114,50 @@
     const basic = /^kyushu_(juuryo_[bc]|ohisama|denka_night|kiji)$/.test(post) ? Math.round(_juuryoBasicCharge(post)) : 0;
     return {monthlyElectricBill:demand.bill,currentUnitPrice:demand.unit,postUnitPrice:unit,postPlan:post,postBasicCharge:basic};
   }
+  const autoTou=document.createElement('div');
+  autoTou.id='interview-auto-tou';autoTou.hidden=true;autoTou.setAttribute('aria-label','ヒアリング反映中の買電割合');
+  const ratioPanel=byId('ratio-panel');
+  byId('ratio-zones')?.insertAdjacentElement('afterend',autoTou);
+  let touScenario=0;
+  function resetTou(){
+    ratioPanel?.removeAttribute('data-interview-auto');
+    autoTou.hidden=true;autoTou.replaceChildren();
+  }
+  function renderTou(result){
+    resetTou();
+    if(!ratioPanel)return '';
+    const plan=byId('post-kyuden-plan')?.value||'';
+    if(plan==='kyushu_denka_night')return '電化でナイトは平日・休日の買電を分ける入力がないため、手動調整のままです。';
+    if(!['kyushu_kiji','kyushu_ohisama'].includes(plan))return '';
+    const key=result.config.preferredDesign==='pv'?'pv':'pack';
+    const profile=result.profiles?.[key]?.[touScenario];
+    const q=profile&&JibundenInterviewTou.quote(plan,profile);
+    if(!q)return '時間帯別の買電データが未確定か、買電量がゼロのため、手動調整のままです。';
+    ratioPanel.dataset.interviewAuto='true';
+    autoTou.hidden=false;
+    const title=document.createElement('p');
+    title.textContent='ヒアリング反映中｜時間帯別の買電割合（編集不可）';
+    const label=document.createElement('label');label.textContent='比較条件 ';
+    const select=document.createElement('select');
+    for(const [i,n] of ['今の使い方','選んだ家電を昼へ'].entries()){
+      const o=document.createElement('option');o.value=String(i);o.textContent=n;select.add(o);
+    }
+    select.value=String(touScenario);
+    select.onchange=()=>{touScenario=Number(select.value);recheck();autoTou.querySelector('select')?.focus();};
+    label.append(select);autoTou.append(title,label);
+    for(const z of q.zones){
+      const line=document.createElement('label');line.className='interview-tou-zone';
+      line.textContent=z.label+' '+z.pct+'%・'+nf.format(z.kwh)+' kWh/年';
+      const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(z.pct);slider.disabled=true;
+      line.append(slider);autoTou.append(line);
+    }
+    const note=document.createElement('p');note.className='interview-main-note';
+    note.textContent=(result.sample?'架空サンプル｜':'')+'買電 '+nf.format(q.kwh)+' kWh/年、時間帯別の電力量料金 約'+Math.round(q.yen/12).toLocaleString('ja-JP')+' 円/月。季節別代表日の概算。基本料・燃料費調整・再エネ賦課金は含みません。既存の見積計算には反映しません。';
+    const source=document.createElement('a');source.href=q.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent='九電の料金表（2026年11月改定）';note.append(' ',source);autoTou.append(note);
+    return '';
+  }
   function clear(message) {
+    resetTou();touScenario=0;
     accepted=null; output.replaceChildren(); erase.hidden=true;
     for(const box of [beforeResult,afterResult,lifestyleResult])if(box){box.hidden=true;box.replaceChildren();}
     state.textContent=message;
@@ -159,6 +202,7 @@
     note.textContent=(ratePlan?'円表示は従量電灯B/Cの年平均月による概算。時間帯別の料金精算・売電収入は含めません。':result.billCount>0&&result.billCount<12?'未登録月を含むため年間は概算です。円表示は行いません。':'円表示は架空例では出しません。従量電灯B/Cで、本体とヒアリングの年間使用量が月平均1 kWh以内で一致するときのみ、導入後の円表示を行います。')
       +' 蓄電池：実効 '+nf.format(result.config.capacity)+' kWh、'+nf.format(result.battery.power)+' kW、往復効率 '+nf.format(result.battery.eff*100)+'%、放電開始 '+nf.format(result.battery.from)+'時。';
     output.replaceChildren(title,design,scroll,note);
+    const touFallback=renderTou(result);
     const amount=n=>nf.format(n)+' kWh/年';
     const money=n=>nf.format(Math.round(n))+' 円/年';
     if(lifestyleResult){lifestyleResult.hidden=true;lifestyleResult.replaceChildren();}
@@ -180,7 +224,7 @@
       const option=key==='pv'?'太陽光のみ':'太陽光＋蓄電池';
       const entry=x=>amount(x.bought)+(x.yearlyBill==null?'':'（概算 '+money(x.yearlyBill)+'）');
       afterResult.textContent='ヒアリング反映（'+option+'の試算）｜買電量：今の使い方 '+entry(asIs)+' ／ 選んだ家電を昼へ '+entry(moved)
-        +(ratePlan?'。年平均月による概算。':'。金額は試算条件がそろう場合のみ。時間帯別料金の再計算は未対応です。');
+        +(ratePlan?'。年平均月による概算。':'。金額は試算条件がそろう場合のみ。')+(touFallback?' '+touFallback:'');
     }
   }
   function recheck() {
@@ -189,7 +233,7 @@
     if (scope!==customerScope() || !equal(accepted.baseConfig,mainConfig()) || billContext?.stamp!==mainBill().stamp) { clear('システム設計または月別の電気明細が変わりました。ヒアリングを開き直して再反映してください。');return;}
     rows(accepted);
   }
-  const onInput=()=>{if(!queued&&accepted){queued=true;setTimeout(recheck,0);}};
+  const onInput=e=>{if(autoTou.contains(e.target))return;if(!queued&&accepted){queued=true;setTimeout(recheck,0);}};
   document.addEventListener('jibunden:context-changed',()=>{if(!channel) return; epoch++; channel.close(); channel=null; clear('案件・入力タブを切り替えたため、ヒアリングの反映を解除しました。');});
   document.addEventListener('input',onInput);
   document.addEventListener('change',onInput);
@@ -232,7 +276,12 @@
           !Array.isArray(p.pv)||!Array.isArray(p.pack)||p.pv.length!==2||p.pack.length!==2||
           !p.pv.every(x=>validParts(x,comparison.pvGeneration,p.load)&&x.discharge===0)||
           !p.pack.every(x=>validParts(x,comparison.packGeneration,p.load))) {channel.postMessage({kind:'rejected'});return;}
-      accepted={config:comparison,baseConfig:context,load:p.load,sample:p.sample,billCount:billContext.count,lifestyle:cleanLifestyle(p.lifestyle),battery,pv:p.pv,pack:p.pack};
+      const profiles={};
+      for(const [key,g] of [['pv',comparison.pvGeneration],['pack',comparison.packGeneration]]){
+        profiles[key]=p[key].map((row,i)=>JibundenInterviewTou.checked(p.profiles?.[key]?.[i],Math.max(0,p.load-Math.min(p.load,g,row.direct+row.discharge))));
+      }
+      touScenario=0;
+      accepted={profiles,config:comparison,baseConfig:context,load:p.load,sample:p.sample,billCount:billContext.count,lifestyle:cleanLifestyle(p.lifestyle),battery,pv:p.pv,pack:p.pack};
       rows(accepted); erase.hidden=false;
       state.textContent='本体のヒアリング比較に反映しました。見積・帳票には保存されません。';
       channel.postMessage({kind:'accepted'});

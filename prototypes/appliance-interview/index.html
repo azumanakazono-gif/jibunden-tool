@@ -76,6 +76,7 @@ function activeSchedule(base,mode,seasonal){
 }
 function dispatchBattery(load,pv,b,startSoc=0,stepHours=1,hourAt=i=>i*stepHours){
  let soc=startSoc,grid=0,peakGrid=0,baseline=0,baselinePeak=0,charged=0,delivered=0;
+ const gridByHour=[];
  const eta=Math.sqrt(b.eff);
  for(let i=0;i<load.length;i++){
   let buy=Math.max(0,load[i]-pv[i]);
@@ -87,9 +88,9 @@ function dispatchBattery(load,pv,b,startSoc=0,stepHours=1,hourAt=i=>i*stepHours)
    const used=Math.min(buy,b.power*stepHours,soc*eta);
    soc-=used/eta;buy-=used;delivered+=used;peakGrid+=buy;
   }
-  grid+=buy;
+  grid+=buy;gridByHour.push(buy);
  }
- return {soc,grid,peakGrid,baseline,baselinePeak,charged,delivered};
+ return {soc,grid,peakGrid,baseline,baselinePeak,charged,delivered,gridByHour};
 }
 function representativeBattery(load,pv,b){
  let lo=0,hi=b.cap;
@@ -107,7 +108,8 @@ function calc(total,items,pv=dayPV,b=null){
  const use=hours=>hours.reduce((n,d,i)=>n+Math.min(pv[i],d),0)*30;
  const normal=profile(false),moved=profile(true),before=use(normal),after=use(moved);
  const rep=b?representativeBattery(normal,pv,b):null,shift=b?representativeBattery(moved,pv,b):null;
- return {used,before:total-before,after:total-after,saving:after-before,...(rep?{storage:rep.grid*30,peakBefore:rep.baselinePeak*30,peakStorage:rep.peakGrid*30,both:shift.grid*30}:{})};
+ const monthlyGrid=hours=>hours.map((v,i)=>Math.max(0,v-pv[i])*30);
+ return {used,before:total-before,after:total-after,saving:after-before,gridByHour:[monthlyGrid(normal),monthlyGrid(moved)],...(rep?{storage:rep.grid*30,peakBefore:rep.baselinePeak*30,peakStorage:rep.peakGrid*30,both:shift.grid*30,storageByHour:[rep.gridByHour.map(v=>v*30),shift.gridByHour.map(v=>v*30)]}:{})};
 }
 const $=id=>document.getElementById(id), pick=$('pick'),cards=$('cards');
 const els=new Map();let sequence=0;
@@ -338,12 +340,13 @@ function batteryBlock(r,b,period){
 }
 const annualMonths={summer:4,winter:4,mid:4};
 function yearly(inputs,b=null,annual=null){
- const result={without:0,before:0,after:0,moving:0,withMoveVsNoPV:0,ready:true,missing:[],generation:0,storage:0,both:0,peakBefore:0,peakStorage:0};
+ const result={without:0,before:0,after:0,moving:0,withMoveVsNoPV:0,ready:true,missing:[],generation:0,storage:0,both:0,peakBefore:0,peakStorage:0,gridBySeason:[{},{}]};
  for(const [k,months] of Object.entries(annualMonths)){
   const entry=inputs[k], actual=mainBill[k], value=actual?actual.kwh:entry?.value, n=Number(value);
   if(!entry||(!actual&&entry.unknown)||!String(value??'').trim()||!Number.isFinite(n)||n<0||n>5000||entry.invalid||entry.incomplete||!entry.rows.length){result.missing.push(k);continue;}
   const pv=profileFor(k,annual),r=calc(n,entry.rows,pv,b);
   if(r.over){result.missing.push(k);continue;}
+  (b?r.storageByHour:r.gridByHour).forEach((profile,i)=>{result.gridBySeason[i][k]=profile;});
   result.without+=n*months;result.before+=r.before*months;result.after+=r.after*months;result.generation+=pv.reduce((a,v)=>a+v,0)*30*months;
   if(b)for(const key of ["storage","both","peakBefore","peakStorage"])result[key]+=r[key]*months;
  }

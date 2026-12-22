@@ -62,7 +62,9 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 .appliance-interview-card strong,.appliance-interview-card .interview-summary { display:block; }
 .appliance-interview-card .interview-summary { margin-top:4px; color:var(--muted); font-size:13px; line-height:1.5; }
 .appliance-interview-card .interview-action { color:var(--mg); font-size:13px; font-weight:700; }
-#interview-main-result[hidden], #interview-main-clear[hidden] { display:none; }
+#interview-main-result[hidden], #interview-main-clear[hidden], #interview-auto-tou[hidden] { display:none; }
+#ratio-panel[data-interview-auto] :is(#ratio-zones,#btn-auto-night,#btn-reset-ratio,#ratio-sum-warn,#ratio-style-status,#slider-savings-indicator){display:none!important;}
+#interview-auto-tou .interview-tou-zone{display:block;margin-top:8px;font-size:12px} #interview-auto-tou input[type=range]{display:block;width:100%;}
 #interview-main-result table { width:100%; min-width:620px; border-collapse:collapse; font-size:13px; }
 #interview-main-result td,#interview-main-result th { padding:7px 9px; border-bottom:1px solid #d8e5db; text-align:left; }
 .interview-main-note { margin:8px 0; color:var(--muted); font-size:12px; }
@@ -10650,6 +10652,7 @@ window.addEventListener('storage', e => {
 });
 </script>
 <script src="./prototypes/appliance-interview/interview-data.js"></script>
+<script src="./prototypes/appliance-interview/interview-tou.js"></script>
 <script src="./prototypes/appliance-interview/main-bridge.js"></script>
 </body>
 </html>

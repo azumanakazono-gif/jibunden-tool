@@ -117,7 +117,7 @@
     const load=only.without;
     status.textContent='本体へ送っています。';
     clearTimeout(ack);ack=setTimeout(()=>{if(status.textContent==='本体へ送っています。')status.textContent='本体のタブが開いているか確認してください。';},2200);
-    channel.postMessage({kind:'result',config:cfg,design,load,lifestyle:summarizeLifestyle(inputs),sample:showSampleBadge,battery:{power:b.b.power,eff:b.b.eff,from:b.b.from},
+    channel.postMessage({kind:'result',config:cfg,design,load,profiles:{pv:only.gridBySeason,pack:pack.gridBySeason},lifestyle:summarizeLifestyle(inputs),sample:showSampleBadge,battery:{power:b.b.power,eff:b.b.eff,from:b.b.from},
       pv:[clean(load,design.pvGeneration,only.before,only.before),clean(load,design.pvGeneration,only.after,only.after)],
       pack:[clean(load,design.packGeneration,pack.before,pack.storage),clean(load,design.packGeneration,pack.after,pack.both)]});
   });
