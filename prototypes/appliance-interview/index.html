@@ -40,7 +40,7 @@ html{scroll-padding-top:80px}
 <div id="interviewPanel">
 <section class="box"><div class="title"><span class="num">01</span><h2>電気明細の月間使用量</h2></div>
 <div class="row"><label for="total">月の使用量</label><input id="total" type="number" min="0" max="5000" step="any" inputmode="decimal" placeholder="例：300" style="width:108px"><span>kWh／月</span><label class="check"><input type="checkbox" id="unknown">あとで入力</label></div><p id="usageSource" class="dense" role="status"></p><p class="muted dense">本体に登録済みの月別kWhを季節ごとに平均します。登録がない季節は数値を手入力できます。電気代だけの月や、対象月が分からない月平均は自動反映しません。</p></section>
-<section class="box"><div class="title"><span class="num">02</span><h2>聞く家電を選ぶ</h2></div><p class="muted dense">最初はリビングのエアコンだけ。ほかの部屋や家電は、必要なときだけ追加します。</p>
+<section class="box"><div class="title"><span class="num">02</span><h2>聞く家電を選ぶ</h2></div><p class="muted dense">初期設定ではリビングのエアコンとエコキュートが選択済みです。不要な機器は削除し、ほかの部屋や家電は必要なときだけ追加できます。</p>
 <div class="row" id="pick" aria-label="家電を選ぶ"></div><div id="cards"></div><p class="muted dense">毎日なら各時間帯を週7回。朝と夜に毎日1回ずつなら2行に分けて入力します。</p></section>
 </div></div>
 <aside class="answer" aria-labelledby="rh"><div class="title"><span class="num">03</span><h2 id="rh">買う電気を比べる</h2></div>
@@ -202,7 +202,7 @@ function remove(key){
  pick.querySelector('[data-id="'+id+'"]').setAttribute('aria-pressed',String(!!device(id)));
 }
 for(const [id,p] of Object.entries(presets)){const b=document.createElement('button');b.type='button';b.dataset.id=id;b.textContent=p.name;b.setAttribute('aria-pressed','false');b.onclick=()=>{const existing=device(id);if(existing){existing.scrollIntoView({block:'nearest'});existing.querySelector('.counts').focus({preventScroll:true});}else{add(id,undefined,id==='ac'?'リビング':'');}render();};pick.append(b);}
-let showSampleBadge=true;
+let showSampleBadge=false;
 function collectSlots(season,paint=false){
  const rows=[];let incomplete=0, invalid=false;
  for(const d of els.values()){
@@ -441,13 +441,15 @@ function loadHouseholdSample(){
  showSeason('summer');
 }
 $('demo').onclick=loadHouseholdSample;
-$('blankSample').onclick=()=>{
+function resetHearingDefaults(){
  showSampleBadge=false;
  for(const key of [...els.keys()])remove(key);
  for(const k of Object.keys(monthly))monthly[k]={value:'',unknown:false};
  add('ac',undefined,'リビング');
+ add('water');
  showSeason('summer');
-};
+}
+$('blankSample').onclick=resetHearingDefaults;
 const HALF=1800000, DAY=86400000, MAX_CSV=8*1024*1024;
 let csvState=null, csvRevision=0;
 function csvRows(input,delimiter){
@@ -628,5 +630,5 @@ $('csvMode').onchange=()=>render();
 for(const k of ['pvCap','pvYield','pvOverride','batteryOn','batteryCap','batteryPower','batteryEff','batteryFrom']){$(k).addEventListener('input',render);$(k).addEventListener('change',render);}
 $('csvSettings').onchange=()=>render();
 
-loadHouseholdSample();
+resetHearingDefaults();
 </script><script src="./interview-data.js"></script><script src="./child-bridge.js"></script></body></html>
