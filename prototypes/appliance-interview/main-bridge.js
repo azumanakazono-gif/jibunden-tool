@@ -293,6 +293,13 @@
     channel.onmessage=event=>{
       if (n!==epoch) return;
       const p=event.data;
+      if(p?.kind==='return-to-main'){
+        if(scope===customerScope()){
+          channel.postMessage({kind:'main-ready'});
+          window.focus();
+        }
+        return;
+      }
       if (p?.kind==='hello') {
         if(scope!==customerScope() || billContext.stamp!==mainBill().stamp || !equal(context,mainConfig())) {
           channel.postMessage({kind:'rejected'});return;
