@@ -64,7 +64,7 @@
     if(!g?.credential)return;
     try{const z=await request(auth,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:g.credential})});
      authorized=z.status===200&&z.body?.approved===true;google.hidden=authorized;
-     if(authorized)read();else show(z.status===403?'このGoogleアカウントは利用承認されていません。':'ログインできませんでした。');
+     if(authorized)read();else if(z.status===202&&z.body?.pending)show('検証版の利用申請を受け付けました。利用承認後にもう一度ログインしてください。');else show(z.status===403?'このGoogleアカウントは利用承認されていません。':'ログインできませんでした。');
     }catch{show('ログインの通信に失敗しました。');}
    }});
    window.google?.accounts.id.renderButton(google,{theme:'outline',text:'signin_with'});
