@@ -16,7 +16,11 @@
  enrollmentCode.placeholder='管理者から受け取ったコード';
  label.append(enrollmentCode);enrollment.append(summary,explain,label);
  const logout=document.createElement('button');logout.type='button';logout.textContent='社内DBからログアウト';logout.hidden=true;
- wrap.append(msg,enrollment,google,load,save,logout);link.insertAdjacentElement('afterend',wrap);
+ const staffId=document.createElement('p');staffId.hidden=true;
+ const master=document.createElement('details');master.hidden=true;
+ const masterTitle=document.createElement('summary');masterTitle.textContent='使用者IDマスター（管理者）';
+ const staffRows=document.createElement('ul');master.append(masterTitle,staffRows);
+ wrap.append(msg,enrollment,google,load,save,logout,staffId,master);link.insertAdjacentElement('afterend',wrap);
  let ready=false,authorized=false,canEnroll=false,canWrite=false,revision=null,generation=0;
  wrap.hidden=false;
  const ctx=()=>window.JibundenInterviewCase?.current()??null;
@@ -27,6 +31,25 @@
   const res=await fetch(path,{...options,credentials:'same-origin',cache:'no-store'});
   return {status:res.status,body:await res.json().catch(()=>null)};
  }
+ let staffGeneration=0;
+ function clearStaff(){staffGeneration++;staffId.hidden=true;master.hidden=true;master.open=false;staffId.textContent='';staffRows.replaceChildren();}
+ async function showStaff(){
+  clearStaff();const seq=staffGeneration;
+  if(!authorized)return;
+  try{
+   const z=await request('/api/interview-staff-master');
+   if(seq!==staffGeneration||!authorized||z.status!==200||typeof z.body?.usageId!=='string')return;
+   staffId.textContent='あなたの使用者ID：'+z.body.usageId;staffId.hidden=false;
+   if(!Array.isArray(z.body.master))return;
+   for(const row of z.body.master){
+    const item=document.createElement('li');
+    const role=row.role==='admin'?'全案件を閲覧・保存':row.can_read_all?'全案件を閲覧／担当案件のみ保存':'担当・付与された案件のみ';
+    item.textContent=[row.display_name||'表示名未設定',row.usage_id,row.status==='approved'?'利用可':'停止中',role].join(' ｜ ');
+    staffRows.append(item);
+   }
+   master.hidden=false;
+  }catch{}
+ }
  async function read(force=false){
   const id=loadedId(),seq=++generation;revision=null;canWrite=false;
   window.JibundenInterviewCase?.access?.(false,false);
@@ -35,7 +58,7 @@
   try{
    const z=await request(route+'?id='+encodeURIComponent(id));
    if(seq!==generation||id!==loadedId())return;
-   if(z.status!==200||!z.body?.ok){if(z.status===401){authorized=false;google.hidden=false;}show(z.status===404?'この案件は閲覧権限がないか、社内DBの対象外です。':'社内DBを読み込めませんでした。端末内設定は変更していません。');return;}
+   if(z.status!==200||!z.body?.ok){if(z.status===401){authorized=false;clearStaff();google.hidden=false;}show(z.status===404?'この案件は閲覧権限がないか、社内DBの対象外です。':'社内DBを読み込めませんでした。端末内設定は変更していません。');return;}
    const server=z.body.settings,local=window.JibundenInterviewCase.get();
    if(!Number.isInteger(z.body.revision)||z.body.revision<0||(server&&!JibundenInterviewData.clean(server))){show('保存データの形式を確認してください。');return;}
    revision=z.body.revision;canWrite=z.body.canWrite===true;
@@ -60,7 +83,7 @@
    if(z.status===409){revision=null;show('別の端末で更新済みです。上書きせず、DBから読み直してください。');return;}
    if(z.status!==200||!z.body?.ok){
     if(z.status===401||z.status===404){revision=null;canWrite=false;window.JibundenInterviewCase?.access?.(false,false);}
-    if(z.status===401){authorized=false;show('再度Googleでログインしてください。');return;}
+    if(z.status===401){authorized=false;clearStaff();show('再度Googleでログインしてください。');return;}
     show(z.status===404?'この案件の保存権限がありません。':'社内DBに保存できませんでした。');return;
    }
    const v=await request(route+'?id='+encodeURIComponent(id));
@@ -76,7 +99,7 @@
   try{
    const z=await request(auth,{method:'DELETE'});
    if(z.status!==200||!z.body?.ok)throw Error();
-   generation++;authorized=false;canWrite=false;revision=null;
+   generation++;authorized=false;clearStaff();canWrite=false;revision=null;
    window.JibundenInterviewCase?.access?.(false,false);
    // Remove the loaded copy from in-memory working data. Existing local histories are independent.
    const id=loadedId();if(id)window.JibundenInterviewCase.restore(id,null);
@@ -89,7 +112,7 @@
  request(auth).then(({status,body})=>{
   if(status!==200||!body?.clientId){show('社内DBは利用できません。この端末の履歴にのみ保存できます。');return;}
   ready=true;authorized=body.approved===true;canEnroll=body.enrollment===true;wrap.hidden=false;
-  if(authorized){google.hidden=true;read();}
+  if(authorized){google.hidden=true;read();showStaff();}
   else show('承認済みの営業アカウントでログインしてください。');
   const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
   s.onload=()=>{
@@ -99,7 +122,7 @@
     enrollmentCode.value='';
     try{const z=await request(auth,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:g.credential,...(code?{enrollmentCode:code}:{})})});
      authorized=z.status===200&&z.body?.approved===true;google.hidden=authorized;
-     if(authorized)read();
+     if(authorized){read();showStaff();}
      else if(z.status===202&&z.body?.pending){enrollment.open=false;show('利用申請を受け付けました。管理者の承認後、同じGoogleアカウントでログインし直してください。');}
      else show(z.status===403?'このGoogleアカウントは利用承認されていません。利用申請は指定アカウントと有効な申請コードが必要です。':'ログインできませんでした。');
     }catch{show('ログインの通信に失敗しました。');}
