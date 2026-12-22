@@ -40,3 +40,17 @@ test('bound worker will not run in the wrong workbook or handle a raw calculatio
  workbook='synthetic-book';ctx.runOwnerLedgerWorker_();assert.equal(fetches,1);assert.equal(handled,0);
  action='verifiedProposalIndex';ctx.runOwnerLedgerWorker_();assert.equal(fetches,3);assert.equal(handled,1);
 });
+
+test('GAS projection exactly matches the server allowlist and strips private legacy fields',async()=>{
+ const {renderOwnerProjection}=await import('./render-owner-projection.mjs');
+ const {projectCalculationRecord}=await import('../privacy-staging/proposal-calculation.mjs');
+ const generated=await renderOwnerProjection();
+ assert.equal(await readFile(new URL('./OwnerCalculationProjection.gs',import.meta.url),'utf8'),generated);
+ const fn=vm.runInNewContext(generated+'; _projectOwnerProposalCalculation_;');
+ const raw={id:123456,cn:'試験の顧客名',customerAddress:'試験の住所',memo:'試験の電話番号',pvKw:7.02,
+  salePrice:0,tariffCards:{version:1,before:{plan:'kyushu_denka_night',ratios:{ngt:62,private:'noop'}}},
+  paymentOptions:{loanAmount:1200000,bankAccount:'noop'}};
+ assert.equal(JSON.stringify(fn(raw,'123456')),JSON.stringify(projectCalculationRecord(raw,'123456')));
+ assert.equal(fn(raw,'999999'),null);
+ assert.doesNotMatch(JSON.stringify(fn(raw,'123456')),/試験|bankAccount|private/);
+});
