@@ -8659,7 +8659,14 @@ function getHistory() { if(RETAILER_TRIAL) return []; try{ return JSON.parse(loc
 function saveHistory(h) { localStorage.setItem('jibunden_history', JSON.stringify(h)); }
 
 // ── クラウド履歴（スプレッドシート）読込 ──
-let _cloudHistory = RETAILER_TRIAL ? [] : (() => { try { return JSON.parse(localStorage.getItem('jibunden_cloud_cache') || '[]'); } catch (e) { return []; } })();
+const _privateProposalIndexMode = window.JibundenPrivateProposalIndex === true;
+let _privateProposalIndexClient = null;
+function _privateIndexClient() {
+  return _privateProposalIndexClient ??= window.JibundenPrivateHistory?.createPrivateHistoryClient({
+    fetcher:fetch.bind(window), onClear:()=>{ _cloudHistory=[]; _cloudFetchedAt=0; }
+  });
+}
+let _cloudHistory = RETAILER_TRIAL || _privateProposalIndexMode ? [] : (() => { try { return JSON.parse(localStorage.getItem('jibunden_cloud_cache') || '[]'); } catch (e) { return []; } })();
 let _cloudFetchedAt = 0;
 let _cloudFetching = null;
 function _escHtml(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -8723,6 +8730,7 @@ function clearPaymentSaveRequired() {
 }
 // 導入手段は保存済み提案だけを開く。保存直後も再読込不要でIDを反映。
 function openPaymentOptionsIfSaved(event,link) {
+  if (_privateProposalIndexMode) { event?.preventDefault(); showPaymentSaveRequired('社内提案の支払条件はまだ有効になっていません。'); return false; }
   if (RETAILER_TRIAL) { event?.preventDefault(); return false; }
   if (document.body.classList.contains('master-buy-blocked')) { event?.preventDefault(); return false; }
   const p=new URL(link.href,location.href);
@@ -8750,6 +8758,7 @@ function openPaymentOptionsIfSaved(event,link) {
 }
 
 function getMergedHistory() {
+  if (_privateProposalIndexMode) return [..._cloudHistory].sort((a,b)=>b.updatedAt-a.updatedAt||b.id-a.id);
   const hidden = new Set(_getHiddenIds().map(Number));
   const map = new Map();
   _cloudHistory.forEach(c => { if (c && !hidden.has(Number(c.id))) map.set(Number(c.id), c); });
@@ -8767,6 +8776,7 @@ function getMergedHistory() {
 // クラウド案件があればバッジを点灯する
 function _getCloudSeenAt() { try { return Number(localStorage.getItem('jibunden_cloud_seen_at')) || 0; } catch (e) { return 0; } }
 function _countNewCloudEntries() {
+  if (_privateProposalIndexMode) return 0;
   const seenAt = _getCloudSeenAt();
   const hidden = new Set(_getHiddenIds().map(Number));
   const local = new Map(getHistory().map(l => [Number(l.id), Number(l.updatedAt) || Number(l.id) || 0]));
@@ -8799,8 +8809,23 @@ function _setCloudStatus(msg, color) {
   if (el) { el.textContent = msg; el.style.color = color || 'var(--muted)'; }
 }
 
+async function _fetchPrivateProposalIndex() {
+  const generation=++_privateIndexGeneration;
+  const rows=await _privateIndexClient()?.index();
+  if(generation!==_privateIndexGeneration)return;
+  _cloudHistory=(rows??[]).map(r=>({
+    id:Number(r.id), cn:r.label, customerName:r.label, date:r.updatedAt??'',
+    updatedAt:_parseJst(r.updatedAt), _cloud:true
+  }));
+  renderSidebarHistory();
+  if (document.getElementById('section-history')?.style.display!=='none') renderHistoryFull();
+  updateCloudNewBadge();
+  _setCloudStatus(rows?`社内の提案履歴：${rows.length}件`:'社内の提案履歴を取得できません。', rows?'var(--mg)':'#b45309');
+}
+let _privateIndexGeneration=0;
 function fetchCloudHistory(force) {
   if (RETAILER_TRIAL) return Promise.resolve();
+  if (_privateProposalIndexMode) return _fetchPrivateProposalIndex();
   if (!GAS_SHEET_ENDPOINT) { _setCloudStatus('☁ クラウド連携は未設定です'); return Promise.resolve(); }
   if (_cloudFetching) return _cloudFetching;
   if (!force && Date.now() - _cloudFetchedAt < 30000) return Promise.resolve();
@@ -9031,6 +9056,7 @@ async function _registerNewHearingProposal(entry,payload) {
   return _hearingRegistrationInFlight.get(id);
 }
 function syncCustomerToSheet(entry,registration=null) {
+  if (_privateProposalIndexMode) return Promise.resolve(false);
   if (RETAILER_TRIAL) return Promise.resolve(false);
   if (!GAS_SHEET_ENDPOINT || !entry) return Promise.resolve(false);
   // Appliance schedules use the approved staff database only, not the shared proposal sheet.
@@ -9095,6 +9121,7 @@ function syncCustomerToSheet(entry,registration=null) {
 }
 
 function saveCustomer(paymentPlanOverride = null) {
+    if (_privateProposalIndexMode) return null;
     if (RETAILER_TRIAL) return null;
     if (hasMissingLockedQuotePrice()) { alert('保存時の税込額が未記録のため、金額を確認してください。'); return null; }
     if (!ensureCurrentUser(() => saveCustomer(paymentPlanOverride))) return null; // 担当者未設定・ゲストは保存ブロック
@@ -9273,6 +9300,7 @@ function saveFromAIComment() {
 }
 
 function loadCustomer(id) {
+  if (_privateProposalIndexMode) { toast('社内提案の詳細表示はまだ有効になっていません。'); return; }
   const entry = getMergedHistory().find(e=>Number(e.id)===Number(id));
   if(!entry) return;
   loanAmountEdited = false;
@@ -9287,6 +9315,7 @@ function loadCustomer(id) {
 }
 
 function deleteHistory(id, e) {
+  if (_privateProposalIndexMode) { e?.stopPropagation(); return; }
   e.stopPropagation();
   if(!confirm('この履歴を削除しますか？')) return;
   const h = getHistory().filter(e=>Number(e.id)!==Number(id));
@@ -10831,5 +10860,25 @@ window.addEventListener('storage', e => {
 <script src="./prototypes/appliance-interview/cloud.js"></script>
 <script defer src="./prototypes/appliance-interview/customer-master-client.js"></script>
 <script defer src="./prototypes/appliance-interview/private-export-recipient.js"></script>
+<script src="./prototypes/appliance-interview/private-history-client.js"></script>
+<script>
+if (_privateProposalIndexMode) {
+  const clear=()=>{
+    _privateIndexGeneration++;
+    _privateIndexClient()?.invalidate();
+    renderSidebarHistory();
+    if(document.getElementById('section-history')?.style.display!=='none')renderHistoryFull();
+    updateCloudNewBadge();
+    _setCloudStatus('社内の提案履歴を再取得してください。');
+  };
+  window.addEventListener('pagehide',clear);
+  window.addEventListener('pageshow',event=>{if(event.persisted)clear();});
+  document.addEventListener('jibunden:staff-session-clearing',clear);
+  document.addEventListener('jibunden:staff-session-changed',clear);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')clear();});
+  const bus=typeof window.BroadcastChannel==='function'?new window.BroadcastChannel('jibunden-customer-session-v1'):null;
+  bus?.addEventListener('message',event=>{if(event.data==='clear'||event.data==='reload')clear();});
+}
+</script>
 </body>
 </html>
