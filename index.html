@@ -9324,6 +9324,45 @@ function saveCustomer(paymentPlanOverride = null) {
 
 // AIクロージングコメント欄の「💾 データ保存」ボタン：履歴保存＋スプレッドシートへ即時Upsert
 let _aiSaveStatusTimer = null;
+let _protectedSaveInProgress=false;
+async function _saveProtectedProposalRevision(show,btn){
+  if(_protectedSaveInProgress)return;
+  const base=_privateLoadedProposal, generation=_privateOpenGeneration;
+  if(activeTab!=='customer'||!base?.revision||String(custData.id)!==base.id){
+    show('保存済みの提案を読み直してください。新規登録は未有効です。','#b45309');return;
+  }
+  if(hasMissingLockedQuotePrice()){show('税込額を確認してから保存してください。','#b45309');return;}
+  const stillSame=()=>generation===_privateOpenGeneration&&_privateLoadedProposal===base&&String(custData.id)===base.id&&activeTab==='customer';
+  _protectedSaveInProgress=true;if(btn)btn.disabled=true;
+  show('社内DBへ保存しています…');
+  try{
+    const {projectCalculationRecord}=await import('./privacy-staging/proposal-calculation.mjs');
+    if(!stillSame())return;
+    const projected=projectCalculationRecord(getFormData(),base.id);
+    if(!projected)throw Error();
+    const {id,cn,paymentPlan,paymentOptions,...calculation}=projected;
+    if(Object.keys(calculation).length===0)throw Error();
+    const reply=await fetch('/api/proposal-update',{method:'POST',credentials:'same-origin',mode:'same-origin',
+      redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
+      headers:{'Content-Type':'application/json','X-Jibunden-Action':'proposal-update'},
+      body:JSON.stringify({id:base.id,revision:base.revision,calculation})});
+    if(!stillSame())return;
+    if(reply.status===409){base.revision=null;show('別の画面で更新されました。履歴から開き直してください。','#b45309');return;}
+    if([401,403,404].includes(reply.status)){base.revision=null;show('担当案件の保存権限を確認できません。','#b45309');return;}
+    if(!reply.ok)throw Error();
+    const saved=await reply.json();
+    if(!stillSame())return;
+    if(saved?.ok!==true||typeof saved.revision!=='string'||!/^[a-f0-9]{64}$/.test(saved.revision))throw Error();
+    const observed=await _privateIndexClient()?.openSnapshot(base.id);
+    if(!stillSame())return;
+    if(observed?.revision!==saved.revision||!Object.entries(calculation).every(([key,value])=>
+       JSON.stringify(observed.calculation?.[key])===JSON.stringify(value)))throw Error();
+    base.revision=saved.revision;
+    show('試算条件を社内DBへ保存し、読み直して確認しました。');
+  }catch{
+    if(stillSame()){base.revision=null;show('保存結果を確認できません。再送せず、履歴から開き直してください。','#b45309');}
+  }finally{_protectedSaveInProgress=false;if(btn)btn.disabled=false;}
+}
 function saveFromAIComment() {
   if(RETAILER_TRIAL) return;
   const btn = document.getElementById('ai-comment-save-btn');
@@ -9334,6 +9373,7 @@ function saveFromAIComment() {
     st.textContent = msg; st.style.color = color || 'var(--mg)';
     _aiSaveStatusTimer = setTimeout(() => { st.textContent = ''; }, 6000);
   };
+  if (_privateProposalIndexMode) { void _saveProtectedProposalRevision(show,btn); return; }
   if (!ensureCurrentUser(saveFromAIComment)) { show('担当者名が未設定のため保存を中止しました', '#dc2626'); return; }
   if (btn) btn.disabled = true;
   const entry = saveCustomer(); // localStorage保存＋syncCustomerToSheet（内部で実行）
@@ -10656,6 +10696,7 @@ function exportFormData() {
 }
 
 function importFormData() {
+  if(_privateProposalIndexMode){toast('社内提案の履歴から開いてください。');return;}
   // On mobile, open the OS file chooser directly under the originating tap.
   if (window.matchMedia?.('(max-width: 900px)').matches) {
     document.getElementById('import-file-input').click();
@@ -10670,6 +10711,7 @@ function closeJsonDropZone() {
 }
 
 function _loadJsonFile(file) {
+  if(_privateProposalIndexMode)return;
   closeJsonDropZone();
   if (!file || !file.name.endsWith('.json')) {
     toast('JSONファイルを選択してください', 'error');
