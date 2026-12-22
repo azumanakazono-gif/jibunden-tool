@@ -21,7 +21,16 @@ export default async function handler(req,res){
   const {OAuth2Client}=await import('google-auth-library');
   let who;try{who=await verifyStaffGoogleIdentity({idToken:token,clientId,oauthClient:new OAuth2Client(clientId)});}catch{return reply(res,401,{ok:false});}
   const pool=await getInterviewPool();
-  if(!who?.sub||!await approved(pool,who.sub))return reply(res,403,{ok:false});
+  if(!who?.sub)return reply(res,403,{ok:false});
+  if(!await approved(pool,who.sub)){
+   // This only stages an owner pilot request. No session or access is granted.
+   const pilot=(env.JIBUNDEN_HEARING_PILOT_EMAIL||'').toLowerCase();
+   if(pilot&&who.email_verified&&who.email.toLowerCase()===pilot){
+    const state=await pool.query('SELECT jibunden_hearing.request_preview_staff($1) AS pending',[who.sub]);
+    if(state.rows[0]?.pending===true)return reply(res,202,{ok:false,pending:true});
+   }
+   return reply(res,403,{ok:false});
+  }
   setSessionCookie(res,issueSession(who.sub,secret));
   return reply(res,200,{ok:true,approved:true});
  }catch{return reply(res,503,{ok:false});}
