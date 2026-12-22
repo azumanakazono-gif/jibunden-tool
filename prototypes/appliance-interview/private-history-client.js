@@ -36,14 +36,17 @@
     return [{id:row.id,label:display+' '+row.id.slice(-6),category,updatedAt:date}];
    });
   }
-  async function open(id){
+  async function openSnapshot(id){
    if(!idOk(id))return null;
    const scope={id};current=scope;
    const data=await request('/api/proposal-calculation?id='+encodeURIComponent(id),()=>current===scope);
    const calc=data?.calculation;
-   return calc&&typeof calc==='object'&&!Array.isArray(calc)&&typeof calc.id==='number'&&String(calc.id)===id?calc:null;
+   if(!calc||typeof calc!=='object'||Array.isArray(calc)||typeof calc.id!=='number'||String(calc.id)!==id)return null;
+   const revision=typeof data.revision==='string'&&/^[0-9a-f]{64}$/.test(data.revision)?data.revision:null;
+   return {calculation:calc,revision};
   }
-  return Object.freeze({index,open,invalidate});
+  async function open(id){return (await openSnapshot(id))?.calculation??null;}
+  return Object.freeze({index,open,openSnapshot,invalidate});
  }
  root.JibundenPrivateHistory=Object.freeze({createPrivateHistoryClient});
 })(typeof window!=='undefined'?window:globalThis);
