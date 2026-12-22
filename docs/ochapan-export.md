@@ -7,4 +7,4 @@
 - 確認： `node --test scripts/test-ochapan.mjs scripts/test-household-pptx.mjs scripts/test-saved-quote-prices.mjs scripts/test-slide-export-entrypoints.mjs`
 - 実データ版の長いコメントは（入力欄で200文字に切らず）最終ページで全幅の4行欄に拡張し、それを超える分は続きのページに掲載します。モデルケースに実案件コメントは載せません。
 - Windows PowerPointでの推奨フォント：游明朝・游ゴシック。PDFはPPTXを開き、PDFとして保存できます。
-- 実データ版の機器保証は「契約前に確認」と表示します。集計に使う試算年数は実際の機器保証期間を確約しません。モデルケースの保証年数は例示です。
+- 機器保証欄は既定で「20年保証」と表示し、すぐ下に「適用機器・保証条件は契約前に確認」と明記します。モデルケースでは「20年保証（例）」。この表示は試算年数・計算結果・見積データを変更しません。
