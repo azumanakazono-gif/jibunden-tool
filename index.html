@@ -62,6 +62,10 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 .appliance-interview-card strong,.appliance-interview-card .interview-summary { display:block; }
 .appliance-interview-card .interview-summary { margin-top:4px; color:var(--muted); font-size:13px; line-height:1.5; }
 .appliance-interview-card .interview-action { color:var(--mg); font-size:13px; font-weight:700; }
+#interview-main-result[hidden], #interview-main-clear[hidden] { display:none; }
+#interview-main-result table { width:100%; min-width:620px; border-collapse:collapse; font-size:13px; }
+#interview-main-result td,#interview-main-result th { padding:7px 9px; border-bottom:1px solid #d8e5db; text-align:left; }
+.interview-main-note { margin:8px 0; color:var(--muted); font-size:12px; }
 .section-title { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--mg); margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid var(--pg); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
@@ -759,6 +763,13 @@ canvas#mini-chart { height: 220px !important; }
       <span class="interview-action" id="appliance-interview-action">別タブで開く <span aria-hidden="true">↗</span></span>
     </a>
 
+    <section class="section-card" id="interview-main-result" style="margin-top:10px" hidden aria-labelledby="interview-main-heading">
+      <div class="section-title" id="interview-main-heading">家電ヒアリングを反映した比較（検証用）</div>
+      <p class="interview-main-note" id="interview-main-status" role="status"></p>
+      <div id="interview-main-values"></div>
+      <button id="interview-main-clear" type="button" hidden>反映を解除</button>
+      <p class="interview-main-note">本体の設備条件を使った別枠の試算です。通常の提案、保存済み見積、帳票は変わりません。</p>
+    </section>
     <div class="section-card" id="solar-util-card">
       <div class="section-title" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px">☀️ 太陽光の活用割合<span id="mode-badge" style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;background:#dcfce7;color:#166534;white-space:nowrap">☀️🔋 太陽光＋蓄電池を提案中</span></div>
       <div class="solar-note" style="font-size:11px;color:var(--muted);margin:-4px 0 10px">※値の変更は各モード内で行ってください。上部のハイライト表示は選択中モードの数値ですが、下部の「詳細内訳」比較エリアは太陽光＋蓄電池／太陽光のみの両方を常時表示・比較できます。</div>
@@ -4947,6 +4958,7 @@ function autoSaveImmediate() {
 }
 
 function loadDataToForm(data, keepPrice = data.pkgSelect !== undefined || data.pkgSelectPv !== undefined || !!data.systemDesignSolarOnly) {
+  document.dispatchEvent(new Event('jibunden:context-changed'));
   resetQuotePriceLocks();
   data={...data,...tariffFieldsForRestore(data)};
   document.getElementById('grid-region').value=data.gridRegion;
@@ -10603,5 +10615,6 @@ window.addEventListener('storage', e => {
   }
 });
 </script>
+<script src="./prototypes/appliance-interview/main-bridge.js"></script>
 </body>
 </html>
