@@ -1,0 +1,64 @@
+-- Owner-only additive migration, applied only to the dedicated interview database.
+BEGIN;
+DO $$ BEGIN
+ IF current_database() <> 'jibunden_interview' THEN RAISE EXCEPTION 'Wrong database'; END IF;
+END $$;
+CREATE SCHEMA IF NOT EXISTS jibunden_customer;
+REVOKE ALL ON SCHEMA jibunden_customer FROM PUBLIC;
+CREATE TABLE IF NOT EXISTS jibunden_customer.master (
+ customer_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ proposal_id bigint NOT NULL UNIQUE REFERENCES jibunden_hearing.proposals(proposal_id),
+ recipient_name text NOT NULL CHECK (char_length(recipient_name) BETWEEN 1 AND 100),
+ address text CHECK (char_length(address) BETWEEN 1 AND 240),
+ revision int NOT NULL DEFAULT 1 CHECK (revision > 0),
+ updated_by varchar(255) NOT NULL REFERENCES public.staff_registry(google_sub),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS jibunden_customer.access_grants (
+ proposal_id bigint NOT NULL REFERENCES jibunden_hearing.proposals(proposal_id),
+ google_sub varchar(255) NOT NULL REFERENCES public.staff_registry(google_sub),
+ can_write boolean NOT NULL DEFAULT false,
+ PRIMARY KEY(proposal_id,google_sub)
+);
+REVOKE ALL ON ALL TABLES IN SCHEMA jibunden_customer FROM PUBLIC,jibunden_hearing_runtime;
+CREATE OR REPLACE FUNCTION jibunden_customer.read_customer(p_id bigint,p_sub varchar,p_view text)
+RETURNS TABLE(recipient_name text,address text,revision int,can_write boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp
+AS $$
+ SELECT m.recipient_name,
+        CASE WHEN p_view = 'private' THEN m.address END,
+        CASE WHEN p_view = 'private' THEN coalesce(m.revision,0) END,
+        CASE WHEN p_view = 'private' THEN g.can_write END
+ FROM jibunden_customer.access_grants g
+ JOIN public.staff_registry s ON s.google_sub=g.google_sub AND s.status='approved'
+ LEFT JOIN jibunden_customer.master m ON m.proposal_id=g.proposal_id
+ WHERE g.proposal_id=p_id AND g.google_sub=p_sub AND p_view IN ('private','recipient-slide')
+$$;
+CREATE OR REPLACE FUNCTION jibunden_customer.write_customer(p_id bigint,p_sub varchar,p_revision int,p_name text,p_address text)
+RETURNS TABLE(allowed boolean,new_revision int)
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp
+AS $$
+ WITH authorized AS (
+  SELECT g.proposal_id FROM jibunden_customer.access_grants g
+  JOIN public.staff_registry s ON s.google_sub=g.google_sub AND s.status='approved'
+  WHERE g.proposal_id=p_id AND g.google_sub=p_sub AND g.can_write
+ ), written AS (
+  INSERT INTO jibunden_customer.master AS m (proposal_id,recipient_name,address,updated_by)
+  SELECT a.proposal_id,p_name,p_address,p_sub FROM authorized a
+  WHERE p_revision BETWEEN 0 AND 2147483646 AND (p_revision=0 OR EXISTS (
+   SELECT 1 FROM jibunden_customer.master b WHERE b.proposal_id=a.proposal_id AND b.revision=p_revision
+  ))
+  ON CONFLICT(proposal_id) DO UPDATE SET
+   recipient_name=EXCLUDED.recipient_name,address=EXCLUDED.address,revision=m.revision+1,
+   updated_by=EXCLUDED.updated_by,updated_at=now()
+   WHERE m.revision=p_revision
+  RETURNING m.revision
+ )
+ SELECT EXISTS(SELECT 1 FROM authorized),(SELECT written.revision FROM written)
+$$;
+REVOKE ALL ON FUNCTION jibunden_customer.read_customer(bigint,varchar,text),
+                       jibunden_customer.write_customer(bigint,varchar,int,text,text) FROM PUBLIC;
+GRANT USAGE ON SCHEMA jibunden_customer TO jibunden_hearing_runtime;
+GRANT EXECUTE ON FUNCTION jibunden_customer.read_customer(bigint,varchar,text),
+                          jibunden_customer.write_customer(bigint,varchar,int,text,text) TO jibunden_hearing_runtime;
+COMMIT;
