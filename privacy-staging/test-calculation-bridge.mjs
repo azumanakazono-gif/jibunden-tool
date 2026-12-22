@@ -40,7 +40,9 @@ test('server restores authorized fixture through signed Apps Script bridge and o
  const r=makeRes();await handler(req(),r);
  assert.equal(r.code,200);
  assert.equal(r.head['Cache-Control'],'private, no-store');
- assert.deepEqual(r.body,{calculation:{ck:300,monthly:[{kwh:600}],id:123,cn:'提案 123'}});
+ assert.deepEqual(Object.keys(r.body).sort(),['calculation','revision']);
+ assert.deepEqual(r.body.calculation,{ck:300,monthly:[{kwh:600}],id:123,cn:'提案 123'});
+ assert.match(r.body.revision,/^[a-f0-9]{64}$/);
  assert.deepEqual(db.reads,[[1,1,1,3],[2,1,2,1],[2,3,1,1],[2,1,1,1]]);
 });
 test('anonymous, unapproved and cross-site callers do not reach Apps Script',async()=>{
