@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>営業用DB・架空案件テスト｜じぶん電気</title>
+<style>
+[hidden]{display:none!important}
+body{color:#193f35;background:#f3f8f5;font:16px/1.6 system-ui,sans-serif;margin:0}
+main{max-width:42rem;margin:2rem auto;padding:0 1rem}
+section{background:#fff;border:1px solid #cbded3;border-radius:10px;padding:1rem;margin:.75rem 0}
+button,input{font:inherit;margin:.25rem;border:1px solid #668679;border-radius:6px;padding:.3rem .55rem}
+button:not(:disabled){background:#e3f2e8;color:#193f35;cursor:pointer}
+h1{font-size:1.55rem}
+</style>
+</head>
+<body>
+<main>
+<h1>営業用DB・架空案件テスト</h1>
+<p>このページでは架空案件1件だけを使います。お客様の名前や電気明細は入力しないでください。従来の共有台帳には接続しません。</p>
+<h2 class="appliance-interview-card">営業アカウント</h2>
+<section id="pilot-fields" hidden aria-label="架空案件のテスト値">
+ <label>冬の月間使用量（kWh） <input id="pilot-winter" type="number" min="100" max="900" step="1" inputmode="numeric" value="460"></label><br>
+ <label>蓄電池の実効容量（kWh） <input id="pilot-battery" type="number" min="1" max="20" step="0.1" inputmode="decimal" value="6.8"></label>
+ <p>任意の数値に変更し、上の「ヒアリングを社内DBに保存」を押してください。別の端末で同じアカウントで開き、同じ数値に戻ることを確認します。「社内DBから読み直す」は最新の値で表示を更新します。</p>
+ <p id="pilot-state" aria-live="polite"></p>
+</section>
+<p><a href="/">じぶん電気の本体へ戻る</a></p>
+</main>
+<script src="./staff-pilot.js"></script>
+<script src="./interview-data.js"></script>
+<script src="./cloud.js"></script>
+</body>
+</html>
