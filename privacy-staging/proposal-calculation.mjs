@@ -29,7 +29,8 @@ const tariff = oneOf('', 'kyushu_denka_night','kyushu_juuryo_b','kyushu_juuryo_c
 const pvPackage = oneOf('', 'pv5','pv6','pv7','pv8','pv9','pv10','pv12','pv14','pv16');
 const packageCode = oneOf('', '5+7','6+7','6+9','7+7','7+9','7+15','8+7','8+15','9+7','9+15','10+7','10+15','12+23','14+7','14+15');
 const loanMethod = oneOf('zansai','kinri','gankin');
-const ratios = object(numbers('day hol living ngt ohisama peak'));
+const ratios = object({...numbers('day hol living ngt ohisama peak'),label:oneOf('カスタム','月次実績','導入前と同期中')});
+const legacyBefore = object(numbers('day hol living ngt ohisama peak bdn-day bdn-hol bdn-living bdn-ngt boh-ohisama boh-peak boh-ngt bkj-day bkj-living bkj-ngt'));
 const tariffCard = object({plan:tariff, ratios, ...booleans('changed manual')});
 const row = object(numbers('bill kwh tou0 tou1 tou2'));
 const lender = oneOf('manual','orico_reform','orico_solar_variable','orico_general_variable','jaccs_fixed','jaccs_variable');
@@ -48,13 +49,14 @@ const project = object({
   lsPreset:oneOf('living_time','even','away','home','allelectric','night','custom'),
   selectedPlan:oneOf('cash','loan'), loanMethod, loanInputMode:oneOf('auto','manual','preset'),
   kyudenPlan:tariff, postKyudenPlan:tariff, gridRegion:oneOf(...regions), postFitProvider:oneOf('auto','manual',...regions),
-  juuryoAmp:num, juuryoKva:num, beforeRatios:ratios, saleMode:oneOf('fit','postfit','manual'),
-  fitPeriodId:oneOf('fy2024','fy2025_h1','fy2025_h2','fy2026'), fitCapacity:oneOf('under10','over10_roof','mid10_50'), pkgSelect:packageCode, pkgSelectPv:pvPackage,
+  utilityCompany:oneOf('','九州電力','東京電力エナジーパートナー','北海道電力','東北電力','中部電力ミライズ','北陸電力','関西電力','中国電力','四国電力','沖縄電力','Looopでんき','ENEOSでんき','楽天でんき','オクトパスエナジー','auでんき','ドコモでんき','おうちでんき（ソフトバンク）','東京ガスの電気','大阪ガスの電気','西部ガスの電気'),
+  juuryoAmp:num, juuryoKva:num, beforeRatios:legacyBefore, saleMode:oneOf('fit','post_fit','postfit','manual'),
+  fitPeriodId:oneOf('fy2024','fy2025_h1','fy2025_h2','fy2026'), fitCapacity:oneOf('under10','over10','over10_roof','mid10_50'), pkgSelect:packageCode, pkgSelectPv:pvPackage,
   tariffCards:object({version:oneOf(1), ...booleans('usageManual billManual'), before:tariffCard, after:tariffCard}),
   tepcoSettings:object({version:oneOf('nov2026'), ...numbers('pre-amp pre-kva pre-kw pre-night pre-fuel pre-levy post-amp post-kva post-kw post-night post-fuel post-levy')}),
   systemDesignSolarAndBattery:object({...pkFields,pkgSelect:packageCode}),
   systemDesignSolarOnly:object({...pkFields,pkgSelectSo:pvPackage}),
-  proposalMode:oneOf('pv','pv_battery','compare'),
+  proposalMode:oneOf('pv','pv_only','pv_battery','battery_only','compare'),
   paymentOptions:object({selectedPlan:oneOf('cash','loan'), ...numbers('interestRate loanCount downPayment loanAmount lpManual'), loanMethod, loanInputMode:oneOf('auto','manual','preset')}),
   paymentPlan:projectPaymentPlan, monthly:value=>Array.isArray(value)?Array.from({length:Math.min(value.length,12)},(_,i)=>row(value[i])??{}):undefined
 });
