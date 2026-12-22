@@ -1,4 +1,4 @@
-/* No household details are stored or uploaded. Only seasonal aggregates and trial results cross tabs. */
+/* The proposal label and interview data cross only the current same-origin tab channel. */
 (() => {
   'use strict';
   const match=location.hash.match(/^#trial=([a-f0-9-]{36})$/i);
@@ -57,7 +57,9 @@
     showSeason(data.active);return true;
   }
   const channel=new BroadcastChannel('jibunden-interview-v1:'+match[1]);
-  let cfg=null, ack=null;
+  let cfg=null, ack=null, stale=false;
+  const heading=el('hearingProposalName');
+  let linkedName='';
   function summarizeLifestyle(inputs){
     const stats=new Map();
     for(const entry of Object.values(inputs))for(const slot of entry.rows){
@@ -72,7 +74,20 @@
   box.hidden=false;
   channel.onmessage=e=>{
     const p=e.data;
+    if(p?.kind==='context-invalidated'){
+      stale=true; send.disabled=true;stage.disabled=true;
+      if(heading){
+        heading.textContent=linkedName ? '前の提案：'+linkedName+'（本体から開き直してください）' : '案件が切り替わりました。本体から開き直してください。';
+        heading.parentElement.dataset.stale='true';
+      }
+      status.textContent='本体の案件が切り替わりました。この画面の入力は本体へ反映できません。';
+      stageStatus.textContent='本体から該当案件のヒアリングを開き直してください。';
+      return;
+    }
+    if(stale)return;
     if (p?.kind==='context'&&p.config&&!cfg) {
+      linkedName=typeof p.proposalName==='string'?p.proposalName.trim().slice(0,200):'';
+      if(heading)heading.textContent=linkedName||'未入力（本体の「ご提案名」に入力）';
       cfg=p.config; send.disabled=!p.canCompare;
       setMainBill(p.seasonalBill);
       setMainDesign(cfg);
