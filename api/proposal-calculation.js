@@ -46,7 +46,8 @@ export function makeCalculationHandler({
    if(data?.ok!==true||data.id!==id||typeof data.json_data!=='string'||data.json_data.length>100000)return reply(502);
    const calculation=projectCalculationRecord(JSON.parse(data.json_data),id);
    if(!calculation)return reply(502);
-   return reply(200,{calculation});
+   const revision=typeof data.revision==='string'&&/^[0-9a-f]{64}$/.test(data.revision)?data.revision:null;
+   return reply(200,{calculation,revision});
   }catch{return reply(503);}
  };
 }
