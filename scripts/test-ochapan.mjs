@@ -18,7 +18,7 @@ test('9 pages when subsidy is zero; model label, no real customer, distinct mont
   assert.equal(p.slides.length,9);
   assert(p.slides.every(s=>s.lines.some(l=>l.includes('モデルケース'))));
   assert(!p.slides.some(s=>s.lines.some(l=>l.includes('この顧客名'))));
-  assert.match(line(p,4),/機器の保証期間\n20年間/);
+  assert.match(line(p,4),/機器の保証期間\n20年間（例）/);
   assert.match(line(p,6),/月約9,000円の削減です。/);
   assert.match(line(p,6),/約216万円/);
   assert.match(line(p,7),/約41万円/);
@@ -28,6 +28,8 @@ test('positive subsidy adds pages 9 and 10 as conditional; pending verification 
   const sub={...f,net:1400000,subsidy:1000000,unitWith:10.7,totalWith:1830000,savingsWith:1410000};
   const p=render({f:sub,model:false,name:'確認用様邸',note:'昼間の電気を自宅で使うご提案です。'});
   assert.equal(p.slides.length,11);
+  assert.match(line(p,4),/機器の保証期間\n契約前に確認/);
+  assert.doesNotMatch(line(p,8),/20年保証/);
   assert.match(line(p,9),/受け取れた場合/);
   assert.match(line(p,11),/約141万円/);
   assert.match(line(p,11),/昼間の電気を自宅で使うご提案です。/);

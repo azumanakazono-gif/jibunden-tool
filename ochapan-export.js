@@ -127,7 +127,7 @@
     {
       const p=slide({footer:'工事費と保証条件は、正式見積・契約書でご確認ください。'});
       p.title([ps(nameTag+'の「'),ps('じぶん電気',K.jade),ps('」プラン')]);p.desc('屋根でつくった電気を日中に使い、余った分は蓄電池にためて夜に使います。');
-      p.img('house');[['太陽光パネル',n(c.solarCapacityKW,2)+' kW'],['年間発電量','約'+generation],['蓄電池の容量',n(c.batteryCapacityKWh,2)+' kWh'],['機器の保証期間',period]].forEach(([label,val],i)=>{
+      p.img('house');[['太陽光パネル',n(c.solarCapacityKW,2)+' kW'],['年間発電量','約'+generation],['蓄電池の容量',n(c.batteryCapacityKWh,2)+' kWh'],['機器の保証期間',model?period+'（例）':'契約前に確認']].forEach(([label,val],i)=>{
         const y=97+i*48;p.tx(label,359,y,162,38,14,{color:K.muted});p.tx(val,522,y,162,38,19,{bold:true,color:i===3?K.jade:K.ink,align:'right'});if(i<3)p.rule(359,y+43,325);
       });
       p.band([ps(hasSub?'補助金を差し引く前の工事費（税込）　　':'工事費（税込）　　',K.white),ps('約'+man(f.gross,1),K.gold,24)],306,46);
@@ -176,8 +176,8 @@
     }
     {
       const p=slide({logo:true,footer:'保証の対象・条件と停電時に使える回路は、ご契約時にご確認ください。'});
-      p.title([ps('機器の'),ps(years+'年保証',K.jade),ps('と、停電への備え')]);p.img('warranty');p.img('assurance');
-      p.tx(years+'年保証の確認項目',386,81,300,47,21,{min:true});
+      p.title([ps('機器の'),ps('保証',K.jade),ps('と、停電への備え')]);p.img('warranty');p.img('assurance');
+      p.tx(model?years+'年保証の確認項目（例）':'機器保証の確認項目',386,81,300,47,21,{min:true});
       [['太陽光パネル','製品・出力・施工'],['パワーコンディショナー','機器保証の対象範囲'],['蓄電池','蓄電容量の保証条件']].forEach(([label,val],i)=>{
         const y=137+i*52;p.tx(label,333,y,206,42,14,{bold:true});p.tx(val,540,y,147,42,14,{bold:true,color:K.jade,align:'right'});if(i<2)p.rule(333,y+43,354);
       });
