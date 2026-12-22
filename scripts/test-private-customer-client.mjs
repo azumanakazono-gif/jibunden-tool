@@ -38,22 +38,22 @@ test('dormant off mount; denies guests/unassigned and clears stale case response
   assert.equal(t.calls[0].options.signal.aborted,true);
   t.calls[1].resolve(response(null,404));
   t.calls[0].resolve(profile('架空甲','架空町壱番'));
-  await turn();assert.equal(t.panel().hidden,true);assert.equal(t.name().value,'');assert.equal(t.address().value,'');
+  await turn();assert.equal(t.panel().hidden,true);assert.equal(t.name().value,'');assert.equal(t.address(),null);
   t.select(A);t.calls[2].resolve(profile('架空読取','架空町参',false));
   await turn();assert.equal(t.panel().hidden,false);assert.equal(t.name().readOnly,true);assert.equal(t.save().hidden,true);
-  t.select(null);assert.equal(t.panel().hidden,true);assert.equal(t.address().value,'');
+  t.select(null);assert.equal(t.panel().hidden,true);assert.equal(t.address(),null);
  }finally{t.close();}
 });
 test('verified save retains no PII on account switch, reload requires same mutation context',async()=>{
  const t=isolated();
  try{
   await turn();t.calls[0].resolve(profile('架空編集','架空市弐'));await turn();
-  t.name().value='架空更新';t.address().value='架空市参';t.save().click();
+  t.name().value='架空更新';t.save().click();
   const save=t.calls[1];
   assert.equal(save.path,'/api/customer-master?id='+A);
   assert.doesNotMatch(save.path,/架空/);
   assert.equal(save.options.headers['X-Customer-Write-Context'],token);
-  assert.deepEqual(JSON.parse(save.options.body),{revision:1,recipientName:'架空更新',address:'架空市参'});
+  assert.deepEqual(JSON.parse(save.options.body),{revision:1,recipientName:'架空更新'});
   save.resolve(response({ok:true,revision:2}));await turn();
   t.calls[2].resolve(profile('架空更新','架空市参',true,2));await turn();
   assert.match(t.status().textContent,/読み直せる/);
@@ -64,6 +64,6 @@ test('verified save retains no PII on account switch, reload requires same mutat
   t.w.dispatchEvent(new t.w.Event('focus'));assert.equal(t.calls.length,4);
   t.event('jibunden:staff-session-changed');
   t.calls[4].resolve(response(null,401));race.resolve(response({ok:true,revision:3}));
-  await turn();assert.equal(t.calls.length,5);assert.equal(t.panel().hidden,true);assert.equal(t.address().value,'');
+  await turn();assert.equal(t.calls.length,5);assert.equal(t.panel().hidden,true);assert.equal(t.address(),null);
  }finally{t.close();}
 });
