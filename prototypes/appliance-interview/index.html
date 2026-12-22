@@ -252,7 +252,7 @@ function profileFor(k,annual,calendarYear=null){
  }else for(const [season,months] of Object.entries(annualMonths))denom+=sumPV(season)*30*months;
  return seasons[k].pv.map(v=>v*annual/denom);
 }
-let linkedDesign=null, editingDesign=null, comparisonKey=null, originalBatteryCapacity=null, originalNominal=null;
+let linkedDesign=null, editingDesign=null, comparisonKey=null, originalBatteryCapacity=null, originalNominal=null, originalA2Confirmed=false;
 const a2Effective=n=>n===7.7?6.8:n===15.4?13.6:null;
 function usesA2(){return $('batteryModel').value==='a2'&&a2Effective(originalNominal)!==null;}
 function chooseBatteryModel(resetManual=false){
@@ -260,7 +260,7 @@ function chooseBatteryModel(resetManual=false){
  if(a2)$('batteryCap').value=a2Effective(originalNominal);
  else if(originalBatteryCapacity!==null&&(resetManual||!editable))$('batteryCap').value=originalBatteryCapacity;
  $('batteryCap').readOnly=a2||(!editable&&originalBatteryCapacity!==null);
- $('batteryCapacityHint').textContent=a2?'長州産業 A2のメーカー初期実効容量（JIS C 4413）。試算に使います。':
+ $('batteryCapacityHint').textContent=a2?((originalA2Confirmed?'長州産業 A2':'長州産業 A2を選択中（型番は本体で未照合）')+'。メーカー初期実効容量（JIS C 4413）で試算します。'):
    originalNominal!==null?'公称は本体の値です。右は型番確認前の本体試算値、または手入力した試算値です。':'左はカタログ上の容量、右は試算に使う実効容量です。';
  if(a2){
   const a=document.createElement('a');a.href='https://cic-solar.jp/wp-content/uploads/spvp_a2.pdf#page=1';a.target='_blank';a.rel='noopener noreferrer';a.textContent='メーカー仕様表';$('batteryCapacityHint').append(' ',a);
@@ -281,6 +281,7 @@ function setMainDesign(cfg){
  const positive=(value,max)=>typeof value==='number'&&Number.isFinite(value)&&value>0&&value<=max;
  const nominal=positive(cfg.nominal,100)?cfg.nominal:null;
  originalNominal=nominal;
+ originalA2Confirmed=cfg.a2Confirmed===true;
  $('batteryNominal').value=nominal??'';
  $('batteryModelField').hidden=a2Effective(nominal)===null;
  $('batteryModel').value=cfg.a2&&a2Effective(nominal)!==null?'a2':'base';
@@ -296,7 +297,7 @@ function setMainDesign(cfg){
  const kw=n=>n.toLocaleString('ja-JP',{maximumFractionDigits:3});
  $('mainDesignPv').textContent=known.pv?'太陽光のみ：'+kw(known.pv.kw)+' kW／年間 '+fmt(known.pv.annual)+' kWh':'太陽光のみ：設計値が未設定';
  $('mainDesignPack').textContent=(known.pack?'太陽光＋蓄電池：'+kw(known.pack.kw)+' kW／年間 '+fmt(known.pack.annual)+' kWh':'太陽光＋蓄電池：太陽光の設計値が未設定')
-   +(positive(cfg.capacity,100)?'／蓄電池 '+(positive(cfg.nominal,100)?'公称 '+fmt(cfg.nominal)+' kWh・':'')+'本体の試算値 '+fmt(cfg.capacity)+' kWh':'／蓄電池の設計値が未設定');
+   +(positive(cfg.nominal,100)?'／蓄電容量（公称） '+fmt(cfg.nominal)+' kWh':'／蓄電池の設計値が未設定');
  select.replaceChildren();
  for(const key of available){
   const opt=document.createElement('option');opt.value=key;opt.textContent=known[key].label;select.append(opt);
@@ -345,8 +346,8 @@ function batteryConfig(){
  const enabled=$('batteryOn').checked;
  $('batterySettings').hidden=!enabled;
  if(!enabled)return {b:null,error:false};
- if(['batteryCap','batteryPower','batteryEff'].some(k=>!$(k).validity.valid||$(k).value===''))return {b:null,error:true};
- return {b:{cap:Number($('batteryCap').value),power:Number($('batteryPower').value),eff:Number($('batteryEff').value)/100,from:Number($('batteryFrom').value)},error:false};
+ if(['batteryPower','batteryEff',...(usesA2()?[]:['batteryCap'])].some(k=>!$(k).validity.valid||$(k).value===''))return {b:null,error:true};
+ return {b:{cap:usesA2()?a2Effective(originalNominal):Number($('batteryCap').value),power:Number($('batteryPower').value),eff:Number($('batteryEff').value)/100,from:Number($('batteryFrom').value)},error:false};
 }
 function batteryBlock(r,b,period){
  const storageDelta=Math.max(0,r.before-r.storage);

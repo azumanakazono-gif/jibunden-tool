@@ -83,10 +83,13 @@
     const packGeneration = val('ag'), pvGeneration = val('ag-so');
     const nominal = val('bk');
     const equipment=String(byId('sys-name')?.value??'').normalize('NFKC').replace(/\s/g,'');
-    const a2=[7.7,15.4].includes(rounded(nominal))&&/CB-H55T77A2|スマートPVプラスA2/i.test(equipment);
+    const identifiedA2=/CB-H55T77A2|スマートPVプラスA2/i.test(equipment);
+    const otherBattery=/ハンファ|Qcells|QREADY|スマートPVマルチ|スマートPVプラスA1|オムロン|OMRON|シャープ|SHARP|POWERDEPO|ニチコン|テスラ|京セラ|パナソニック|Panasonic|ELIIY/i.test(equipment);
+    const a2Confirmed=[7.7,15.4].includes(rounded(nominal))&&identifiedA2&&!otherBattery;
+    const a2=a2Confirmed||(rounded(nominal)===7.7&&!identifiedA2&&!otherBattery);
     let capacity = nominal > 0 && typeof effectiveBatteryKwh === 'function' ? Number(effectiveBatteryKwh(nominal)) : nominal;
     if (!Number.isFinite(capacity) || capacity < 0) capacity = 0;
-    return {packGeneration:rounded(packGeneration),pvGeneration:rounded(pvGeneration),capacity:rounded(capacity),nominal:rounded(nominal),a2,
+    return {packGeneration:rounded(packGeneration),pvGeneration:rounded(pvGeneration),capacity:rounded(capacity),nominal:rounded(nominal),a2,a2Confirmed,
       packKw:rounded(val('sk')),pvKw:rounded(val('sk-so')),
       preferredDesign:typeof proposalMode!=='undefined'&&proposalMode==='pv_only'?'pv':'pack'};
   }

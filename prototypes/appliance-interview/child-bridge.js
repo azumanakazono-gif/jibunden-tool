@@ -45,7 +45,7 @@
         for(const slot of v.extra)addSlot(p.querySelector('.seasonExtra .slotControls'),slot.map(x=>x??''));
       }
     }
-    if(!el('batteryModelField').hidden){el('batteryModel').value=data.battery.a2?'a2':'base';chooseBatteryModel(true);}
+    if(!el('batteryModelField').hidden&&data.battery.a2!==null){el('batteryModel').value=data.battery.a2?'a2':'base';chooseBatteryModel(true);}
     if(data.trial&&linkedDesign){
       el('editTrialDesign').checked=true;
       editingDesign=Object.fromEntries(Object.entries(data.trial).filter(([k,v])=>v&&linkedDesign[k]).map(([k,v])=>[k,{...linkedDesign[k],...v}]));
