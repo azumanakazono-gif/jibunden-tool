@@ -1,0 +1,46 @@
+/* No household details are stored or uploaded. Only aggregate trial results cross tabs. */
+(() => {
+  'use strict';
+  const match=location.hash.match(/^#trial=([a-f0-9-]{36})$/i);
+  if (!match || !('BroadcastChannel' in window)) return;
+  const el=id=>document.getElementById(id);
+  const box=el('trialBridge'), send=el('trialSend'), status=el('trialStatus');
+  const channel=new BroadcastChannel('jibunden-interview-v1:'+match[1]);
+  let cfg=null, ack=null;
+  const out=(direct,discharge)=>({direct:Math.max(0,direct),discharge:Math.max(0,discharge)});
+  box.hidden=false;
+  channel.onmessage=e=>{
+    const p=e.data;
+    if (p?.kind==='context'&&p.config) {
+      cfg=p.config; send.disabled=false;
+      el('batteryCap').value=cfg.capacity;
+      el('batteryCap').readOnly=true;
+      el('batteryOn').checked=true;
+      status.textContent='本体の2案の年間発電量と蓄電池の実効容量で試算します。充放電出力・効率・放電時間はこの画面で設定できます。';
+      render();
+    } else if (p?.kind==='accepted'||p?.kind==='rejected') {
+      clearTimeout(ack);
+      status.textContent=p.kind==='accepted'?'本体の比較に反映しました。元のタブへ戻ってください。':'反映できませんでした。本体側からヒアリングを開き直してください。';
+    }
+  };
+  send.addEventListener('click',()=>{
+    if (!cfg) return;
+    if (el('csvMode').value!=='interview') {status.textContent='今回の本体連携は家電ヒアリングのみです。30分値CSVはこの画面で確認してください。';return;}
+    const b=batteryConfig();
+    if (b.error||!b.b||b.b.cap!==cfg.capacity) {status.textContent='本体の比較に送るには「蓄電池ありも比較する」を選び、出力と効率を確認してください。';return;}
+    const inputs=Object.fromEntries(Object.keys(seasons).map(k=>[k,{...monthly[k],...collectSlots(k)}]));
+    const only=yearly(inputs,null,cfg.pvGeneration),pack=yearly(inputs,b.b,cfg.packGeneration);
+    if (!only.ready||!pack.ready||only.without<=0) {status.textContent='夏・冬・春秋の使用量と家電入力をそろえてください。不足は補わず、反映しません。';return;}
+    const clean=(load,g,home,withBat)=>{
+      const direct=Math.max(0,Math.min(load,g,load-home));
+      return out(direct,Math.min(Math.max(0,Math.min(load,g)-direct),Math.max(0,home-withBat)));
+    };
+    const load=only.without;
+    status.textContent='本体へ送っています。';
+    clearTimeout(ack);ack=setTimeout(()=>{if(status.textContent==='本体へ送っています。')status.textContent='本体のタブが開いているか確認してください。';},2200);
+    channel.postMessage({kind:'result',config:cfg,load,sample:showSampleBadge,battery:{power:b.b.power,eff:b.b.eff,from:b.b.from},
+      pv:[clean(load,cfg.pvGeneration,only.before,only.before),clean(load,cfg.pvGeneration,only.after,only.after)],
+      pack:[clean(load,cfg.packGeneration,pack.before,pack.storage),clean(load,cfg.packGeneration,pack.after,pack.both)]});
+  });
+  channel.postMessage({kind:'hello'});
+})();
