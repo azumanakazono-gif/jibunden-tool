@@ -57,6 +57,19 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 
 .form-body { padding: 24px 32px; }
 .section-card { background: var(--card); border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; border: 1px solid var(--border); }
+/* ── 電化製品使用ヒアリングへの入口 ── */
+.appliance-interview-card { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 20px; padding:14px 18px; color:var(--dg); text-decoration:none; }
+.appliance-interview-card:hover { background:var(--pg); border-color:var(--mg); }
+.appliance-interview-card:focus-visible { outline:3px solid var(--mg); outline-offset:3px; }
+.appliance-interview-card strong,.appliance-interview-card .interview-summary { display:block; }
+.appliance-interview-card .interview-summary { margin-top:4px; color:var(--muted); font-size:13px; line-height:1.5; }
+.appliance-interview-card .interview-action { color:var(--mg); font-size:13px; font-weight:700; }
+#interview-main-result[hidden], #interview-main-clear[hidden], #interview-auto-tou[hidden] { display:none; }
+#ratio-panel[data-interview-auto] :is(#ratio-zones,#btn-auto-night,#btn-reset-ratio,#ratio-sum-warn,#ratio-style-status,#slider-savings-indicator){display:none!important;}
+#interview-auto-tou .interview-tou-zone{display:block;margin-top:8px;font-size:12px} #interview-auto-tou input[type=range]{display:block;width:100%;}
+#interview-main-result table { width:100%; min-width:620px; border-collapse:collapse; font-size:13px; }
+#interview-main-result td,#interview-main-result th { padding:7px 9px; border-bottom:1px solid #d8e5db; text-align:left; }
+.interview-main-note { margin:8px 0; color:var(--muted); font-size:12px; }
 .section-title { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--mg); margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid var(--pg); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
@@ -747,6 +760,21 @@ canvas#mini-chart { height: 220px !important; }
       </div>
     </div>
 
+    <a class="section-card appliance-interview-card" href="./prototypes/appliance-interview/index.html" target="_blank" rel="noopener noreferrer" aria-labelledby="appliance-interview-title" aria-describedby="appliance-interview-summary appliance-interview-action">
+      <span>
+        <strong id="appliance-interview-title">電化製品使用ヒアリング</strong>
+        <span class="interview-summary" id="appliance-interview-summary">家電の使用時間や30分値CSVから、電気の使い方を確認できます。</span>
+      </span>
+      <span class="interview-action" id="appliance-interview-action">別タブで開く <span aria-hidden="true">↗</span></span>
+    </a>
+
+    <section class="section-card" id="interview-main-result" style="margin-top:10px" hidden aria-labelledby="interview-main-heading">
+      <div class="section-title" id="interview-main-heading">家電ヒアリングを反映した比較</div>
+      <p class="interview-main-note" id="interview-main-status" role="status"></p>
+      <div id="interview-main-values"></div>
+      <button id="interview-main-clear" type="button" hidden>反映を解除</button>
+      <p class="interview-main-note">本体の設備条件を使った別枠の試算です。通常の提案、保存済み見積、帳票は変わりません。</p>
+    </section>
     <div class="section-card" id="solar-util-card">
       <div class="section-title" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px">☀️ 太陽光の活用割合<span id="mode-badge" style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;background:#dcfce7;color:#166534;white-space:nowrap">☀️🔋 太陽光＋蓄電池を提案中</span></div>
       <div class="solar-note" style="font-size:11px;color:var(--muted);margin:-4px 0 10px">※値の変更は各モード内で行ってください。上部のハイライト表示は選択中モードの数値ですが、下部の「詳細内訳」比較エリアは太陽光＋蓄電池／太陽光のみの両方を常時表示・比較できます。</div>
@@ -4870,6 +4898,33 @@ function restoreTariffRatios(data) {
   updateBeforeRatioStyleStatus();
   updateRatioStyleStatus();
 }
+// Interview drafts are scoped to the currently loaded proposal, never a global template.
+let applianceDraft=null,applianceDraftName='',applianceLoadedId=null;
+function applianceName(){return String(document.getElementById('cn')?.value||'').trim();}
+function readApplianceInterview(){return applianceDraftName===applianceName()?applianceDraft:null;}
+function stageApplianceInterview(raw){
+  if(RETAILER_TRIAL)return false;
+  const clean=window.JibundenInterviewData?.clean(raw);
+  if(!clean)return false;
+  applianceDraft=clean;applianceDraftName=applianceName();return true;
+}
+function resetApplianceInterview(raw,id=null){
+  applianceLoadedId=Number.isSafeInteger(Number(id))&&Number(id)>0?String(id):null;
+  applianceDraft=window.JibundenInterviewData?.clean(raw)??null;
+  applianceDraftName=applianceName();
+  custData.applianceInterview=applianceDraft;
+  document.dispatchEvent(new Event('jibunden:interview-case'));
+}
+window.JibundenInterviewCase=Object.freeze({
+  current:()=>applianceLoadedId&&applianceDraftName===applianceName()?{id:applianceLoadedId}:null,
+  get:()=>readApplianceInterview(),
+  restore:(id,data)=>{
+    if(!applianceLoadedId||id!==applianceLoadedId||applianceDraftName!==applianceName())return false;
+    const clean=window.JibundenInterviewData?.clean(data)??null;
+    if(data!==null&&!clean)return false;
+    applianceDraft=clean;return true;
+  }
+});
 function saveFormToData(data) {
   data.cn = document.getElementById('cn').value;
   data.fmSelect = document.getElementById('fm').value;
@@ -4935,7 +4990,7 @@ function autoSaveToCurrent() {
   _autoSaveTimer = setTimeout(() => {
     try {
       saveFormToData(custData);
-      localStorage.setItem('jibunden_current', JSON.stringify(custData));
+      localStorage.setItem('jibunden_current', JSON.stringify({...custData,applianceInterview:applianceDraftName===applianceName()?custData.applianceInterview:null}));
     } catch(e) {}
   }, 300);
 }
@@ -4944,11 +4999,12 @@ function autoSaveImmediate() {
   if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
   try {
     saveFormToData(custData);
-    localStorage.setItem('jibunden_current', JSON.stringify(custData));
+    localStorage.setItem('jibunden_current', JSON.stringify({...custData,applianceInterview:applianceDraftName===applianceName()?custData.applianceInterview:null}));
   } catch(e) {}
 }
 
 function loadDataToForm(data, keepPrice = data.pkgSelect !== undefined || data.pkgSelectPv !== undefined || !!data.systemDesignSolarOnly) {
+  document.dispatchEvent?.(new Event('jibunden:context-changed'));
   resetQuotePriceLocks();
   data={...data,...tariffFieldsForRestore(data)};
   document.getElementById('grid-region').value=data.gridRegion;
@@ -4960,6 +5016,7 @@ function loadDataToForm(data, keepPrice = data.pkgSelect !== undefined || data.p
   dcSoManualEdited = !!data.dcSoManualEdited;
   _updateBcManualUI();
   document.getElementById('cn').value = data.cn || '';
+  resetApplianceInterview(data.applianceInterview,data.id);
   document.getElementById('fm').value = data.fmSelect || data.fm || '4人家族（夫婦＋子ども2人）';
   document.getElementById('fm-custom').value = data.fmCustom || '';
   document.getElementById('fm-custom').style.display = document.getElementById('fm').value === 'custom' ? '' : 'none';
@@ -8533,6 +8590,8 @@ function clearForm() {
     return;
   }
   if(!confirm('フォームをリセットしますか？')) return;
+  document.dispatchEvent?.(new Event('jibunden:context-changed'));
+  resetApplianceInterview(null);
   resetQuotePriceLocks();
   ['cn','ls'].forEach(id=>{ const d={'cn':'○○様○○システム','ls':'日中は共働きで外出多め・夜間使用が中心'}; document.getElementById(id).value=d[id]||''; });
   document.getElementById('fm').value='4人家族（夫婦＋子ども2人）';
@@ -8923,6 +8982,9 @@ function _remapHistoryId(oldId, newId) {
 function syncCustomerToSheet(entry) {
   if (RETAILER_TRIAL) return Promise.resolve(false);
   if (!GAS_SHEET_ENDPOINT || !entry) return Promise.resolve(false);
+  // Appliance schedules use the approved staff database only, not the shared proposal sheet.
+  // Do not stop synchronization of the original quote fields when hearing data is present.
+  const {applianceInterview: _privateInterview, ...sharedEntry} = entry;
   try {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       console.warn('[Sheet同期] オフラインのため送信をスキップ');
@@ -8938,7 +9000,7 @@ function syncCustomerToSheet(entry) {
       category: String(entry.proposalMode || (typeof proposalMode !== 'undefined' ? proposalMode : '') || ''),
       monthly_bill: _toNum(entry.mb),
       monthly_usage: _toNum(entry.mkwh),
-      json_data: JSON.stringify(entry),
+      json_data: JSON.stringify(sharedEntry),
       aiClosingComment: String(entry.aiClosingComment || ''),
       operation: '提案保存' // 使用者ログの「操作内容」
     };
@@ -9046,8 +9108,11 @@ function saveCustomer(paymentPlanOverride = null) {
         }
     }
 
+    const interview=readApplianceInterview();
+    delete base.applianceInterview;
     const entry = {
         ...base,
+        ...(interview?{applianceInterview:interview}:{}),
         id: overwriteId || _newUniqueId(merged),
         author: me, // 読み込んだデータの作成者ではなく、保存した本人を記録
         updatedAt: Date.now(),
@@ -9102,6 +9167,7 @@ function saveCustomer(paymentPlanOverride = null) {
         toast('履歴の保存に失敗しました（保存容量を確認してください）', 'error');
         return null;
     }
+    custData.applianceInterview=interview;
     autoSaveImmediate(); // 現在の入力内容（jibunden_current）も即時保存
     // スプレッドシートへ非同期Upsert（失敗しても操作は継続）
     Object.defineProperty(entry, '_sheetSync', { value: syncCustomerToSheet(entry), enumerable: false });
@@ -10347,6 +10413,8 @@ function setFormData(data) {
   const tariff=tariffFieldsForRestore(data);
   // An older record with missing fields must not inherit values from the previous customer.
   Object.assign(custData,data,tariff,{
+    id: data.id??null,
+    applianceInterview: window.JibundenInterviewData?.clean(data.applianceInterview)??null,
     pkgSelect: data.pkgSelect ?? data.systemDesignSolarAndBattery?.pkgSelect ?? '',
     pkgSelectPv: data.pkgSelectPv ?? '',
     pkgExtra: data.pkgExtra ?? data.systemDesignSolarAndBattery?.pkgExtra ?? 0,
@@ -10649,5 +10717,9 @@ window.addEventListener('storage', e => {
   }
 });
 </script>
+<script src="./prototypes/appliance-interview/interview-data.js"></script>
+<script src="./prototypes/appliance-interview/interview-tou.js"></script>
+<script src="./prototypes/appliance-interview/main-bridge.js"></script>
+<script src="./prototypes/appliance-interview/cloud.js"></script>
 </body>
 </html>
