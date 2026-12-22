@@ -25,7 +25,7 @@ html{scroll-padding-top:80px}
 <details id="csvMap" open><summary>CSVの列を確認・変更</summary><div class="csvCols"><label>日時（1列の場合）<select id="csvstamp"></select></label><label>日付（日時が別々）<select id="csvdate"></select></label><label>時刻（日時が別々）<select id="csvtime"></select></label><label>使用量（kWh）<select id="csvval"></select></label></div><p class="muted dense">「日時」が1列なら日付・時刻を別指定する必要はありません。</p></details></div>
 <p class="muted dense">一般的な縦持ち（日時・kWh）と横持ち（日付・30分×48枠）のCSVに対応。UTF-8／Shift_JIS、最大8 MB。期間の不足分を月・年へ水増ししません。</p></div></section>
 <section class="box csvBox"><div class="title"><span class="num">PV</span><h2>太陽光の容量・発電量</h2></div>
-<div id="mainDesign" hidden><h3>本体のシステム設計</h3><p id="mainDesignPv" class="dense"></p><p id="mainDesignPack" class="dense"></p><label>この画面の発電量に使う設計 <select id="mainDesignPick"></select></label><p id="mainDesignNote" class="muted dense">この画面では、選んだ設計の発電量で家電の使い方を比較します。「本体の比較に反映」では、太陽光のみ・創蓄それぞれの発電量で計算します。設計値を変える場合は本体を更新し、ヒアリングを開き直してください。</p></div>
+<div id="mainDesign" hidden><h3>本体のシステム設計</h3><p id="mainDesignPv" class="dense"></p><p id="mainDesignPack" class="dense"></p><label>この画面の発電量に使う設計 <select id="mainDesignPick"></select></label><label class="check"><input id="editTrialDesign" type="checkbox">この画面で設計を変えて試す（本編の元データは変更しません）</label><p id="mainDesignNote" class="muted dense">この画面では、選んだ設計の発電量で家電の使い方を比較します。「本体の比較に反映」では、太陽光のみ・創蓄それぞれの発電量で計算します。変更した値は「本体の比較に反映」を押すまで本体に反映されません。反映先は試算比較欄のみです。</p></div>
 <div class="csvCols"><label>太陽光パネル容量（kW）<input id="pvCap" type="number" min="0" max="100" step="any" value="7.02"></label>
 <label>1 kWあたりの年間発電量（kWh）<input id="pvYield" type="number" min="0" max="3000" step="any" value="1100"></label>
 <label>設計資料の年間発電量（kWh・任意）<input id="pvOverride" type="number" min="0" max="300000" step="any" placeholder="分かれば入力"></label></div>
@@ -234,7 +234,16 @@ function profileFor(k,annual,calendarYear=null){
  }else for(const [season,months] of Object.entries(annualMonths))denom+=sumPV(season)*30*months;
  return seasons[k].pv.map(v=>v*annual/denom);
 }
-let linkedDesign=null;
+let linkedDesign=null, editingDesign=null, comparisonKey=null, originalBatteryCapacity=null;
+function saveVisibleDesign(){
+ if(!linkedDesign || !comparisonKey || !$('editTrialDesign').checked)return;
+ editingDesign[comparisonKey]={...linkedDesign[comparisonKey],kw:$('pvCap').value===''?null:Number($('pvCap').value),annual:$('pvOverride').value===''?null:Number($('pvOverride').value)};
+}
+function readTrialDesign(){
+ saveVisibleDesign();const values=$('editTrialDesign').checked?editingDesign:linkedDesign;
+ if(!values || !['pv','pack'].every(key=>{const x=values[key];return x && Number.isFinite(x.kw)&&x.kw>0&&x.kw<=100&&Number.isFinite(x.annual)&&x.annual>0&&x.annual<=300000;}))return null;
+ return values;
+}
 function setMainDesign(cfg){
  const candidates={pv:{label:'太陽光のみ',kw:cfg.pvKw,annual:cfg.pvGeneration},
    pack:{label:'太陽光＋蓄電池',kw:cfg.packKw,annual:cfg.packGeneration}};
@@ -243,6 +252,8 @@ function setMainDesign(cfg){
  const select=$('mainDesignPick'),available=Object.keys(known);
  if(!available.length)return;
  linkedDesign=known;
+ editingDesign={};comparisonKey=null;
+ originalBatteryCapacity=positive(cfg.capacity,100)?cfg.capacity:null;
  $('mainDesign').hidden=false;
  $('pvManualHint').textContent='時間ごとの発電配分には季節別モデルを使用します。屋根の方位・影・天候は時間配分には個別反映しません。';
  const kw=n=>n.toLocaleString('ja-JP',{maximumFractionDigits:3});
@@ -255,23 +266,32 @@ function setMainDesign(cfg){
  }
  select.value=available.includes(cfg.preferredDesign)?cfg.preferredDesign:available[0];
  const apply=()=>{
-  const v=linkedDesign[select.value];
+  const editable=$('editTrialDesign').checked;
+  comparisonKey=select.value;
+  const v=(editable&&editingDesign[comparisonKey])||linkedDesign[comparisonKey];
   if(!v)return;
-  $('pvCap').value=v.kw;
-  $('pvOverride').value=v.annual;
-  $('pvYield').value=(v.annual/v.kw).toFixed(1);
-  for(const id of ['pvCap','pvYield','pvOverride'])$(''+id).readOnly=true;
+  $('pvCap').value=v.kw??'';
+  $('pvOverride').value=v.annual??'';
+  if(v.annual>0&&v.kw>0)$('pvYield').value=(v.annual/v.kw).toFixed(1);
+  $('pvCap').readOnly=!editable;
+  $('pvOverride').readOnly=!editable;
+  $('pvYield').readOnly=true;
+  $('batteryCap').readOnly=!editable&&originalBatteryCapacity!==null;
   render();
  };
- select.onchange=apply;
+ select.onchange=()=>{saveVisibleDesign();apply();};
+ $('editTrialDesign').onchange=()=>{
+  if(!$('editTrialDesign').checked){editingDesign={};if(originalBatteryCapacity!==null)$('batteryCap').value=originalBatteryCapacity;}
+  apply();
+ };
  apply();
 }
 function pvConfig(){
  const c=$('pvCap'),y=$('pvYield'),o=$('pvOverride');
  const invalid=!c.validity.valid||c.value===''||!o.validity.valid||(o.value===''&&(!y.validity.valid||y.value===''))||(Number(c.value)===0&&o.value!==''&&Number(o.value)>0);
- if(invalid){$('pvStatus').textContent='太陽光の容量と発電量の入力を確認してください。';return null;}
+ if(invalid||(linkedDesign&&$('editTrialDesign').checked&&(o.value===''||Number(o.value)<=0||Number(c.value)<=0))){$('pvStatus').textContent='太陽光の容量と発電量の入力を確認してください。';return null;}
  const annual=o.value===''?Number(c.value)*Number(y.value):Number(o.value);
- $('pvStatus').textContent='年間の予測発電量：'+fmt(annual)+' kWh（'+(linkedDesign?'本体のシステム設計：'+linkedDesign[$('mainDesignPick').value].label:o.value===''?'容量×1 kWあたりの発電量':'設計資料の入力値')+'）';
+ $('pvStatus').textContent='年間の予測発電量：'+fmt(annual)+' kWh（'+(linkedDesign?($('editTrialDesign').checked?'ヒアリングで変更した試算条件：':'本体のシステム設計：')+linkedDesign[$('mainDesignPick').value].label:o.value===''?'容量×1 kWあたりの発電量':'設計資料の入力値')+'）';
  return annual;
 }
 function usageStats(gen,demand,buy){

@@ -73,6 +73,8 @@
     const specs=[['太陽光のみ','pv',result.config.pvGeneration],['太陽光＋蓄電池','pack',result.config.packGeneration]];
     const labels = ['今の使い方','選んだ家電を昼へ'];
     const load=result.load;
+    const cfg=result.config, original=result.baseConfig;
+    const changed=['pvKw','pvGeneration','packKw','packGeneration','capacity'].some(k=>cfg[k]!==original[k]);
     let ratePlan=null;
     try { if (!result.sample && (result.billCount===0 || result.billCount===12)) ratePlan=readPlan(load); } catch {}
     const tb=document.createElement('tbody');
@@ -89,6 +91,10 @@
     }
     const title=document.createElement('p');
     title.textContent=(result.sample?'架空サンプル':result.billCount===12?'電気明細12か月＋家電ヒアリング':result.billCount>0?'電気明細 '+result.billCount+'/12か月＋家電ヒアリング（年間は概算）':'家電ヒアリング・季節別概算')+'｜年間使用量 '+nf.format(load)+' kWh。発電量：太陽光のみ '+nf.format(result.config.pvGeneration)+' kWh、創蓄 '+nf.format(result.config.packGeneration)+' kWh。';
+    const design=document.createElement('p');
+    const fmtKw=new Intl.NumberFormat('ja-JP',{maximumFractionDigits:3});
+    design.className='interview-main-note';
+    design.textContent=(changed?'ヒアリングで変更した試算条件（元の設計は変更していません）':'本体の設計条件')+'：太陽光のみ '+fmtKw.format(cfg.pvKw)+' kW、太陽光＋蓄電池 '+fmtKw.format(cfg.packKw)+' kW。';
     const table=document.createElement('table');
     const head=table.createTHead().insertRow();
     for(const name of ['条件','自家消費 kWh/年','自家消費率','家の電気を賄う割合','買電 kWh/年','買電額の削減/年']) {
@@ -99,12 +105,12 @@
     const note=document.createElement('p');note.className='interview-main-note';
     note.textContent=(ratePlan?'円表示は本体の料金設定による概算。時間帯別の料金精算・売電収入は含めません。':result.billCount>0&&result.billCount<12?'未登録月を含むため年間は概算です。円表示は行いません。':'円表示は架空例では出しません。実データでも、本体の年間使用量とヒアリングの年間使用量が月平均1 kWh以内で一致し、料金条件があるときのみ表示します。')
       +' 蓄電池：実効 '+nf.format(result.config.capacity)+' kWh、'+nf.format(result.battery.power)+' kW、往復効率 '+nf.format(result.battery.eff*100)+'%、放電開始 '+nf.format(result.battery.from)+'時。';
-    output.replaceChildren(title,scroll,note);
+    output.replaceChildren(title,design,scroll,note);
   }
   function recheck() {
     queued=false;
     if (!accepted) return;
-    if (scope!==customerScope() || !equal(accepted.config,mainConfig()) || billContext?.stamp!==mainBill().stamp) { clear('システム設計または月別の電気明細が変わりました。ヒアリングを開き直して再反映してください。');return;}
+    if (scope!==customerScope() || !equal(accepted.baseConfig,mainConfig()) || billContext?.stamp!==mainBill().stamp) { clear('システム設計または月別の電気明細が変わりました。ヒアリングを開き直して再反映してください。');return;}
     rows(accepted);
   }
   const onInput=()=>{if(!queued&&accepted){queued=true;setTimeout(recheck,0);}};
@@ -116,7 +122,7 @@
   link.addEventListener('click',event=>{
     if (!window.crypto?.randomUUID) {link.href=page.href;return;}
     const cfg=mainConfig();
-    const canCompare=cfg.pvGeneration>0 && cfg.packGeneration>0 && cfg.capacity>0;
+    const canCompare=cfg.pvGeneration>0 && cfg.packGeneration>0 && cfg.pvKw>0 && cfg.packKw>0 && cfg.capacity>0;
     const params=new URL(page); const token=crypto.randomUUID(); params.hash='trial='+token;
     link.href=params.href; panel.hidden=false;
     const n=++epoch; channel?.close(); channel=new BroadcastChannel('jibunden-interview-v1:'+token); context=cfg; scope=customerScope(); billContext=mainBill();
@@ -134,14 +140,17 @@
       if (p?.kind!=='result') return;
       if (!canCompare) {channel.postMessage({kind:'rejected'});return;}
       if (scope!==customerScope() || !equal(context,mainConfig()) || !equal(context,p.config) || billContext.stamp!==mainBill().stamp) {state.textContent='システム設計または月別の電気明細が変わりました。ヒアリングを開き直してください。';channel.postMessage({kind:'rejected'});return;}
-      const battery=p.battery;
+      const battery=p.battery, design=p.design;
+      if(!design || !['packGeneration','pvGeneration','packKw','pvKw','capacity'].every(k=>
+        number(design[k],k.endsWith('Generation')?300000:100) && design[k]>0)) {channel.postMessage({kind:'rejected'});return;}
+      const comparison={...context,...Object.fromEntries(['packGeneration','pvGeneration','packKw','pvKw','capacity'].map(k=>[k,design[k]]))};
       if (!number(p.load,60000)||p.load<=0||typeof p.sample!=='boolean'||(billContext.count>0 && p.sample)||
           (billContext.total!==null && Math.abs(billContext.total-p.load)>1e-6)||!battery||!number(battery.power,30)||battery.power<=0||
           !number(battery.eff,1)||battery.eff<=0||![16,17,18,19,20,21].includes(battery.from)||
           !Array.isArray(p.pv)||!Array.isArray(p.pack)||p.pv.length!==2||p.pack.length!==2||
-          !p.pv.every(x=>validParts(x,context.pvGeneration,p.load)&&x.discharge===0)||
-          !p.pack.every(x=>validParts(x,context.packGeneration,p.load))) {channel.postMessage({kind:'rejected'});return;}
-      accepted={config:context,load:p.load,sample:p.sample,billCount:billContext.count,battery,pv:p.pv,pack:p.pack};
+          !p.pv.every(x=>validParts(x,comparison.pvGeneration,p.load)&&x.discharge===0)||
+          !p.pack.every(x=>validParts(x,comparison.packGeneration,p.load))) {channel.postMessage({kind:'rejected'});return;}
+      accepted={config:comparison,baseConfig:context,load:p.load,sample:p.sample,billCount:billContext.count,battery,pv:p.pv,pack:p.pack};
       rows(accepted); erase.hidden=false;
       state.textContent='本体のヒアリング比較に反映しました。見積・帳票には保存されません。';
       channel.postMessage({kind:'accepted'});

@@ -33,9 +33,12 @@
     if (!cfg || send.disabled) return;
     if (el('csvMode').value!=='interview') {status.textContent='今回の本体連携は家電ヒアリングのみです。30分値CSVはこの画面で確認してください。';return;}
     const b=batteryConfig();
-    if (b.error||!b.b||b.b.cap!==cfg.capacity) {status.textContent='本体の比較に送るには「蓄電池ありも比較する」を選び、出力と効率を確認してください。';return;}
+    if (b.error||!b.b||b.b.cap<=0||(!el('editTrialDesign').checked&&b.b.cap!==cfg.capacity)) {status.textContent='本体の比較に送るには「蓄電池ありも比較する」を選び、出力と効率を確認してください。';return;}
     const inputs=Object.fromEntries(Object.keys(seasons).map(k=>[k,{...monthly[k],...collectSlots(k)}]));
-    const only=yearly(inputs,null,cfg.pvGeneration),pack=yearly(inputs,b.b,cfg.packGeneration);
+    const selected=readTrialDesign();
+    if(!selected) {status.textContent='変更した設計の太陽光容量・年間発電量を確認してください。';return;}
+    const design={pvKw:selected.pv.kw,pvGeneration:selected.pv.annual,packKw:selected.pack.kw,packGeneration:selected.pack.annual,capacity:b.b.cap};
+    const only=yearly(inputs,null,design.pvGeneration),pack=yearly(inputs,b.b,design.packGeneration);
     if (!only.ready||!pack.ready||only.without<=0) {status.textContent='夏・冬・春秋の使用量と家電入力をそろえてください。不足は補わず、反映しません。';return;}
     const clean=(load,g,home,withBat)=>{
       const direct=Math.max(0,Math.min(load,g,load-home));
@@ -44,9 +47,14 @@
     const load=only.without;
     status.textContent='本体へ送っています。';
     clearTimeout(ack);ack=setTimeout(()=>{if(status.textContent==='本体へ送っています。')status.textContent='本体のタブが開いているか確認してください。';},2200);
-    channel.postMessage({kind:'result',config:cfg,load,sample:showSampleBadge,battery:{power:b.b.power,eff:b.b.eff,from:b.b.from},
-      pv:[clean(load,cfg.pvGeneration,only.before,only.before),clean(load,cfg.pvGeneration,only.after,only.after)],
-      pack:[clean(load,cfg.packGeneration,pack.before,pack.storage),clean(load,cfg.packGeneration,pack.after,pack.both)]});
+    channel.postMessage({kind:'result',config:cfg,design,load,sample:showSampleBadge,battery:{power:b.b.power,eff:b.b.eff,from:b.b.from},
+      pv:[clean(load,design.pvGeneration,only.before,only.before),clean(load,design.pvGeneration,only.after,only.after)],
+      pack:[clean(load,design.packGeneration,pack.before,pack.storage),clean(load,design.packGeneration,pack.after,pack.both)]});
   });
+  const markEdited=()=>{
+    if(status.textContent.startsWith('本体の比較に反映しました。'))status.textContent='変更した内容はまだ本体に反映されていません。必要ならもう一度「本体の比較に反映」を押してください。';
+  };
+  document.addEventListener('input',markEdited);
+  document.addEventListener('change',markEdited);
   channel.postMessage({kind:'hello'});
 })();
