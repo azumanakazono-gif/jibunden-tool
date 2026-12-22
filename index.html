@@ -5000,7 +5000,7 @@ function saveFormToData(data) {
 // 自動保存: 両モードの全データをLocalStorageに一括保存
 let _autoSaveTimer = null;
 function autoSaveToCurrent() {
-  if (RETAILER_TRIAL) return;
+  if (RETAILER_TRIAL || _privateProposalIndexMode) return;
   if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
   _autoSaveTimer = setTimeout(() => {
     try {
@@ -5010,7 +5010,7 @@ function autoSaveToCurrent() {
   }, 300);
 }
 function autoSaveImmediate() {
-  if (RETAILER_TRIAL) return;
+  if (RETAILER_TRIAL || _privateProposalIndexMode) return;
   if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
   try {
     saveFormToData(custData);
@@ -8571,6 +8571,7 @@ function renderMiniChart() {
 // ── フォーム初期値（「フォームをリセット」時の復元先）──
 const FORM_DEFAULT_KEY = 'jibunden_form_default';
 function _getFormDefault() {
+  if (_privateProposalIndexMode) return null;
   try { const s = localStorage.getItem(FORM_DEFAULT_KEY); return s ? JSON.parse(s) : null; } catch(e) { return null; }
 }
 function _updateFormDefaultBtn() {
@@ -8578,7 +8579,7 @@ function _updateFormDefaultBtn() {
   if (el) el.style.display = _getFormDefault() ? '' : 'none';
 }
 function saveFormAsDefault() {
-  if (RETAILER_TRIAL) return;
+  if (RETAILER_TRIAL || _privateProposalIndexMode) return;
   if (!confirm('現在の入力内容・設定を初期値として保存しますか？\n（以後「フォームをリセット」でこの内容に戻ります）')) return;
   const d = {};
   saveFormToData(d);
@@ -8593,6 +8594,15 @@ function clearFormDefault() {
 }
 
 function clearForm() {
+  if (_privateProposalIndexMode) {
+    if(!confirm('未保存の入力をクリアして、新しい提案を開きますか？'))return;
+    _privateOpenGeneration++;
+    _privateLoadedProposal=null;_privateCreationPending=null;
+    if(activeTab!=='customer')switchTab('customer');
+    custData=_blankProtectedProposal();
+    setFormData(custData);
+    return;
+  }
   const _def = _getFormDefault();
   if (_def) {
     if (!confirm('フォームを保存した初期値にリセットしますか？')) return;
@@ -10591,7 +10601,7 @@ function scrollToTopHandler(e) {
 window.addEventListener('DOMContentLoaded', () => {
     // 自動保存データがあれば復元
     try {
-      const saved = RETAILER_TRIAL ? null : localStorage.getItem('jibunden_current');
+      const saved = RETAILER_TRIAL || _privateProposalIndexMode ? null : localStorage.getItem('jibunden_current');
       if (saved) { Object.assign(custData, JSON.parse(saved)); }
     } catch(e) {}
     setLoanMethod('zansai');
