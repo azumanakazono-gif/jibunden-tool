@@ -48,22 +48,29 @@ test('private master is isolated, preserves 50 hearing grants, and allows only i
   await db.exec('SET ROLE jibunden_hearing_runtime');
   const handler=makeCustomerMasterHandler({env,pool:async()=>db});
   const call=opts=>requestWith(handler,opts);
+  const scoped=await call({sub:editor});
+  const scope=scoped.headers['X-Customer-Write-Context'];
+  assert.match(scope,/^[a-zA-Z0-9_-]{43}$/);
+  const put=(body,overrides={})=>call({sub:editor,method:'PUT',body,headers:{'x-customer-write-context':scope},...overrides});
   assert.equal((await call()).status,401);
   assert.equal((await call({sub:editor,headers:{'sec-fetch-site':'cross-site'}})).status,403);
   for(const sub of [admin,owner,otherUser,suspended,'2000001','1000088']){
    for(const view of ['private','recipient-slide'])assert.equal((await call({sub,view})).status,404);
-   assert.equal((await call({sub,method:'PUT',body:fixture})).status,404);
+   assert.equal((await call({sub,method:'PUT',body:fixture})).status,403);
   }
-  assert.equal((await call({sub:viewer,method:'PUT',body:fixture})).status,404);
+  assert.equal((await call({sub:viewer,method:'PUT',body:fixture})).status,403);
+  assert.equal((await put(fixture,{sub:otherUser})).status,403);
+  assert.equal((await put(fixture,{id:other})).status,403);
   assert.deepEqual((await call({sub:editor})).data,{ok:true,recipientName:null,address:null,revision:0,canWrite:true});
-  assert.equal((await call({sub:editor,method:'PUT',body:{...fixture,notes:'should not save'}})).status,400);
-  assert.equal((await call({sub:editor,method:'PUT',body:{...fixture,recipientName:'架空町1'}})).status,400);
-  assert.deepEqual((await call({sub:editor,method:'PUT',body:fixture})).data,{ok:true,revision:1});
-  assert.equal((await call({sub:editor,method:'PUT',body:fixture})).status,409);
+  assert.equal((await put({...fixture,notes:'should not save'})).status,400);
+  assert.equal((await put({...fixture,recipientName:'架空町1'})).status,400);
+  assert.deepEqual((await put(fixture)).data,{ok:true,revision:1});
+  assert.equal((await put(fixture)).status,409);
   const read=await call({sub:viewer});
   assert.deepEqual(read.data,{ok:true,recipientName:fixture.recipientName,address:fixture.address,revision:1,canWrite:false});
   assert.match(read.headers['Cache-Control'],/no-store/);
   assert.deepEqual((await call({sub:viewer,view:'recipient-slide'})).data,{ok:true,recipientName:fixture.recipientName});
+  assert.equal((await call({sub:editor,view:'recipient-slide'})).headers['X-Customer-Write-Context'],undefined);
   assert.equal((await call({sub:viewer,id:other,view:'recipient-slide'})).status,404);
   assert.deepEqual((await call({sub:otherUser,id:other,view:'recipient-slide'})).data,{ok:true,recipientName:null});
   for(const query of ['SELECT * FROM jibunden_customer.master','SELECT * FROM jibunden_customer.access_grants',
