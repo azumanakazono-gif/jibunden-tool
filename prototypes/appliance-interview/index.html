@@ -25,7 +25,7 @@ html{scroll-padding-top:80px}
 <details id="csvMap" open><summary>CSVの列を確認・変更</summary><div class="csvCols"><label>日時（1列の場合）<select id="csvstamp"></select></label><label>日付（日時が別々）<select id="csvdate"></select></label><label>時刻（日時が別々）<select id="csvtime"></select></label><label>使用量（kWh）<select id="csvval"></select></label></div><p class="muted dense">「日時」が1列なら日付・時刻を別指定する必要はありません。</p></details></div>
 <p class="muted dense">一般的な縦持ち（日時・kWh）と横持ち（日付・30分×48枠）のCSVに対応。UTF-8／Shift_JIS、最大8 MB。期間の不足分を月・年へ水増ししません。</p></div></section>
 <section class="box csvBox"><div class="title"><span class="num">PV</span><h2>太陽光の容量・発電量</h2></div>
-<div id="mainDesign" hidden><h3>本体のシステム設計</h3><p id="mainDesignPv" class="dense"></p><p id="mainDesignPack" class="dense"></p><label>この画面の発電量に使う設計 <select id="mainDesignPick"></select></label><label class="check"><input id="editTrialDesign" type="checkbox">この画面で設計を変えて試す（本編の元データは変更しません）</label><p id="mainDesignNote" class="muted dense">この画面では、選んだ設計の発電量で家電の使い方を比較します。「本体の比較に反映」では、太陽光のみ・創蓄それぞれの発電量で計算します。変更した値は「本体の比較に反映」を押すまで本体に反映されません。反映先は試算比較欄のみです。</p></div>
+<div id="mainDesign" hidden><h3>本体のシステム設計</h3><p id="mainDesignPv" class="dense"></p><p id="mainDesignPack" class="dense"></p><label>この画面の発電量に使う設計 <select id="mainDesignPick"></select></label><label class="check"><input id="editTrialDesign" type="checkbox">この画面で設計を変えて試す（本編の元データは変更しません）</label><p id="mainDesignNote" class="muted dense">この画面では、選んだ設計の発電量で家電の使い方を比較します。「本体の比較に反映」では、太陽光のみ・創蓄それぞれの発電量で計算します。変更した値は「本体の比較に反映」を押すまで本体に反映されません。本体の比較、料金欄、生活スタイル・備考に試算結果を表示します。既存の入力値は上書きしません。</p></div>
 <div class="csvCols"><label>太陽光パネル容量（kW）<input id="pvCap" type="number" min="0" max="100" step="any" value="7.02"></label>
 <label>1 kWあたりの年間発電量（kWh）<input id="pvYield" type="number" min="0" max="3000" step="any" value="1100"></label>
 <label>設計資料の年間発電量（kWh・任意）<input id="pvOverride" type="number" min="0" max="300000" step="any" placeholder="分かれば入力"></label></div>
@@ -213,7 +213,7 @@ function collectSlots(season,paint=false){
    if(['hours','freq'].some(k=>!f(k).validity.valid)){invalid=true;continue;}
    if(h===''||!dur||!freq){incomplete++;continue;}
    applianceHours+=freq*dur;
-   rows.push({hour:Number(h),duration:dur,freq,move:move.checked,energy:slotEnergy(u,v,dur,count)});
+   rows.push({device:id,hour:Number(h),duration:dur,freq,move:move.checked,energy:slotEnergy(u,v,dur,count)});
   }
   if(applianceHours>168)invalid=true;
  }

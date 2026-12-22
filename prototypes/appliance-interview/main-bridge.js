@@ -19,6 +19,26 @@
     return box;
   }
   const beforeResult=addTariffOutput('before-plan-card'),afterResult=addTariffOutput('post-plan-breakdown');
+  const notes=byId('ls');
+  const lifestyleResult=notes?document.createElement('p'):null;
+  if (lifestyleResult){
+    lifestyleResult.hidden=true;
+    lifestyleResult.className='interview-main-note';
+    lifestyleResult.setAttribute('role','status');
+    notes.insertAdjacentElement('afterend',lifestyleResult);
+  }
+  const applianceLabels={ac:'エアコン',water:'エコキュート',dry:'洗濯乾燥機',dish:'食器洗い乾燥機',ev:'EV充電',other:'その他の家電'};
+  const timeLabels=['朝','昼','夕方','夜・深夜'];
+  function cleanLifestyle(summary) {
+    if(!Array.isArray(summary)||summary.length>6)return [];
+    const clean=[],seen=new Set();
+    for(const row of summary){
+      if(!Array.isArray(row)||row.length!==3||typeof row[0]!=='string'||!Object.hasOwn(applianceLabels,row[0])||seen.has(row[0])||
+        !Number.isInteger(row[1])||row[1]<1||row[1]>15||typeof row[2]!=='boolean')return [];
+      seen.add(row[0]);clean.push(row);
+    }
+    return clean;
+  }
   const page = new URL(link.getAttribute('href'), location.href);
   const nf = new Intl.NumberFormat('ja-JP', {maximumFractionDigits:1});
   const val = id => Number(byId(id)?.value || 0);
@@ -81,7 +101,7 @@
   }
   function clear(message) {
     accepted=null; output.replaceChildren(); erase.hidden=true;
-    for(const box of [beforeResult,afterResult])if(box){box.hidden=true;box.replaceChildren();}
+    for(const box of [beforeResult,afterResult,lifestyleResult])if(box){box.hidden=true;box.replaceChildren();}
     state.textContent=message;
   }
   function rows(result) {
@@ -126,6 +146,13 @@
     output.replaceChildren(title,design,scroll,note);
     const amount=n=>nf.format(n)+' kWh/年';
     const money=n=>nf.format(Math.round(n))+' 円/年';
+    if(lifestyleResult){lifestyleResult.hidden=true;lifestyleResult.replaceChildren();}
+    if(lifestyleResult&&result.lifestyle.length){
+      lifestyleResult.hidden=false;
+      const uses=result.lifestyle.map(([id,mask])=>applianceLabels[id]+'（'+timeLabels.filter((_,i)=>mask&(1<<i)).join('・')+'）');
+      const moved=result.lifestyle.filter(([, ,move])=>move).map(([id])=>applianceLabels[id]);
+      lifestyleResult.textContent=(result.sample?'架空サンプル｜':'')+'家電ヒアリングの要約：'+uses.join('、')+'。'+(moved.length?'昼12時へ移す候補：'+moved.join('、')+'。':'昼へ移す家電の指定なし。')+' 時間帯は使い始めの目安です。';
+    }
     if(beforeResult){
       beforeResult.hidden=false;
       beforeResult.textContent='ヒアリング反映（試算）｜導入前の年間使用量：'+amount(load)
@@ -184,7 +211,7 @@
           !Array.isArray(p.pv)||!Array.isArray(p.pack)||p.pv.length!==2||p.pack.length!==2||
           !p.pv.every(x=>validParts(x,comparison.pvGeneration,p.load)&&x.discharge===0)||
           !p.pack.every(x=>validParts(x,comparison.packGeneration,p.load))) {channel.postMessage({kind:'rejected'});return;}
-      accepted={config:comparison,baseConfig:context,load:p.load,sample:p.sample,billCount:billContext.count,battery,pv:p.pv,pack:p.pack};
+      accepted={config:comparison,baseConfig:context,load:p.load,sample:p.sample,billCount:billContext.count,lifestyle:cleanLifestyle(p.lifestyle),battery,pv:p.pv,pack:p.pack};
       rows(accepted); erase.hidden=false;
       state.textContent='本体のヒアリング比較に反映しました。見積・帳票には保存されません。';
       channel.postMessage({kind:'accepted'});

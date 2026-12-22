@@ -7,6 +7,16 @@
   const box=el('trialBridge'), send=el('trialSend'), status=el('trialStatus');
   const channel=new BroadcastChannel('jibunden-interview-v1:'+match[1]);
   let cfg=null, ack=null;
+  function summarizeLifestyle(inputs){
+    const stats=new Map();
+    for(const entry of Object.values(inputs))for(const slot of entry.rows){
+      if(!Object.hasOwn(presets,slot.device))continue;
+      const band=slot.hour>=6&&slot.hour<10?0:slot.hour>=10&&slot.hour<17?1:slot.hour>=17&&slot.hour<21?2:3;
+      const [mask,move]=stats.get(slot.device)||[0,false];
+      stats.set(slot.device,[mask|(1<<band),move||slot.move]);
+    }
+    return [...stats].map(([id,[mask,move]])=>[id,mask,move]);
+  }
   const out=(direct,discharge)=>({direct:Math.max(0,direct),discharge:Math.max(0,discharge)});
   box.hidden=false;
   channel.onmessage=e=>{
@@ -47,7 +57,7 @@
     const load=only.without;
     status.textContent='本体へ送っています。';
     clearTimeout(ack);ack=setTimeout(()=>{if(status.textContent==='本体へ送っています。')status.textContent='本体のタブが開いているか確認してください。';},2200);
-    channel.postMessage({kind:'result',config:cfg,design,load,sample:showSampleBadge,battery:{power:b.b.power,eff:b.b.eff,from:b.b.from},
+    channel.postMessage({kind:'result',config:cfg,design,load,lifestyle:summarizeLifestyle(inputs),sample:showSampleBadge,battery:{power:b.b.power,eff:b.b.eff,from:b.b.from},
       pv:[clean(load,design.pvGeneration,only.before,only.before),clean(load,design.pvGeneration,only.after,only.after)],
       pack:[clean(load,design.packGeneration,pack.before,pack.storage),clean(load,design.packGeneration,pack.after,pack.both)]});
   });
