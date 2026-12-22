@@ -24,3 +24,19 @@ test('unknown plans and non-numeric values are dropped and mismatched IDs fail c
  assert.deepEqual(projectCalculationRecord(malicious,'2'),{tariffCards:{version:1,before:{ratios:{ngt:0}}},monthly:[{}],id:2,cn:'提案 2'});
  assert.equal(projectPaymentPlan({version:2}),undefined);
 });
+
+test('old PV-only and zero post-FIT price survive numeric restore without personal text',()=>{
+ const row=projectCalculationRecord({id:123,proposalMode:'pv_only',saleMode:'post_fit',salePrice:0,fitCapacity:'over10',
+  utilityCompany:'九州電力',ck:'267',systemDesignSolarOnly:{ck:'267',sk:'7.272',ag:'8040.76'},
+  beforeRatios:{'bdn-day':'35','bdn-ngt':'20'},tariffCards:{version:1,after:{plan:'kyushu_denka_night',ratios:{day:.4,ngt:.6,label:'月次実績'}}},
+  customerName:'架空の秘密',address:'架空の場所'},'123');
+ assert.equal(row.salePrice,0);
+ assert.equal(row.saleMode,'post_fit');
+ assert.equal(row.proposalMode,'pv_only');
+ assert.equal(row.fitCapacity,'over10');
+ assert.equal(row.systemDesignSolarOnly.ck,267);
+ assert.equal(row.beforeRatios['bdn-day'],35);
+ assert.equal(row.tariffCards.after.ratios.label,'月次実績');
+ assert.doesNotMatch(JSON.stringify(row),/架空/);
+ assert.deepEqual(projectCalculationRecord(row,'123'),row);
+});
