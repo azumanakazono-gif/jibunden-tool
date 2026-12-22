@@ -56,6 +56,17 @@ AS $$
  )
  SELECT EXISTS(SELECT 1 FROM authorized),(SELECT written.revision FROM written)
 $$;
+CREATE OR REPLACE FUNCTION jibunden_customer.profile_access(p_id bigint,p_sub varchar)
+RETURNS TABLE(can_view boolean,can_write boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp
+AS $profile$
+ SELECT (g.proposal_id IS NOT NULL),coalesce(g.can_write,false)
+ FROM public.staff_registry s
+ LEFT JOIN jibunden_customer.access_grants g ON g.google_sub=s.google_sub AND g.proposal_id=p_id
+ WHERE s.google_sub=p_sub AND s.status='approved'
+$profile$;
+REVOKE ALL ON FUNCTION jibunden_customer.profile_access(bigint,varchar) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION jibunden_customer.profile_access(bigint,varchar) TO jibunden_hearing_runtime;
 REVOKE ALL ON FUNCTION jibunden_customer.read_customer(bigint,varchar,text),
                        jibunden_customer.write_customer(bigint,varchar,int,text,text) FROM PUBLIC;
 GRANT USAGE ON SCHEMA jibunden_customer TO jibunden_hearing_runtime;
