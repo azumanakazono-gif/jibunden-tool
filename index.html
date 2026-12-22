@@ -8985,12 +8985,54 @@ function _remapHistoryId(oldId, newId) {
   renderSidebarHistory();
 }
 
-function syncCustomerToSheet(entry) {
+const _hearingRegistrationInFlight=new Map();
+let _latestProposalSave=0;
+async function _registerNewHearingProposal(entry,payload) {
+  const id=String(entry.id);
+  const pending=entry._hearingRegistrationPending===true;
+  const history=getHistory();
+  const mark=history.find(e=>String(e.id)===id);
+  if(!mark)return {handled:true,ok:false};
+  mark._hearingRegistrationPending=true;
+  try{saveHistory(history);}catch{return {handled:true,ok:false};}
+  if(!_hearingRegistrationInFlight.has(id)){
+    const task=fetch('/api/interview-register-proposal',{
+      method:'POST',credentials:'same-origin',cache:'no-store',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+    }).then(async res=>{
+      const data=await res.json().catch(()=>null);
+      if(!pending&&((res.status===404&&data?.fallback==='disabled')||
+                    (res.status===401&&data?.fallback==='not_signed_in'))){
+        const h=getHistory();
+        const row=h.find(e=>String(e.id)===id);
+        if(row){delete row._hearingRegistrationPending;saveHistory(h);}
+        return {handled:false};
+      }
+      if(res.ok&&data?.ok===true&&/^7[0-9]{15}$/.test(String(data.id))){
+        const h=getHistory();
+        const row=h.find(e=>String(e.id)===id);
+        if(row){
+          row.id=Number(data.id);
+          delete row._hearingRegistrationPending;
+          saveHistory(h);
+        }
+        entry.id=Number(data.id);
+        delete entry._hearingRegistrationPending;
+        renderSidebarHistory();renderHistoryFull();
+        return {handled:true,ok:true,id:String(data.id)};
+      }
+      return {handled:true,ok:false};
+    }).catch(()=>({handled:true,ok:false})).finally(()=>_hearingRegistrationInFlight.delete(id));
+    _hearingRegistrationInFlight.set(id,task);
+  }
+  return _hearingRegistrationInFlight.get(id);
+}
+function syncCustomerToSheet(entry,registration=null) {
   if (RETAILER_TRIAL) return Promise.resolve(false);
   if (!GAS_SHEET_ENDPOINT || !entry) return Promise.resolve(false);
   // Appliance schedules use the approved staff database only, not the shared proposal sheet.
   // Do not stop synchronization of the original quote fields when hearing data is present.
-  const {applianceInterview: _privateInterview, ...sharedEntry} = entry;
+  const {applianceInterview: _privateInterview, _hearingRegistrationPending: _privatePending, ...sharedEntry} = entry;
   try {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       console.warn('[Sheet同期] オフラインのため送信をスキップ');
@@ -9012,7 +9054,7 @@ function syncCustomerToSheet(entry) {
     };
     const body = JSON.stringify(payload);
     // text/plain でプリフライト（OPTIONS）を回避し、GASの302リダイレクトにも追従
-    return fetch(GAS_SHEET_ENDPOINT, {
+    const legacySend=()=>fetch(GAS_SHEET_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: body,
@@ -9033,6 +9075,16 @@ function syncCustomerToSheet(entry) {
         return ok;
       })
       .catch(err => { console.warn('[Sheet同期] 送信失敗（ローカル保存は完了済み）:', err); return false; });
+    if(!registration||location.protocol!=='https:'||window.JIBUNDEN_GAS_URL)return legacySend();
+    return _registerNewHearingProposal(entry,payload).then(result=>{
+      if(!result.handled)return legacySend();
+      if(result.ok&&registration.generation===_latestProposalSave&&
+          applianceLoadedId===registration.previousId&&applianceName()===registration.name){
+        resetApplianceInterview(readApplianceInterview(),result.id);
+      }
+      if(!result.ok)toast('端末に保存済みです。社内DB連携を確認できませんでした。同じ提案を開いて再度保存してください。','warning');
+      return result.ok;
+    });
   } catch (e) {
     console.warn('[Sheet同期] 送信準備エラー:', e);
     return Promise.resolve(false);
@@ -9176,7 +9228,14 @@ function saveCustomer(paymentPlanOverride = null) {
     custData.applianceInterview=interview;
     autoSaveImmediate(); // 現在の入力内容（jibunden_current）も即時保存
     // スプレッドシートへ非同期Upsert（失敗しても操作は継続）
-    Object.defineProperty(entry, '_sheetSync', { value: syncCustomerToSheet(entry), enumerable: false });
+    const generation=++_latestProposalSave;
+    const samePending=overwriteId&&existing?._hearingRegistrationPending===true;
+    if(samePending){
+      entry._hearingRegistrationPending=true;
+      try{saveHistory(h);}catch{}
+    }
+    const registration=!overwriteId||samePending?{generation,previousId:applianceLoadedId,name:applianceName()}:null;
+    Object.defineProperty(entry, '_sheetSync', { value: syncCustomerToSheet(entry,registration), enumerable: false });
 
     // 左サイドバー「最近の履歴」と履歴一覧を即時再描画
     renderSidebarHistory();
