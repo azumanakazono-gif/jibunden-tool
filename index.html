@@ -4882,7 +4882,7 @@ function restoreTariffRatios(data) {
   updateRatioStyleStatus();
 }
 // Interview drafts are scoped to the currently loaded proposal, never a global template.
-let applianceDraft=null,applianceDraftName='';
+let applianceDraft=null,applianceDraftName='',applianceLoadedId=null;
 function applianceName(){return String(document.getElementById('cn')?.value||'').trim();}
 function readApplianceInterview(){return applianceDraftName===applianceName()?applianceDraft:null;}
 function stageApplianceInterview(raw){
@@ -4891,11 +4891,23 @@ function stageApplianceInterview(raw){
   if(!clean)return false;
   applianceDraft=clean;applianceDraftName=applianceName();return true;
 }
-function resetApplianceInterview(raw){
+function resetApplianceInterview(raw,id=null){
+  applianceLoadedId=Number.isSafeInteger(Number(id))&&Number(id)>0?String(id):null;
   applianceDraft=window.JibundenInterviewData?.clean(raw)??null;
   applianceDraftName=applianceName();
   custData.applianceInterview=applianceDraft;
+  document.dispatchEvent(new Event('jibunden:interview-case'));
 }
+window.JibundenInterviewCase=Object.freeze({
+  current:()=>applianceLoadedId&&applianceDraftName===applianceName()?{id:applianceLoadedId}:null,
+  get:()=>readApplianceInterview(),
+  restore:(id,data)=>{
+    if(!applianceLoadedId||id!==applianceLoadedId||applianceDraftName!==applianceName())return false;
+    const clean=window.JibundenInterviewData?.clean(data)??null;
+    if(data!==null&&!clean)return false;
+    applianceDraft=clean;return true;
+  }
+});
 function saveFormToData(data) {
   data.cn = document.getElementById('cn').value;
   data.fmSelect = document.getElementById('fm').value;
@@ -4987,7 +4999,7 @@ function loadDataToForm(data, keepPrice = data.pkgSelect !== undefined || data.p
   dcSoManualEdited = !!data.dcSoManualEdited;
   _updateBcManualUI();
   document.getElementById('cn').value = data.cn || '';
-  resetApplianceInterview(data.applianceInterview);
+  resetApplianceInterview(data.applianceInterview,data.id);
   document.getElementById('fm').value = data.fmSelect || data.fm || '4人家族（夫婦＋子ども2人）';
   document.getElementById('fm-custom').value = data.fmCustom || '';
   document.getElementById('fm-custom').style.display = document.getElementById('fm').value === 'custom' ? '' : 'none';
@@ -10348,6 +10360,7 @@ function setFormData(data) {
   const tariff=tariffFieldsForRestore(data);
   // An older record with missing fields must not inherit values from the previous customer.
   Object.assign(custData,data,tariff,{
+    id: data.id??null,
     applianceInterview: window.JibundenInterviewData?.clean(data.applianceInterview)??null,
     pkgSelect: data.pkgSelect ?? data.systemDesignSolarAndBattery?.pkgSelect ?? '',
     pkgSelectPv: data.pkgSelectPv ?? '',
@@ -10654,5 +10667,6 @@ window.addEventListener('storage', e => {
 <script src="./prototypes/appliance-interview/interview-data.js"></script>
 <script src="./prototypes/appliance-interview/interview-tou.js"></script>
 <script src="./prototypes/appliance-interview/main-bridge.js"></script>
+<script src="./prototypes/appliance-interview/cloud-preview.js"></script>
 </body>
 </html>

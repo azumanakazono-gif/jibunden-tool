@@ -266,6 +266,7 @@
         const valid=scope===customerScope()&&equal(context,mainConfig())&&billContext.stamp===mainBill().stamp;
         if(!valid||!stageApplianceInterview(p.settings)){channel.postMessage({kind:'stage-rejected'});return;}
         state.textContent='ヒアリング入力を受け取りました。「データ保存」でこの案件の履歴に残せます。';
+        document.dispatchEvent(new Event('jibunden:interview-staged'));
         channel.postMessage({kind:'staged'});return;
       }
       if (p?.kind!=='result') return;
