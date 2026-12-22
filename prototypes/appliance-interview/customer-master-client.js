@@ -23,22 +23,31 @@
   const save=element('button','顧客情報を保存');save.type='button';save.hidden=true;
   const reload=element('button','最新の顧客情報を読み直す');reload.type='button';
   panel.append(title,explain,status,fields,save,reload);
-  anchor.append(panel);
-  let generation=0, controller=null, snapshot=null, active=true, staffChanging=false;
+  const banner=element('button');
+  banner.type='button';banner.className='customer-master-banner';
+  banner.setAttribute('aria-controls','private-customer-profile');
+  banner.setAttribute('aria-expanded','false');
+  banner.hidden=true;banner.disabled=true;
+  const bannerText=element('strong','顧客情報を開く'), bannerStatus=element('span');
+  bannerStatus.setAttribute('aria-live','polite');banner.append(bannerText,bannerStatus);
+  panel.id='private-customer-profile';
+  anchor.append(banner,panel);
+  let generation=0, controller=null, snapshot=null, eligibleCase=null, active=true, staffChanging=false;
   const notify=typeof window.BroadcastChannel==='function'?new window.BroadcastChannel('jibunden-customer-session-v1'):null;
   const id=()=>{
    const value=window.JibundenInterviewCase?.current()?.id;
    return typeof value==='string'&&/^[1-9][0-9]{0,15}$/.test(value)&&Number.isSafeInteger(Number(value))?value:null;
   };
   const clear=()=>{
-   ++generation;controller?.abort();controller=null;snapshot=null;
+   ++generation;controller?.abort();controller=null;snapshot=null;eligibleCase=null;
+   banner.hidden=true;banner.disabled=true;bannerStatus.textContent='';banner.setAttribute('aria-expanded','false');
    recipientName.value='';address.value='';status.textContent='';
    fields.hidden=true;fields.disabled=true;save.hidden=true;save.disabled=true;reload.disabled=true;panel.hidden=true;
   };
   clear();
   const current=(seq,caseId)=>active&&!staffChanging&&!document.hidden&&seq===generation&&caseId===id();
-  async function request(caseId,signal,options={}){
-   const res=await window.fetch('/api/customer-master?id='+encodeURIComponent(caseId),{
+  async function request(caseId,signal,options={},accessOnly=false){
+   const res=await window.fetch('/api/customer-master?id='+encodeURIComponent(caseId)+(accessOnly?'&view=access':''),{
     ...options,signal,mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'
    });
    return {status:res.status,body:res.ok?await res.json():null,scope:res.headers.get('X-Customer-Write-Context')};
@@ -54,23 +63,49 @@
    recipientName.readOnly=!value.canWrite;address.readOnly=!value.canWrite;
    fields.disabled=false;fields.hidden=false;save.hidden=!value.canWrite;save.disabled=!value.canWrite;
    reload.disabled=false;panel.hidden=false;
+   banner.setAttribute('aria-expanded','true');bannerText.textContent='顧客情報を閉じる';
    return true;
   };
   async function load(){
-   clear();
+   clear();bannerText.textContent='顧客情報を開く';
    const caseId=id(),seq=generation;
    if(!caseId||!current(seq,caseId))return;
    controller=new AbortController();
    try{
-    const r=await request(caseId,controller.signal);
-    if(current(seq,caseId))populate(caseId,r);
+    const r=await request(caseId,controller.signal,{},true);
+    if(!current(seq,caseId)||r.status!==200||r.body?.ok!==true||
+      typeof r.body.canView!=='boolean'||typeof r.body.canWrite!=='boolean')return;
+    eligibleCase=r.body.canView?caseId:null;
+    banner.hidden=false;banner.disabled=!eligibleCase;
+    bannerStatus.textContent=!eligibleCase?'担当外':r.body.canWrite?'担当案件・編集可':'閲覧のみ';
    }catch{}
+  }
+  async function openProfile(){
+   const caseId=id();
+   if(!eligibleCase||caseId!==eligibleCase||staffChanging||document.hidden||!active)return;
+   ++generation;controller?.abort();controller=new AbortController();
+   const seq=generation;
+   banner.disabled=true;
+   try{
+    const r=await request(caseId,controller.signal);
+    if(!current(seq,caseId))return;
+    if(!populate(caseId,r)){await load();return;}
+    banner.disabled=false;recipientName.focus();
+   }catch{if(current(seq,caseId))await load();}
+  }
+  banner.addEventListener('click',()=>{
+   if(!panel.hidden){load();return;}
+   openProfile();
+  });
+  async function reloadProfile(){
+   await load();
+   if(eligibleCase)await openProfile();
   }
   const refreshNotice=(text,caseId,seq)=>{
    if(!current(seq,caseId))return;
    clear();panel.hidden=false;reload.disabled=false;status.textContent=text;
   };
-  reload.addEventListener('click',load);
+  reload.addEventListener('click',reloadProfile);
   save.addEventListener('click',async()=>{
    const base=snapshot,caseId=id();
    if(!base||!base.scope||caseId!==base.caseId||!active||staffChanging||document.hidden){clear();return;}
@@ -104,7 +139,7 @@
   document.addEventListener('jibunden:staff-session-clearing',()=>{setSessionChanging(true);notify?.postMessage('clear');});
   document.addEventListener('jibunden:staff-session-changed',()=>{setSessionChanging(false);notify?.postMessage('reload');});
   notify?.addEventListener('message',event=>{if(event.data==='clear')setSessionChanging(true);if(event.data==='reload')setSessionChanging(false);});
-  document.addEventListener('input',event=>{if(event.target?.id==='cn'&&id()!==snapshot?.caseId)load();},true);
+  document.addEventListener('input',event=>{if(event.target?.id==='cn'&&id()!==eligibleCase)load();},true);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();else load();});
   window.addEventListener('blur',()=>{active=false;clear();});
   window.addEventListener('pagehide',()=>{active=false;clear();});
