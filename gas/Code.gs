@@ -168,6 +168,7 @@ function doPost(e) {
     if (data.action === 'verifiedProposalCalculation') return _proposalCalculationForTool(data);
     if (data.action === 'verifiedPaymentPlanUpdate') return _verifiedPaymentPlanUpdate(data);
     if (data.action === 'verifiedProposalUpdate') return _verifiedProposalUpdate(data);
+    if (data.action === 'verifiedPrivateProposalCreate') return _verifiedPrivateProposalCreate(data);
     if (!_tokenOk(data.token)) return _json({ ok: false, status: 'error', error: 'unauthorized' });
     if (PropertiesService.getScriptProperties().getProperty('JIBUNDEN_LOCK_RAW_WRITES') === 'enforce' && !_verifiedUsageId(data))
       return _json({ok:false,status:'error',error:'authenticated proposal save required'});
@@ -448,4 +449,68 @@ function _verifiedProposalUpdate(data) {
     if(cell.getValue()!==next)return _json({ok:false,error:'verification_failed'});
   }
   return _json({ok:true,id,revision:_paymentPlanRevision(secret,id,next)});
+}
+
+function _verifiedPrivateProposalCreate(data) {
+  const properties=PropertiesService.getScriptProperties();
+  if(properties.getProperty('JIBUNDEN_PRIVATE_CREATION')!=='enforce')return _json({ok:false,error:'disabled'});
+  const secret=properties.getProperty('JIBUNDEN_HEARING_LOG_SECRET')||'';
+  const {id,time,usageId,record,signature}=data;
+  if(secret.length<32||typeof id!=='string'||!/^7[0-9]{15}$/.test(id)||!Number.isSafeInteger(Number(id))||
+     typeof usageId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(usageId)||
+     typeof time!=='string'||!/^[0-9]{13}$/.test(time)||Math.abs(Date.now()-Number(time))>90000||
+     typeof record!=='string'||record.length>12000||typeof signature!=='string'||!/^[0-9a-f]{64}$/.test(signature))
+    return _json({ok:false,error:'unauthorized'});
+  const expected=_proposalHexHmac(secret,JSON.stringify(['verified-private-proposal-create-v1',id,usageId,time,record]));
+  let diff=0;
+  for(let i=0;i<64;i++)diff|=signature.charCodeAt(i)^expected.charCodeAt(i);
+  if(diff)return _json({ok:false,error:'unauthorized'});
+  let parsed;
+  try{parsed=JSON.parse(record);}catch(_){return _json({ok:false,error:'invalid_record'});}
+  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||String(parsed.id)!==id||
+     Object.keys(parsed).some(k=>['cn','customerName','customer_name','address','author','paymentPlan','paymentOptions','notes','__proto__','constructor','prototype'].includes(k)))
+    return _json({ok:false,error:'invalid_record'});
+  const sheet=_sheet(),width=sheet.getLastColumn(),n=sheet.getLastRow();
+  if(n<1||width<1)return _json({ok:false,error:'not_available'});
+  const find=(names,headers)=>{const found=headers.flatMap((v,i)=>names.includes(String(v).trim())?[i+1]:[]);return found.length===1?found[0]:0;};
+  const headers=sheet.getRange(1,1,1,width).getDisplayValues()[0];
+  const idCol=find(['id','提案ID','proposal_id'],headers),jsonCol=find(['json_data'],headers),authorCol=find(['author'],headers),
+    nameCol=find(['proposal_name'],headers),atCol=find(['updated_at'],headers);
+  if(!idCol||!jsonCol||!authorCol||!nameCol||!atCol)return _json({ok:false,error:'not_available'});
+  const match=n<2?[]:sheet.getRange(2,idCol,n-1,1).getDisplayValues().flatMap((r,i)=>r[0]===id?[i+2]:[]);
+  if(match.length>1)return _json({ok:false,error:'conflict'});
+  const row=match[0]??n+1,author='使用者ID '+usageId,title='提案 '+id;
+  const log=_logSheet(),ln=log.getLastRow(),lw=log.getLastColumn();
+  if(ln<1||lw<1)return _json({ok:false,error:'not_available'});
+  const lh=log.getRange(1,1,1,lw).getDisplayValues()[0];
+  const lid=find(['id','提案ID'],lh),luid=find(['使用者ID'],lh),lop=find(['操作内容'],lh);
+  if(!lid||!luid||!lop)return _json({ok:false,error:'not_available'});
+  if(match.length===1){
+    const rowCells=sheet.getRange(row,1,1,width).getValues()[0];
+    if(rowCells[jsonCol-1]!==record||rowCells[authorCol-1]!==author)return _json({ok:false,error:'conflict'});
+  }else{
+    const rowCells=Array(width).fill('');
+    rowCells[idCol-1]="'"+id;
+    rowCells[jsonCol-1]=record;
+    rowCells[authorCol-1]=author;
+    rowCells[atCol-1]=_nowJst();
+    rowCells[nameCol-1]=title;
+    sheet.getRange(row,1,1,width).setValues([rowCells]);
+    SpreadsheetApp.flush();
+  }
+  const read=sheet.getRange(row,1,1,width).getValues()[0];
+  if(sheet.getRange(row,idCol,1,1).getDisplayValue()!==id||read[jsonCol-1]!==record||read[authorCol-1]!==author)
+    return _json({ok:false,error:'verification_failed'});
+  const op='認証済み新規提案';
+  const auditCount=()=>{const total=log.getLastRow();if(total<2)return 0;
+    const ids=log.getRange(2,lid,total-1,1).getDisplayValues();
+    return ids.flatMap((r,i)=>r[0]===id?[i+2]:[]).filter(j=>
+      log.getRange(j,luid,1,1).getDisplayValue()===usageId&&log.getRange(j,lop,1,1).getDisplayValue()===op).length;};
+  if(auditCount()===0){
+    if(!_appendLog({user:'社内ユーザー',source:'Google本人確認（社内DB）'},op,{id,proposal_name:title,customer_name:'',category:''},row,usageId))
+      return _json({ok:false,error:'verification_failed'});
+    SpreadsheetApp.flush();
+  }
+  if(auditCount()!==1)return _json({ok:false,error:'verification_failed'});
+  return _json({ok:true,id,usageIdLogged:true});
 }
