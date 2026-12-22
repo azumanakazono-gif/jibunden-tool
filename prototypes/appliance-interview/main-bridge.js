@@ -8,6 +8,17 @@
   const output = byId('interview-main-values');
   const erase = byId('interview-main-clear');
   if (!link || !panel || !state || !output || !erase || !('BroadcastChannel' in window)) return;
+  function addTariffOutput(parentId) {
+    const parent=byId(parentId);
+    if(!parent)return null;
+    const box=document.createElement('div');
+    box.className='interview-main-note';
+    box.hidden=true;
+    box.setAttribute('role','status');
+    parent.append(box);
+    return box;
+  }
+  const beforeResult=addTariffOutput('before-plan-card'),afterResult=addTariffOutput('post-plan-breakdown');
   const page = new URL(link.getAttribute('href'), location.href);
   const nf = new Intl.NumberFormat('ja-JP', {maximumFractionDigits:1});
   const val = id => Number(byId(id)?.value || 0);
@@ -57,6 +68,9 @@
       savedTariff:hasTepco(current)?Object.fromEntries(tepcoFields.map(k=>[k,byId('tepco-'+k)?.value])):null});
     if (!number(demand?.bill,1000000) || demand.bill<=0 || !Number.isFinite(demand.usage) || demand.usage<=0 ||
         Math.abs(demand.usage*12-load)>12 || /blocked/.test(document.body.className)) return null;
+    // Without time-band purchase kWh from the interview, only estimate the stable, non-TOU plans here.
+    const flatPair=/^kyushu_juuryo_[bc]$/.test(current)&&/^kyushu_juuryo_[bc]$/.test(post);
+    if(!flatPair)return /^請求実績/.test(demand.label||'') || /^kyushu_juuryo_[bc]$/.test(current) ? {monthlyElectricBill:demand.bill,preOnly:true} : null;
     let unit = demand.unit;
     if (/^kyushu_juuryo_[bc]$/.test(post)) unit = calcJuuryoSteps(demand.usage).eff || unit;
     else if (['kyushu_ohisama','kyushu_denka_night','kyushu_kiji'].includes(post)) unit = calcEffectiveUnitPrice(post) || unit;
@@ -67,6 +81,7 @@
   }
   function clear(message) {
     accepted=null; output.replaceChildren(); erase.hidden=true;
+    for(const box of [beforeResult,afterResult])if(box){box.hidden=true;box.replaceChildren();}
     state.textContent=message;
   }
   function rows(result) {
@@ -75,8 +90,10 @@
     const load=result.load;
     const cfg=result.config, original=result.baseConfig;
     const changed=['pvKw','pvGeneration','packKw','packGeneration','capacity'].some(k=>cfg[k]!==original[k]);
-    let ratePlan=null;
-    try { if (!result.sample && (result.billCount===0 || result.billCount===12)) ratePlan=readPlan(load); } catch {}
+    let previewRate=null;
+    try { if (!result.sample && (result.billCount===0 || result.billCount===12)) previewRate=readPlan(load); } catch {}
+    const ratePlan=previewRate&&!previewRate.preOnly?previewRate:null;
+    const projected={pv:[],pack:[]};
     const tb=document.createElement('tbody');
     for (const [label,key,generation] of specs) for (let i=0;i<2;i++) {
       const p=result[key][i], used=Math.min(load,generation,p.direct+p.discharge);
@@ -85,6 +102,7 @@
         ...ratePlan,totalConstructionCost:0,subsidyAmount:0,warrantyYears:1,annualGenerationKWh:generation,
         annualConsumptionKWh:load,directConsumptionKWh:Math.min(used,p.direct),batteryConsumptionKWh:Math.max(0,used-p.direct)};
       const model=calcMetrics(inputs);
+      projected[key].push({bought:model.remainKWh,yearlyBill:ratePlan?model.remainBill*12:null});
       const values=[label+'｜'+labels[i],nf.format(used),nf.format(100*used/generation)+'%',
         nf.format(100*used/load)+'%',nf.format(model.remainKWh),ratePlan?nf.format(model.annualSaving)+' 円':'—'];
       for(const v of values) row.insertCell().textContent=v;
@@ -103,9 +121,25 @@
     table.append(tb);
     const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);
     const note=document.createElement('p');note.className='interview-main-note';
-    note.textContent=(ratePlan?'円表示は本体の料金設定による概算。時間帯別の料金精算・売電収入は含めません。':result.billCount>0&&result.billCount<12?'未登録月を含むため年間は概算です。円表示は行いません。':'円表示は架空例では出しません。実データでも、本体の年間使用量とヒアリングの年間使用量が月平均1 kWh以内で一致し、料金条件があるときのみ表示します。')
+    note.textContent=(ratePlan?'円表示は従量電灯B/Cの年平均月による概算。時間帯別の料金精算・売電収入は含めません。':result.billCount>0&&result.billCount<12?'未登録月を含むため年間は概算です。円表示は行いません。':'円表示は架空例では出しません。従量電灯B/Cで、本体とヒアリングの年間使用量が月平均1 kWh以内で一致するときのみ、導入後の円表示を行います。')
       +' 蓄電池：実効 '+nf.format(result.config.capacity)+' kWh、'+nf.format(result.battery.power)+' kW、往復効率 '+nf.format(result.battery.eff*100)+'%、放電開始 '+nf.format(result.battery.from)+'時。';
     output.replaceChildren(title,design,scroll,note);
+    const amount=n=>nf.format(n)+' kWh/年';
+    const money=n=>nf.format(Math.round(n))+' 円/年';
+    if(beforeResult){
+      beforeResult.hidden=false;
+      beforeResult.textContent='ヒアリング反映（試算）｜導入前の年間使用量：'+amount(load)
+        +(previewRate?' ／ 電気代 '+money(previewRate.monthlyElectricBill*12)+'（本体の導入前条件）':'');
+    }
+    if(afterResult){
+      afterResult.hidden=false;
+      const key=cfg.preferredDesign==='pv'?'pv':'pack';
+      const [asIs,moved]=projected[key];
+      const option=key==='pv'?'太陽光のみ':'太陽光＋蓄電池';
+      const entry=x=>amount(x.bought)+(x.yearlyBill==null?'':'（概算 '+money(x.yearlyBill)+'）');
+      afterResult.textContent='ヒアリング反映（'+option+'の試算）｜買電量：今の使い方 '+entry(asIs)+' ／ 選んだ家電を昼へ '+entry(moved)
+        +(ratePlan?'。年平均月による概算。':'。金額は試算条件がそろう場合のみ。時間帯別料金の再計算は未対応です。');
+    }
   }
   function recheck() {
     queued=false;
@@ -126,7 +160,7 @@
     const params=new URL(page); const token=crypto.randomUUID(); params.hash='trial='+token;
     link.href=params.href; panel.hidden=false;
     const n=++epoch; channel?.close(); channel=new BroadcastChannel('jibunden-interview-v1:'+token); context=cfg; scope=customerScope(); billContext=mainBill();
-    accepted=null; output.replaceChildren();erase.hidden=false;
+    clear('');erase.hidden=false;
     state.textContent=canCompare?'ヒアリング画面で「本体の比較に反映」を押してください。':'電気明細は引き継ぎます。本体に比較を戻すには、2案の年間発電量と蓄電池容量を設定して開き直してください。';
     channel.onmessage=event=>{
       if (n!==epoch) return;

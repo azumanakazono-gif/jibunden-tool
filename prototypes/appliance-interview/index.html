@@ -240,7 +240,7 @@ function saveVisibleDesign(){
  editingDesign[comparisonKey]={...linkedDesign[comparisonKey],kw:$('pvCap').value===''?null:Number($('pvCap').value),annual:$('pvOverride').value===''?null:Number($('pvOverride').value)};
 }
 function readTrialDesign(){
- saveVisibleDesign();const values=$('editTrialDesign').checked?editingDesign:linkedDesign;
+ saveVisibleDesign();const values=$('editTrialDesign').checked?{...linkedDesign,...editingDesign}:linkedDesign;
  if(!values || !['pv','pack'].every(key=>{const x=values[key];return x && Number.isFinite(x.kw)&&x.kw>0&&x.kw<=100&&Number.isFinite(x.annual)&&x.annual>0&&x.annual<=300000;}))return null;
  return values;
 }
