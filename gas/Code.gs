@@ -81,23 +81,29 @@ function _verifiedUsageId(data) {
 function _appendLog(who, operation, data, row, verifiedUsageId) {
   try {
     const log = _logSheet();
-    const cells = [
+    const width = Math.max(log.getLastColumn(), LOG_HEADER.length);
+    const header = log.getRange(1, 1, 1, width).getValues()[0].map(value => String(value).trim());
+    const findColumn = name => header.indexOf(name) === header.lastIndexOf(name) ? header.indexOf(name) : -1;
+    // Columns may be reordered; every existing record and subsequent write stays under its field name.
+    const indexes = LOG_HEADER.map(findColumn);
+    if (indexes.some(col => col < 0)) return false;
+    const legacyValues = [
       _nowJst(), _safeText(who.user), who.source, _safeText(operation),
       _safeText(data.proposal_name), _safeText(data.customer_name), _safeText(data.category),
       "'" + String(data.id), row
     ];
+    const cells = Array(width).fill('');
     if (verifiedUsageId) {
-      const width = Math.max(log.getLastColumn(), LOG_HEADER.length);
-      const header = log.getRange(1, 1, 1, width).getValues()[0];
-      let col = header.indexOf(USAGE_ID_COLUMN);
-      if (col < LOG_HEADER.length) {
+      let col = findColumn(USAGE_ID_COLUMN);
+      if (col < 0) {
+        if (header.includes(USAGE_ID_COLUMN)) return false;
         col = width;
         log.getRange(1, col + 1).setValue(USAGE_ID_COLUMN).setFontWeight('bold');
       }
-      while (cells.length <= col) cells.push('');
       cells[col] = verifiedUsageId;
-      cells[2] = 'Google本人確認（社内DB）';
+      legacyValues[2] = 'Google本人確認（社内DB）';
     }
+    indexes.forEach((col,i) => { cells[col]=legacyValues[i]; });
     log.appendRow(cells);
     return true;
   } catch (err) {
