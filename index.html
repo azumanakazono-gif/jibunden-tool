@@ -9,7 +9,7 @@
 <title>じぶん電気 提案書作成ツール</title>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="./ochapan-export.js"></script>
-<script src="./okome-export.js"></script>
+<script src="./okome-export.js?rev=reference-20261222"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 :root {
@@ -9621,8 +9621,17 @@ async function generatePPTX(mode, theme='ocha') {
       pres.title='じぶん電気のご提案｜お米篇';
       const assets=await window.JibundenOkome.assetData(document.baseURI);
       const card=fitPeriodSaleCard(selectedCfg.warrantyYears);
+      // Only show time-of-use comparisons from the currently configured plan, not the sample PDF.
+      const tariff=exportData.kyudenPlan==='kyushu_denka_night'?(()=>{
+        const t=KYUSHU_DENKA_NIGHT.tariff;
+        const adjustment=SAIENE_LEVY+fuelForPlan(exportData.kyudenPlan);
+        const lo=Math.min(t.weekdaySummerWinter,t.weekdaySpringFall,t.weekendSummerWinter,t.weekendSpringFall)+adjustment;
+        const hi=Math.max(t.weekdaySummerWinter,t.weekdaySpringFall,t.weekendSummerWinter,t.weekendSpringFall)+adjustment;
+        const night=t.night+adjustment;
+        return {rows:[['昼間 8時〜22時',lo.toFixed(2)+'〜'+hi.toFixed(2)+'円/kWh'],['夜間 22時〜翌8時',night.toFixed(2)+'円/kWh']],lowest:Number(Math.min(lo,night).toFixed(2)),lowestLabel:night<=lo?'最も安い夜間の購入単価':'最も安い昼間の購入単価'};
+      })():null;
       window.JibundenOkome.render(pres,{
-        c:selectedCfg,m:selectedMetrics,f:outModel?figsH:figs,model:outModel,name:proposalName,
+        c:selectedCfg,m:selectedMetrics,f:outModel?figsH:figs,model:outModel,name:proposalName,tariff,
         beforePlan:getOfficialPlanName(exportData.kyudenPlan,exportData.utilityCompany),
         afterPlan:getOfficialPlanName(exportData.postKyudenPlan,exportData.utilityCompany),
         note:outReal&&!/^[⚠]/u.test(aiClosingCommentRaw)?aiClosingCommentRaw:'',
