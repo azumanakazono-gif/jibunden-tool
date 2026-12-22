@@ -1,3 +1,4 @@
+import {bridgeAdmission} from './bridge-admission.js';
 import {createHmac} from 'node:crypto';
 import {hearingDatabaseEnabled,trustedRequest} from '../prototypes/appliance-interview/db/config.mjs';
 import {readCookieHeader,readSession} from '../prototypes/appliance-interview/db/staff-session.mjs';
@@ -36,7 +37,7 @@ export function makeIndexHandler({env=process.env,pool=getInterviewPool,fetcher=
    if(gate.rowCount!==1)return reply(403);
    const time=String(now());
    const signature=createHmac('sha256',secret).update('jibunden-proposal-index-v1\n'+time).digest('hex');
-   const r=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'verifiedProposalIndex',time,signature}),redirect:'follow',signal:AbortSignal.timeout(12000)});
+   const r=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'verifiedProposalIndex',time,signature,bridgeProof:bridgeAdmission(secret,'verifiedProposalIndex',time)}),redirect:'follow',signal:AbortSignal.timeout(12000)});
    if(!r.ok)return reply(502);
    const data=await r.json();
    if(data?.ok!==true||!Array.isArray(data.rows)||data.rows.length>5000)return reply(502);

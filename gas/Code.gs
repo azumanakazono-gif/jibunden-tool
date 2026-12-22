@@ -159,11 +159,29 @@ function _safeText(v) {
   return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 
+function _admitsProtectedBridge(data) {
+  if (!data || !['verifiedProposalIndex','verifiedProposalCalculation','verifiedPaymentPlanUpdate','verifiedProposalUpdate','verifiedPrivateProposalCreate'].includes(data.action)
+    || typeof data.time!=='string' || !/^[0-9]{13}$/.test(data.time) || Math.abs(Date.now()-Number(data.time))>120000
+    || typeof data.bridgeProof!=='string' || !/^[a-f0-9]{64}$/.test(data.bridgeProof)) return false;
+  const secret=PropertiesService.getScriptProperties().getProperty('JIBUNDEN_HEARING_LOG_SECRET')||'';
+  if(secret.length<32)return false;
+  const expected=_proposalHexHmac(secret,['jibunden-bridge-admission-v1',data.action,data.time].join('\n'));
+  let diff=0;
+  for(let i=0;i<64;i++) diff|=expected.charCodeAt(i)^data.bridgeProof.charCodeAt(i);
+  return diff===0;
+}
 function doPost(e) {
+  let data;
+  try {
+    const raw=(e&&e.postData&&e.postData.contents)||'{}';
+    if(_canonicalProtectedOnly()&&raw.length>125000)return _json({ok:false,error:'unauthorized'});
+    data=JSON.parse(raw);
+  }catch{return _json({ok:false,error:'invalid'});}
+  // Do not let unsigned traffic take the same lock as the working legacy deployment.
+  if(_canonicalProtectedOnly()&&!_admitsProtectedBridge(data))return _json({ok:false,error:'unauthorized'});
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
-    const data = JSON.parse((e.postData && e.postData.contents) || '{}');
     if (data.action === 'verifiedProposalIndex') return _proposalIndexForTool(data);
     if (data.action === 'verifiedProposalCalculation') return _proposalCalculationForTool(data);
     if (data.action === 'verifiedPaymentPlanUpdate') return _verifiedPaymentPlanUpdate(data);
@@ -249,6 +267,7 @@ function _canonicalProtectedOnly() {
 }
 
 function doGet(e) {
+  if (_canonicalProtectedOnly()) return _json({ok:false,error:'unauthorized'});
   try {
     const p = (e && e.parameter) || {};
     if (!_tokenOk(p.token)) {

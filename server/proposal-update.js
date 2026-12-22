@@ -1,3 +1,4 @@
+import {bridgeAdmission} from './bridge-admission.js';
 import {createHmac} from 'node:crypto';
 import {hearingDatabaseEnabled,trustedRequest} from '../prototypes/appliance-interview/db/config.mjs';
 import {readCookieHeader,readSession} from '../prototypes/appliance-interview/db/staff-session.mjs';
@@ -53,7 +54,7 @@ export function makeProposalUpdateHandler({
    if(patchJson.length>12000)return reply(413);
    const signature=createHmac('sha256',secret).update(JSON.stringify(['verified-proposal-update-v1',id,time,revision,patchJson])).digest('hex');
    const result=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-     body:JSON.stringify({action:'verifiedProposalUpdate',id,time,revision,patchJson,signature}),
+     body:JSON.stringify({action:'verifiedProposalUpdate',id,time,revision,patchJson,signature,bridgeProof:bridgeAdmission(secret,'verifiedProposalUpdate',time)}),
      redirect:'follow',signal:AbortSignal.timeout(12000)});
    if(!result.ok)return reply(502,{status:'unverified'});
    const answer=await result.json();

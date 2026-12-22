@@ -1,3 +1,4 @@
+import {bridgeAdmission} from './bridge-admission.js';
 import {createHmac} from 'node:crypto';
 import {hearingDatabaseEnabled,trustedRequest} from '../prototypes/appliance-interview/db/config.mjs';
 import {readCookieHeader,readSession} from '../prototypes/appliance-interview/db/staff-session.mjs';
@@ -34,7 +35,7 @@ export function makeCalculationHandler({
    const time=String(now());
    const signature=createHmac('sha256',secret).update(['jibunden-proposal-calculation-v1',id,time].join('\n')).digest('hex');
    const result=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({action:'verifiedProposalCalculation',id,time,signature}),redirect:'follow',signal:AbortSignal.timeout(12000)});
+      body:JSON.stringify({action:'verifiedProposalCalculation',id,time,signature,bridgeProof:bridgeAdmission(secret,'verifiedProposalCalculation',time)}),redirect:'follow',signal:AbortSignal.timeout(12000)});
    if(!result.ok)return reply(502);
    const data=await result.json();
    if(data?.ok!==true||data.id!==id||typeof data.json_data!=='string'||data.json_data.length>100000)return reply(502);

@@ -1,3 +1,4 @@
+import {bridgeAdmission} from './bridge-admission.js';
 import {createHmac,randomInt} from 'node:crypto';
 import {hearingDatabaseEnabled,trustedRequest} from '../prototypes/appliance-interview/db/config.mjs';
 import {readCookieHeader,readSession} from '../prototypes/appliance-interview/db/staff-session.mjs';
@@ -53,7 +54,7 @@ export function makePrivateCreateHandler({env=process.env,pool=getInterviewPool,
    const time=String(now());
    const signature=createHmac('sha256',secret).update(JSON.stringify(['verified-private-proposal-create-v1',id,usageId,time,record])).digest('hex');
    const remote=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},redirect:'follow',
-      signal:AbortSignal.timeout(12000),body:JSON.stringify({action:'verifiedPrivateProposalCreate',id,usageId,time,record,signature})});
+      signal:AbortSignal.timeout(12000),body:JSON.stringify({action:'verifiedPrivateProposalCreate',id,usageId,time,record,signature,bridgeProof:bridgeAdmission(secret,'verifiedPrivateProposalCreate',time)})});
    if(!remote.ok)return reply(502,{status:'unverified'});
    const saved=await remote.json();
    if(saved?.error==='conflict')return reply(409,{status:'conflict'});
