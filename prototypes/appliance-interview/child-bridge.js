@@ -57,7 +57,24 @@
     showSeason(data.active);return true;
   }
   const channel=new BroadcastChannel('jibunden-interview-v1:'+match[1]);
-  let cfg=null, ack=null, stale=false;
+  let cfg=null, ack=null, stale=false, returning=null, stagedSnapshot=null, baseline=null;
+  const back=el('backMain'), backNotice=el('backNotice'), backMessage=el('backMessage');
+  const showBackNotice=message=>{backMessage.textContent=message;backNotice.hidden=false;};
+  back.addEventListener('click',event=>{
+    event.preventDefault();
+    if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||returning!==null)return;
+    if(stale||!cfg){
+      showBackNotice('元の本編タブに切り替えてください。閉じている場合は本編を新しく開けます。');
+      return;
+    }
+    const dirty=baseline!==JSON.stringify(capture())||el('csvFile').files.length>0;
+    if(dirty&&!window.confirm('本編に渡していない入力は、このタブを閉じると残りません。このまま本編に戻りますか？'))return;
+    returning=setTimeout(()=>{
+      returning=null;
+      showBackNotice('元の本編タブを確認できませんでした。タブ一覧から切り替えるか、本編を新しく開いてください。');
+    },850);
+    channel.postMessage({kind:'return-to-main'});
+  });
   const heading=el('hearingProposalName');
   let linkedName='';
   function summarizeLifestyle(inputs){
@@ -85,6 +102,13 @@
       return;
     }
     if(stale)return;
+    if(p?.kind==='main-ready'&&returning!==null){
+      clearTimeout(returning);
+      returning=null;
+      showBackNotice('このタブが自動で閉じない場合は、元の本編タブに切り替えてください。');
+      window.close();
+      return;
+    }
     if (p?.kind==='context'&&p.config&&!cfg) {
       linkedName=typeof p.proposalName==='string'?p.proposalName.trim().slice(0,200):'';
       if(heading)heading.textContent=linkedName||'未入力（本体の「ご提案名」に入力）';
@@ -101,7 +125,10 @@
       status.textContent=(p.canCompare?'本体へ戻す比較は、各案の設計値（年間発電量と蓄電池の実効容量）で計算します。充放電出力・効率・放電時間はこの画面で設定できます。':'本体に比較を戻すには、2案の年間発電量と蓄電池容量を設定して開き直してください。この画面だけの試算は使えます。')+
         (hasMainBill()?' 月別kWhが登録された季節は本体の電気明細を使います。':'');
       render();
+      baseline=JSON.stringify(capture());
     } else if(p?.kind==='staged'||p?.kind==='stage-rejected'){
+      if(p.kind==='staged'&&stagedSnapshot!==null)baseline=stagedSnapshot;
+      stagedSnapshot=null;
       stageStatus.textContent=p.kind==='staged'?'本体に渡しました。元の画面でこの端末か社内DBへ保存してください。':'本体に渡せませんでした。案件のタブから開き直してください。';
     } else if (p?.kind==='accepted'||p?.kind==='rejected') {
       clearTimeout(ack);
@@ -113,6 +140,7 @@
     if(showSampleBadge){stageStatus.textContent='架空サンプルは保存できません。「空欄のヒアリングに戻す」から入力してください。';return;}
     const settings=capture();
     if(!settings){stageStatus.textContent='入力値を確認してください。家電24台枠・追加使用枠は各12件まで保存できます。';return;}
+    stagedSnapshot=JSON.stringify(settings);
     channel.postMessage({kind:'stage',settings});
   });
   send.addEventListener('click',()=>{
