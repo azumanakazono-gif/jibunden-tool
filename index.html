@@ -8669,6 +8669,43 @@ function saveHistory(h) { localStorage.setItem('jibunden_history', JSON.stringif
 // ── クラウド履歴（スプレッドシート）読込 ──
 const _privateProposalIndexMode = window.JibundenPrivateProposalIndex === true;
 let _privateProposalIndexClient = null;
+let _privateOpenGeneration=0;
+let _privateLoadedProposal=null;
+function _blankProtectedProposal(){
+  const blank={...CUSTOMER_DEFAULTS};
+  for(const field of TAB_FIELDS)blank[field]='';
+  return {...blank,cn:'',fm:'',ls:'',monthly:[],tariffCards:null,tepcoSettings:null,systemDesignSolarOnly:null,
+    systemDesignSolarAndBattery:null,applianceInterview:null,paymentPlan:null,aiClosingComment:'',id:null};
+}
+function _wipeProtectedProposal(){
+  _privateOpenGeneration++;
+  if(!_privateLoadedProposal)return;
+  _privateLoadedProposal=null;
+  custData=_blankProtectedProposal();
+  if(activeTab==='customer')setFormData(custData);
+}
+async function _openProtectedProposal(rawId){
+  const id=String(rawId);
+  if(!/^[1-9][0-9]{0,15}$/.test(id)||!Number.isSafeInteger(Number(id))||
+     !_cloudHistory.some(row=>String(row.id)===id))return;
+  const seq=++_privateOpenGeneration;
+  const selected=await _privateIndexClient()?.openSnapshot(id);
+  if(seq!==_privateOpenGeneration)return;
+  if(!selected||String(selected.calculation?.id)!==id){
+    toast('社内DBの提案を読み込めません。権限や接続を確認してください。');return;
+  }
+  if(activeTab!=='customer')switchTab('customer');
+  const row=_cloudHistory.find(r=>String(r.id)===id);
+  if(!row||seq!==_privateOpenGeneration)return;
+  const projected={..._blankProtectedProposal(),...selected.calculation,id:Number(id),cn:row.cn,
+    customerName:'',fm:'',fmCustom:'',ls:'',author:'',pkgExtraNote:'',pkgExtraPvNote:'',aiClosingComment:'',applianceInterview:null};
+  custData=_blankProtectedProposal();
+  _privateLoadedProposal={id,revision:selected.revision};
+  loanAmountEdited=false;
+  setFormData(projected);
+  showSection('form');
+  toast('社内DBから提案を読み込みました。未登録の項目はご確認ください。');
+}
 function _privateIndexClient() {
   return _privateProposalIndexClient ??= window.JibundenPrivateHistory?.createPrivateHistoryClient({
     fetcher:fetch.bind(window), onClear:()=>{ _cloudHistory=[]; _cloudFetchedAt=0; }
@@ -9308,7 +9345,7 @@ function saveFromAIComment() {
 }
 
 function loadCustomer(id) {
-  if (_privateProposalIndexMode) { toast('社内提案の詳細表示はまだ有効になっていません。'); return; }
+  if (_privateProposalIndexMode) { void _openProtectedProposal(id); return; }
   const entry = getMergedHistory().find(e=>Number(e.id)===Number(id));
   if(!entry) return;
   loanAmountEdited = false;
@@ -10532,7 +10569,7 @@ function getFormData() {
 }
 
 function _syncPaymentOptionsLS(d) {
-  if (RETAILER_TRIAL) return;
+  if (RETAILER_TRIAL || _privateProposalIndexMode) return;
   localStorage.setItem('jibunden_po', JSON.stringify({
     selectedPayment: d.selectedPlan || 'cash',
     mode:   (d.loanInputMode === 'manual') ? 'manual' : 'preset',
@@ -10582,6 +10619,7 @@ function setFormData(data) {
   // 読込中の入力イベントで clearAIComment が走るため、AIコメントを最後に再セット
   if (data.aiClosingComment !== undefined) {
     const _restoreAI = () => {
+      if(restoreSeq!==_tariffRestoreSeq)return;
       const el = document.getElementById('ai-comment-text');
       if (el) {
         el.value=data.aiClosingComment||'';
@@ -10822,6 +10860,7 @@ window.addEventListener('message',event=>{
 
 // ── 詳細資料の将来設計設定を顧客DBへ同期 ──
 function _applyLifecyclePlanUpdate(payload) {
+  if (_privateProposalIndexMode) return;
   if (!payload || payload.type !== 'jibunden-lifecycle-plan' || !payload.lifecyclePlan) return;
   const clean = x => String(x || '').replace('（内容変更版）', '').replaceAll(' ', '').replaceAll('　', '').trim();
   const history = getHistory();
@@ -10874,6 +10913,7 @@ if (_privateProposalIndexMode) {
   const clear=()=>{
     _privateIndexGeneration++;
     _privateIndexClient()?.invalidate();
+    _wipeProtectedProposal();
     renderSidebarHistory();
     if(document.getElementById('section-history')?.style.display!=='none')renderHistoryFull();
     updateCloudNewBadge();
