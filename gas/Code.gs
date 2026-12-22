@@ -14,7 +14,7 @@
 //   フロントは Content-Type: text/plain で送りプリフライト（OPTIONS）を回避している。
 //   デプロイ確認: <URL>?action=ping → {"ok":true,"version":"…"} が返れば正常
 
-const VERSION = '2026-10-10';
+const VERSION = '2026-12-22-usage-id';
 
 const SHEET_NAME = '';           // 空なら先頭シート
 const TZ = 'Asia/Tokyo';
@@ -27,6 +27,7 @@ const NUMBER_COLUMNS = ['monthly_bill', 'monthly_usage'];
 // 使用者ログ（保存のたびに1行追記する別シート）
 const LOG_SHEET_NAME = '使用者ログ';
 const LOG_HEADER = ['タイムスタンプ', '使用者', '取得元', '操作内容', '提案名', '顧客名', '区分', 'id', '行番号'];
+const USAGE_ID_COLUMN = '使用者ID';
 const GUEST_USER = 'ゲストユーザー';
 
 function _sheet() {
@@ -61,13 +62,43 @@ function _logSheet() {
 }
 
 // ログ追記の失敗はメイン保存を失敗扱いにしない
-function _appendLog(who, operation, data, row) {
+function _verifiedUsageId(data) {
+  const a = data && data.usageAudit;
+  const id = String(data && data.id || '');
+  const secret = PropertiesService.getScriptProperties().getProperty('JIBUNDEN_HEARING_LOG_SECRET') || '';
+  if (!a || secret.length < 32 || !/^7[0-9]{15}$/.test(id) ||
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(String(a.usageId || '')) ||
+      !/^[0-9]{13}$/.test(String(a.time || '')) || Math.abs(Date.now() - Number(a.time)) > 120000 ||
+      !/^[0-9a-f]{64}$/.test(String(a.signature || ''))) return '';
+  const msg = ['jibunden-staff-v1', id, a.usageId, a.time].join('\n');
+  const expected = Utilities.computeHmacSha256Signature(msg, secret, Utilities.Charset.UTF_8)
+    .map(v => (v & 255).toString(16).padStart(2,'0')).join('');
+  let difference = 0;
+  for (let i = 0; i < 64; i++) difference |= expected.charCodeAt(i) ^ a.signature.charCodeAt(i);
+  return difference === 0 ? a.usageId : '';
+}
+
+function _appendLog(who, operation, data, row, verifiedUsageId) {
   try {
-    _logSheet().appendRow([
+    const log = _logSheet();
+    const cells = [
       _nowJst(), _safeText(who.user), who.source, _safeText(operation),
       _safeText(data.proposal_name), _safeText(data.customer_name), _safeText(data.category),
       "'" + String(data.id), row
-    ]);
+    ];
+    if (verifiedUsageId) {
+      const width = Math.max(log.getLastColumn(), LOG_HEADER.length);
+      const header = log.getRange(1, 1, 1, width).getValues()[0];
+      let col = header.indexOf(USAGE_ID_COLUMN);
+      if (col < LOG_HEADER.length) {
+        col = width;
+        log.getRange(1, col + 1).setValue(USAGE_ID_COLUMN).setFontWeight('bold');
+      }
+      while (cells.length <= col) cells.push('');
+      cells[col] = verifiedUsageId;
+      cells[2] = 'Google本人確認（社内DB）';
+    }
+    log.appendRow(cells);
     return true;
   } catch (err) {
     console.error('使用者ログ追記失敗: ' + err);
@@ -126,6 +157,9 @@ function doPost(e) {
     if (!_tokenOk(data.token)) return _json({ ok: false, status: 'error', error: 'unauthorized' });
     if (!data.id) return _json({ ok: false, status: 'error', error: 'id required' });
 
+    const verifiedUsageId = _verifiedUsageId(data);
+    if (data.usageAudit != null && !verifiedUsageId)
+      return _json({ ok: false, status: 'error', error: 'unverified audit' });
     const who = _resolveUser(data);
     // 使用者が特定できない（ゲスト）保存は拒否：データもログも書き込まない
     if (who.user === GUEST_USER) return _json({ ok: false, status: 'error', error: 'user required' });
@@ -149,6 +183,7 @@ function doPost(e) {
     if (action === 'updated') {
       const owner = String(sheet.getRange(target, map.author).getValue() || '').replace(/^'/, '').trim();
       if (owner && owner !== requester) {
+        if (verifiedUsageId) return _json({ ok: false, status: 'error', error: 'registered ID conflict' });
         data.id = _newId(sheet, map, lastRow);
         target = -1;
         action = 'forked';
@@ -176,7 +211,7 @@ function doPost(e) {
 
     const opLabel = { inserted: '新規保存', updated: '上書き保存', forked: '新規保存（他担当者データから分岐）' }[action]
       + (data.operation ? '（' + data.operation + '）' : '');
-    const logged = _appendLog(who, opLabel, data, target);
+    const logged = _appendLog(who, opLabel, data, target, verifiedUsageId);
     return _json({ ok: true, status: 'success', action: action, id: String(data.id), row: target, user: who.user, logged: logged });
   } catch (err) {
     return _json({ ok: false, status: 'error', error: String(err) });
