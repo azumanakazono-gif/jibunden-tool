@@ -165,6 +165,7 @@ function doPost(e) {
     lock.waitLock(10000);
     const data = JSON.parse((e.postData && e.postData.contents) || '{}');
     if (data.action === 'verifiedProposalIndex') return _proposalIndexForTool(data);
+    if (data.action === 'verifiedProposalCalculation') return _proposalCalculationForTool(data);
     if (!_tokenOk(data.token)) return _json({ ok: false, status: 'error', error: 'unauthorized' });
     if (PropertiesService.getScriptProperties().getProperty('JIBUNDEN_LOCK_RAW_WRITES') === 'enforce' && !_verifiedUsageId(data))
       return _json({ok:false,status:'error',error:'authenticated proposal save required'});
@@ -310,4 +311,39 @@ function _proposalIndexForTool(data) {
    [{id,updatedAt:/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/.test(dates[i])?dates[i]:null,
      category:allowed.includes(cats[i])?cats[i]:null}]:[]);
   return _json({ok:true,rows});
+}
+
+
+// This response is for the authenticated server bridge, never a browser.
+// Restrict reads to the exact authorized record; its public projection is server-side.
+function _proposalCalculationForTool(data) {
+  const secret = PropertiesService.getScriptProperties().getProperty('JIBUNDEN_HEARING_LOG_SECRET') || '';
+  const id = data.id;
+  const t = data.time;
+  const signature = data.signature;
+  if (typeof id!=='string'||!/^[1-9][0-9]{0,15}$/.test(id)||!Number.isSafeInteger(Number(id))||
+      typeof t!=='string'||!/^[0-9]{13}$/.test(t)||Math.abs(Date.now()-Number(t))>90000||
+      typeof signature!=='string'||!/^[0-9a-f]{64}$/.test(signature)||secret.length<32)
+    return _json({ok:false,error:'unauthorized'});
+  const expected = Utilities.computeHmacSha256Signature(['jibunden-proposal-calculation-v1',id,t].join('\n'),
+    secret,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,'0')).join('');
+  let diff=0;
+  for(let i=0;i<64;i++) diff |= expected.charCodeAt(i)^signature.charCodeAt(i);
+  if(diff) return _json({ok:false,error:'unauthorized'});
+  const sheet=_sheet();
+  const lastRow=sheet.getLastRow();
+  if(lastRow<2)return _json({ok:false,error:'not_available'});
+  const headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0].map(x=>x.trim());
+  const header=names=>headers.flatMap((h,i)=>names.includes(h)?[i+1]:[]);
+  const idColumn=header(['id','proposal_id','提案ID']);
+  const jsonColumn=header(['json_data']);
+  if(idColumn.length!==1||jsonColumn.length!==1)return _json({ok:false,error:'not_available'});
+  const ids=sheet.getRange(2,idColumn[0],lastRow-1,1).getDisplayValues();
+  const matches=ids.flatMap((cell,i)=>cell[0]===id?[i+2]:[]);
+  if(matches.length!==1)return _json({ok:false,error:'not_available'});
+  const raw=sheet.getRange(matches[0],jsonColumn[0],1,1).getValue();
+  if(typeof raw!=='string'||raw.length>100000||
+      sheet.getRange(matches[0],idColumn[0],1,1).getDisplayValue()!==id)
+    return _json({ok:false,error:'not_available'});
+  return _json({ok:true,id,json_data:raw});
 }
