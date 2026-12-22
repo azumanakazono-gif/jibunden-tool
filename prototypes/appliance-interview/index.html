@@ -35,7 +35,7 @@ html{scroll-padding-top:80px}
 <p class="muted dense">昼の太陽光の余りで充電し、指定時刻から24時まで使うモデルです。数値は試算用の仮定で、特定機種の仕様ではありません。系統充電・料金差による節約は含みません。</p></section>
 <div id="interviewPanel">
 <section class="box"><div class="title"><span class="num">01</span><h2>電気明細の月間使用量</h2></div>
-<div class="row"><label for="total">月の使用量</label><input id="total" type="number" min="0" max="5000" step="any" inputmode="decimal" placeholder="例：300" style="width:108px"><span>kWh／月</span><label class="check"><input type="checkbox" id="unknown">あとで入力</label></div><p class="muted dense">上の季節を切り替えると、その代表月の明細を別々に入力できます。分からなくても聞き取りは先に進められます。</p></section>
+<div class="row"><label for="total">月の使用量</label><input id="total" type="number" min="0" max="5000" step="any" inputmode="decimal" placeholder="例：300" style="width:108px"><span>kWh／月</span><label class="check"><input type="checkbox" id="unknown">あとで入力</label></div><p id="usageSource" class="dense" role="status"></p><p class="muted dense">本体に登録済みの月別kWhを季節ごとに平均します。登録がない季節は数値を手入力できます。電気代だけの月や、対象月が分からない月平均は自動反映しません。</p></section>
 <section class="box"><div class="title"><span class="num">02</span><h2>聞く家電を選ぶ</h2></div><p class="muted dense">最初はリビングのエアコンだけ。ほかの部屋や家電は、必要なときだけ追加します。</p>
 <div class="row" id="pick" aria-label="家電を選ぶ"></div><div id="cards"></div><p class="muted dense">毎日なら各時間帯を週7回。朝と夜に毎日1回ずつなら2行に分けて入力します。</p></section>
 </div></div>
@@ -105,6 +105,17 @@ const els=new Map();let sequence=0;
 const hourOptions='<option value="">不明</option>'+Array.from({length:24},(_,i)=>'<option value="'+i+'">'+i+'時ごろ</option>').join('');
 let active='summer';
 const monthly=Object.fromEntries(Object.keys(seasons).map(k=>[k,{value:'',unknown:false}]));
+let mainBill={};
+const hasMainBill=()=>Object.keys(mainBill).length>0;
+function setMainBill(data){
+ const next={};
+ for(const k of Object.keys(seasons)){
+  const entry=data?.[k];
+  if(entry&&Number.isFinite(entry.kwh)&&entry.kwh>=0&&entry.kwh<=5000&&Array.isArray(entry.months)&&entry.months.length>0&&entry.months.length<=4&&entry.months.every(m=>Number.isInteger(m)&&m>=1&&m<=12))next[k]=entry;
+ }
+ mainBill=next;
+ if(hasMainBill()) $('blankSample').click();
+}
 function extraControls(){return '<div class="slotControls"><div class="extraRows"></div><button type="button" class="addSlot">＋ 使用時間を追加</button></div>';}
 function addSlot(area,sample){
  const rows=area.querySelector('.extraRows'), row=document.createElement('div');row.className='extraRow';
@@ -118,8 +129,12 @@ function seasonPanel(){
 }
 function showSeason(k){
  active=k;
- $('total').value=monthly[k].value;
- $('unknown').checked=monthly[k].unknown;
+ const actual=mainBill[k];
+ $('total').value=actual?String(actual.kwh):monthly[k].value;
+ $('unknown').checked=actual?false:monthly[k].unknown;
+ $('unknown').disabled=!!actual;
+ $('total').readOnly=!!actual;
+ $('usageSource').textContent=actual?'本体の電気明細：'+actual.months.map(m=>m+'月').join('・')+'の平均（'+actual.months.length+'/4か月）'+(actual.months.length<4?'。未登録月を含むため概算。':'。'):hasMainBill()?'この季節は本体に明細なし。手入力した値は概算です。':showSampleBadge?'架空サンプルの月間使用量。':'手入力の月間使用量。';
  $('total').labels[0].textContent=seasons[k].name+'の月間使用量';
  for(const b of $('seasonTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.season===k));
  render();
@@ -253,8 +268,8 @@ const annualMonths={summer:4,winter:4,mid:4};
 function yearly(inputs,b=null,annual=null){
  const result={without:0,before:0,after:0,moving:0,withMoveVsNoPV:0,ready:true,missing:[],generation:0,storage:0,both:0,peakBefore:0,peakStorage:0};
  for(const [k,months] of Object.entries(annualMonths)){
-  const entry=inputs[k], n=Number(entry?.value);
-  if(!entry||entry.unknown||!String(entry.value??'').trim()||!Number.isFinite(n)||n<0||n>5000||entry.invalid||entry.incomplete||!entry.rows.length){result.missing.push(k);continue;}
+  const entry=inputs[k], actual=mainBill[k], value=actual?actual.kwh:entry?.value, n=Number(value);
+  if(!entry||(!actual&&entry.unknown)||!String(value??'').trim()||!Number.isFinite(n)||n<0||n>5000||entry.invalid||entry.incomplete||!entry.rows.length){result.missing.push(k);continue;}
   const pv=profileFor(k,annual),r=calc(n,entry.rows,pv,b);
   if(r.over){result.missing.push(k);continue;}
   result.without+=n*months;result.before+=r.before*months;result.after+=r.after*months;result.generation+=pv.reduce((a,v)=>a+v,0)*30*months;
@@ -281,11 +296,11 @@ function renderAnnual(annual){
  +'<p class="save">太陽光なしと比べて <strong>'+fmt(r.withMoveVsNoPV)+' kWh／年 削減</strong></p><p class="dense">'+diff+'</p>'
  +pvBreakdown(r.generation,r.without,[['太陽光のみ・今の使い方',r.before],['太陽光のみ・家電を昼へ',r.after],...(b?[['太陽光＋蓄電池・今の使い方',r.storage],['太陽光＋蓄電池・家電を昼へ',r.both]]:[])],'年')
  +(b?batteryBlock(r,b,'年'):error?'<p class="warn">蓄電池の容量・出力・効率を確認してください。</p>':'')
- +'<p class="dense muted">夏（6〜9月）・冬（12〜3月）・春秋（4〜5月／10〜11月）の代表月を各4か月分合算。発電は仮データです。電気料金・売電は計算していません。</p>';
+ +'<p class="dense muted">夏（6〜9月）・冬（12〜3月）・春秋（4〜5月／10〜11月）を各4か月分合算。明細が4か月そろわない季節は登録月の平均または手入力を使った概算です。発電は仮データです。電気料金・売電は計算していません。</p>';
 }
 function render(){
  const usingCsv=$('csvMode').value==='csv';
- $('csvPanel').hidden=!usingCsv;$('interviewPanel').hidden=usingCsv;$('seasonTabs').hidden=usingCsv;$('demo').hidden=usingCsv;$('interviewNote').hidden=usingCsv;$('sampleNote').hidden=usingCsv||!showSampleBadge;
+ $('csvPanel').hidden=!usingCsv;$('interviewPanel').hidden=usingCsv;$('seasonTabs').hidden=usingCsv;$('demo').hidden=usingCsv||hasMainBill();$('interviewNote').hidden=usingCsv;$('sampleNote').hidden=usingCsv||!showSampleBadge;
  $('annualOut').hidden=usingCsv;
  const annual=pvConfig();
  if(usingCsv){batteryConfig();renderCsv(annual);return;}
@@ -306,7 +321,7 @@ function render(){
  else if(r.saving>.049)msg='<p class="save">昼に移すと <strong>'+fmt(r.saving)+'</strong> kWh／月 減る見込み</p>';
  else if(r.saving<-.049)msg='<p>この組み合わせでは月<strong>'+fmt(-r.saving)+'</strong> kWh増える見込みです。</p>';
  else msg='<p>このモデルでは買電量にほぼ差がありません。</p>';
- out.innerHTML='<p class="dense"><b>'+seasons[active].name+'の代表月</b>（'+seasons[active].example+'）</p>'+box('太陽光なし・月の使用量',n)+box('太陽光あり・今の使い方',r.before)+box('太陽光あり・選んだ家電を昼へ',r.after)+msg+(b?batteryBlock(r,b,'月'):error?'<p class="warn">蓄電池の入力を確認してください。</p>':'')+(incomplete?'<p class="dense muted">聞き取り途中 '+incomplete+'枠は家電別の計算から除外。</p>':'');
+ out.innerHTML='<p class="dense"><b>'+seasons[active].name+(mainBill[active]?'の明細平均</b></p>':'の代表月</b>（'+seasons[active].example+'）</p>')+box('太陽光なし・月の使用量',n)+box('太陽光あり・今の使い方',r.before)+box('太陽光あり・選んだ家電を昼へ',r.after)+msg+(b?batteryBlock(r,b,'月'):error?'<p class="warn">蓄電池の入力を確認してください。</p>':'')+(incomplete?'<p class="dense muted">聞き取り途中 '+incomplete+'枠は家電別の計算から除外。</p>':'');
 }
 $('total').addEventListener('input',()=>{monthly[active].value=$('total').value;render();});
 $('unknown').addEventListener('change',()=>{monthly[active].unknown=$('unknown').checked;render();});

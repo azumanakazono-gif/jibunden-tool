@@ -12,7 +12,25 @@
   const nf = new Intl.NumberFormat('ja-JP', {maximumFractionDigits:1});
   const val = id => Number(byId(id)?.value || 0);
   const rounded = x => Math.round(x*1000)/1000;
-  let channel = null, context = null, accepted = null, epoch = 0, queued = false, scope = null;
+  let channel = null, context = null, accepted = null, epoch = 0, queued = false, scope = null, billContext = null;
+  // Calendar months match the main bill grid. Do not infer a season from an undated monthly value.
+  const seasonMonths={summer:[6,7,8,9],winter:[12,1,2,3],mid:[4,5,10,11]};
+  function mainBill() {
+    const grid=typeof _readMonthlyGrid==='function' ? _readMonthlyGrid() : [];
+    const values=Array.from({length:12},(_,i)=>{
+      const raw=grid[i]?.kwh;
+      if (raw==null || String(raw).trim()==='') return null;
+      const n=Number(raw);
+      return number(n,5000) ? n : null;
+    });
+    const seasonal={};
+    for (const [key,months] of Object.entries(seasonMonths)) {
+      const found=months.filter(m=>values[m-1]!==null);
+      if(found.length) seasonal[key]={kwh:found.reduce((sum,m)=>sum+values[m-1],0)/found.length,months:found};
+    }
+    const count=values.filter(n=>n!==null).length;
+    return {seasonal,count,total:count===12?values.reduce((sum,n)=>sum+n,0):null,stamp:JSON.stringify(values)};
+  }
   const customerScope = () => [typeof activeTab==='string'?activeTab:'',byId('cn')?.value || ''].join('\u001f');
 
   function mainConfig() {
@@ -54,7 +72,7 @@
     const labels = ['今の使い方','選んだ家電を昼へ'];
     const load=result.load;
     let ratePlan=null;
-    try { if (!result.sample) ratePlan=readPlan(load); } catch {}
+    try { if (!result.sample && (result.billCount===0 || result.billCount===12)) ratePlan=readPlan(load); } catch {}
     const tb=document.createElement('tbody');
     for (const [label,key,generation] of specs) for (let i=0;i<2;i++) {
       const p=result[key][i], used=Math.min(load,generation,p.direct+p.discharge);
@@ -68,7 +86,7 @@
       for(const v of values) row.insertCell().textContent=v;
     }
     const title=document.createElement('p');
-    title.textContent=(result.sample?'架空サンプル':'家電ヒアリング・季節別概算')+'｜年間使用量 '+nf.format(load)+' kWh。発電量：太陽光のみ '+nf.format(result.config.pvGeneration)+' kWh、創蓄 '+nf.format(result.config.packGeneration)+' kWh。';
+    title.textContent=(result.sample?'架空サンプル':result.billCount===12?'電気明細12か月＋家電ヒアリング':result.billCount>0?'電気明細 '+result.billCount+'/12か月＋家電ヒアリング（年間は概算）':'家電ヒアリング・季節別概算')+'｜年間使用量 '+nf.format(load)+' kWh。発電量：太陽光のみ '+nf.format(result.config.pvGeneration)+' kWh、創蓄 '+nf.format(result.config.packGeneration)+' kWh。';
     const table=document.createElement('table');
     const head=table.createTHead().insertRow();
     for(const name of ['条件','自家消費 kWh/年','自家消費率','家の電気を賄う割合','買電 kWh/年','買電額の削減/年']) {
@@ -77,14 +95,14 @@
     table.append(tb);
     const scroll=document.createElement('div');scroll.style.overflowX='auto';scroll.append(table);
     const note=document.createElement('p');note.className='interview-main-note';
-    note.textContent=(ratePlan?'円表示は本体の料金設定による概算。時間帯別の料金精算・売電収入は含めません。':'円表示は架空例では出しません。実データでも、本体の年間使用量とヒアリングの年間使用量が月平均1 kWh以内で一致し、料金条件があるときのみ表示します。')
+    note.textContent=(ratePlan?'円表示は本体の料金設定による概算。時間帯別の料金精算・売電収入は含めません。':result.billCount>0&&result.billCount<12?'未登録月を含むため年間は概算です。円表示は行いません。':'円表示は架空例では出しません。実データでも、本体の年間使用量とヒアリングの年間使用量が月平均1 kWh以内で一致し、料金条件があるときのみ表示します。')
       +' 蓄電池：実効 '+nf.format(result.config.capacity)+' kWh、'+nf.format(result.battery.power)+' kW、往復効率 '+nf.format(result.battery.eff*100)+'%、放電開始 '+nf.format(result.battery.from)+'時。';
     output.replaceChildren(title,scroll,note);
   }
   function recheck() {
     queued=false;
     if (!accepted) return;
-    if (scope!==customerScope() || !equal(accepted.config,mainConfig())) { clear('設備条件が変わりました。ヒアリングを開き直して再反映してください。');return;}
+    if (scope!==customerScope() || !equal(accepted.config,mainConfig()) || billContext?.stamp!==mainBill().stamp) { clear('設備条件または月別の電気明細が変わりました。ヒアリングを開き直して再反映してください。');return;}
     rows(accepted);
   }
   const onInput=()=>{if(!queued&&accepted){queued=true;setTimeout(recheck,0);}};
@@ -96,27 +114,32 @@
   link.addEventListener('click',event=>{
     if (!window.crypto?.randomUUID) return;
     const cfg=mainConfig();
-    if (!(cfg.pvGeneration>0 && cfg.packGeneration>0 && cfg.capacity>0)) {
-      link.href=page.href; state.textContent='比較する2案の年間発電量と蓄電池容量を先に設定してください。単体ヒアリングは開けます。'; panel.hidden=false; return;
-    }
+    const canCompare=cfg.pvGeneration>0 && cfg.packGeneration>0 && cfg.capacity>0;
     const params=new URL(page); const token=crypto.randomUUID(); params.hash='trial='+token;
     link.href=params.href; panel.hidden=false;
-    const n=++epoch; channel?.close(); channel=new BroadcastChannel('jibunden-interview-v1:'+token); context=cfg; scope=customerScope();
+    const n=++epoch; channel?.close(); channel=new BroadcastChannel('jibunden-interview-v1:'+token); context=cfg; scope=customerScope(); billContext=mainBill();
     accepted=null; output.replaceChildren();erase.hidden=false;
-    state.textContent='ヒアリング画面で「本体の比較に反映」を押してください。';
+    state.textContent=canCompare?'ヒアリング画面で「本体の比較に反映」を押してください。':'電気明細は引き継ぎます。本体に比較を戻すには、2案の年間発電量と蓄電池容量を設定して開き直してください。';
     channel.onmessage=event=>{
       if (n!==epoch) return;
       const p=event.data;
-      if (p?.kind==='hello') {channel.postMessage({kind:'context',config:context});return;}
+      if (p?.kind==='hello') {
+        if(scope!==customerScope() || billContext.stamp!==mainBill().stamp || !equal(context,mainConfig())) {
+          channel.postMessage({kind:'rejected'});return;
+        }
+        channel.postMessage({kind:'context',config:context,seasonalBill:billContext.seasonal,canCompare});return;
+      }
       if (p?.kind!=='result') return;
-      if (scope!==customerScope() || !equal(context,mainConfig()) || !equal(context,p.config)) {state.textContent='設備条件が変わりました。ヒアリングを開き直してください。';channel.postMessage({kind:'rejected'});return;}
+      if (!canCompare) {channel.postMessage({kind:'rejected'});return;}
+      if (scope!==customerScope() || !equal(context,mainConfig()) || !equal(context,p.config) || billContext.stamp!==mainBill().stamp) {state.textContent='設備条件または月別の電気明細が変わりました。ヒアリングを開き直してください。';channel.postMessage({kind:'rejected'});return;}
       const battery=p.battery;
-      if (!number(p.load,60000)||p.load<=0||typeof p.sample!=='boolean'||!battery||!number(battery.power,30)||battery.power<=0||
+      if (!number(p.load,60000)||p.load<=0||typeof p.sample!=='boolean'||(billContext.count>0 && p.sample)||
+          (billContext.total!==null && Math.abs(billContext.total-p.load)>1e-6)||!battery||!number(battery.power,30)||battery.power<=0||
           !number(battery.eff,1)||battery.eff<=0||![16,17,18,19,20,21].includes(battery.from)||
           !Array.isArray(p.pv)||!Array.isArray(p.pack)||p.pv.length!==2||p.pack.length!==2||
           !p.pv.every(x=>validParts(x,context.pvGeneration,p.load)&&x.discharge===0)||
           !p.pack.every(x=>validParts(x,context.packGeneration,p.load))) {channel.postMessage({kind:'rejected'});return;}
-      accepted={config:context,load:p.load,sample:p.sample,battery,pv:p.pv,pack:p.pack};
+      accepted={config:context,load:p.load,sample:p.sample,billCount:billContext.count,battery,pv:p.pv,pack:p.pack};
       rows(accepted); erase.hidden=false;
       state.textContent='本体のヒアリング比較に反映しました。見積・帳票には保存されません。';
       channel.postMessage({kind:'accepted'});

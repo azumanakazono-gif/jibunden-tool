@@ -1,4 +1,4 @@
-/* No household details are stored or uploaded. Only aggregate trial results cross tabs. */
+/* No household details are stored or uploaded. Only seasonal aggregates and trial results cross tabs. */
 (() => {
   'use strict';
   const match=location.hash.match(/^#trial=([a-f0-9-]{36})$/i);
@@ -11,20 +11,25 @@
   box.hidden=false;
   channel.onmessage=e=>{
     const p=e.data;
-    if (p?.kind==='context'&&p.config) {
-      cfg=p.config; send.disabled=false;
-      el('batteryCap').value=cfg.capacity;
-      el('batteryCap').readOnly=true;
-      el('batteryOn').checked=true;
-      status.textContent='本体の2案の年間発電量と蓄電池の実効容量で試算します。充放電出力・効率・放電時間はこの画面で設定できます。';
+    if (p?.kind==='context'&&p.config&&!cfg) {
+      cfg=p.config; send.disabled=!p.canCompare;
+      setMainBill(p.seasonalBill);
+      if (p.canCompare) {
+        el('batteryCap').value=cfg.capacity;
+        el('batteryCap').readOnly=true;
+        el('batteryOn').checked=true;
+      }
+      status.textContent=(p.canCompare?'本体の2案の年間発電量と蓄電池の実効容量で試算します。充放電出力・効率・放電時間はこの画面で設定できます。':'本体に比較を戻すには、2案の年間発電量と蓄電池容量を設定して開き直してください。この画面だけの試算は使えます。')+
+        (hasMainBill()?' 月別kWhが登録された季節は本体の電気明細を使います。':'');
       render();
     } else if (p?.kind==='accepted'||p?.kind==='rejected') {
       clearTimeout(ack);
+      if (p.kind==='rejected') send.disabled=true;
       status.textContent=p.kind==='accepted'?'本体の比較に反映しました。元のタブへ戻ってください。':'反映できませんでした。本体側からヒアリングを開き直してください。';
     }
   };
   send.addEventListener('click',()=>{
-    if (!cfg) return;
+    if (!cfg || send.disabled) return;
     if (el('csvMode').value!=='interview') {status.textContent='今回の本体連携は家電ヒアリングのみです。30分値CSVはこの画面で確認してください。';return;}
     const b=batteryConfig();
     if (b.error||!b.b||b.b.cap!==cfg.capacity) {status.textContent='本体の比較に送るには「蓄電池ありも比較する」を選び、出力と効率を確認してください。';return;}
