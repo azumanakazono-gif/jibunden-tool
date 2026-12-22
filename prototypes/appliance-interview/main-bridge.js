@@ -82,9 +82,11 @@
   function mainConfig() {
     const packGeneration = val('ag'), pvGeneration = val('ag-so');
     const nominal = val('bk');
+    const equipment=String(byId('sys-name')?.value??'').normalize('NFKC').replace(/\s/g,'');
+    const a2=[7.7,15.4].includes(rounded(nominal))&&/CB-H55T77A2|スマートPVプラスA2/i.test(equipment);
     let capacity = nominal > 0 && typeof effectiveBatteryKwh === 'function' ? Number(effectiveBatteryKwh(nominal)) : nominal;
     if (!Number.isFinite(capacity) || capacity < 0) capacity = 0;
-    return {packGeneration:rounded(packGeneration),pvGeneration:rounded(pvGeneration),capacity:rounded(capacity),nominal:rounded(nominal),
+    return {packGeneration:rounded(packGeneration),pvGeneration:rounded(pvGeneration),capacity:rounded(capacity),nominal:rounded(nominal),a2,
       packKw:rounded(val('sk')),pvKw:rounded(val('sk-so')),
       preferredDesign:typeof proposalMode!=='undefined'&&proposalMode==='pv_only'?'pv':'pack'};
   }

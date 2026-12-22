@@ -25,7 +25,7 @@
       });
       const t=trial===null?null:Object.fromEntries(['pv','pack'].map(k=>{const x=trial[k]===null?null:obj(trial[k]);return [k,x?{kw:check(x.kw,.001,100),annual:check(x.annual,.001,300000)}:null];}));
       return {version:1,active:one(data.active,keys),monthly:m,devices:list,trial:t,
-        battery:{enabled:yes(battery.enabled),capacity:check(battery.capacity,0,100),power:check(battery.power,.1,30),eff:check(battery.eff,1,100),from:one(battery.from,['16','17','18','19','20','21'])}};
+        battery:{enabled:yes(battery.enabled),a2:battery.a2===undefined?false:yes(battery.a2),capacity:check(battery.capacity,0,100),power:check(battery.power,.1,30),eff:check(battery.eff,1,100),from:one(battery.from,['16','17','18','19','20','21'])}};
     }catch{return null;}
   }
   globalThis.JibundenInterviewData=Object.freeze({clean});

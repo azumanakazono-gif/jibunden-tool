@@ -19,7 +19,7 @@
           season:Object.fromEntries(Object.keys(seasons).map(k=>{const p=q('.seasonPanel[data-season="'+k+'"]');
             return [k,{mode:p.querySelector('.mode').value,power:readNum(p.querySelector('.seasonOverride')),...readBlock(p.querySelector('.seasonFields'),p.querySelector('.seasonalMove .move'),p.querySelector('.seasonExtra'))}];}))};
       }),trial:el('editTrialDesign').checked?Object.fromEntries(['pv','pack'].map(k=>[k,editingDesign?.[k]??null])):null,
-      battery:{enabled:el('batteryOn').checked,capacity:el('editTrialDesign').checked?readNum(el('batteryCap')):null,power:readNum(el('batteryPower')),eff:readNum(el('batteryEff')),from:el('batteryFrom').value}});
+      battery:{enabled:el('batteryOn').checked,a2:usesA2(),capacity:el('editTrialDesign').checked&&!usesA2()?readNum(el('batteryCap')):null,power:readNum(el('batteryPower')),eff:readNum(el('batteryEff')),from:el('batteryFrom').value}});
   }
   function restore(saved){
     const data=JibundenInterviewData.clean(saved);
@@ -45,11 +45,12 @@
         for(const slot of v.extra)addSlot(p.querySelector('.seasonExtra .slotControls'),slot.map(x=>x??''));
       }
     }
+    if(!el('batteryModelField').hidden){el('batteryModel').value=data.battery.a2?'a2':'base';chooseBatteryModel(true);}
     if(data.trial&&linkedDesign){
       el('editTrialDesign').checked=true;
       editingDesign=Object.fromEntries(Object.entries(data.trial).filter(([k,v])=>v&&linkedDesign[k]).map(([k,v])=>[k,{...linkedDesign[k],...v}]));
       el('editTrialDesign').onchange();
-      if(data.battery.capacity!==null)el('batteryCap').value=data.battery.capacity;
+      if(!usesA2()&&data.battery.capacity!==null)el('batteryCap').value=data.battery.capacity;
     }
     el('batteryOn').checked=data.battery.enabled;
     for(const [id,v] of [['batteryPower',data.battery.power],['batteryEff',data.battery.eff],['batteryFrom',data.battery.from]])el(id).value=v??'';
@@ -76,8 +77,7 @@
       setMainBill(p.seasonalBill);
       setMainDesign(cfg);
       if (p.canCompare) {
-        el('batteryCap').value=cfg.capacity;
-        el('batteryCap').readOnly=true;
+        chooseBatteryModel();
         el('batteryOn').checked=true;
       }
       stage.disabled=false;
@@ -103,7 +103,7 @@
     if (!cfg || send.disabled) return;
     if (el('csvMode').value!=='interview') {status.textContent='今回の本体連携は家電ヒアリングのみです。30分値CSVはこの画面で確認してください。';return;}
     const b=batteryConfig();
-    if (b.error||!b.b||b.b.cap<=0||(!el('editTrialDesign').checked&&b.b.cap!==cfg.capacity)) {status.textContent='本体の比較に送るには「蓄電池ありも比較する」を選び、出力と効率を確認してください。';return;}
+    if (b.error||!b.b||b.b.cap<=0||(!el('editTrialDesign').checked&&!usesA2()&&b.b.cap!==cfg.capacity)) {status.textContent='本体の比較に送るには「蓄電池ありも比較する」を選び、出力と効率を確認してください。';return;}
     const inputs=Object.fromEntries(Object.keys(seasons).map(k=>[k,{...monthly[k],...collectSlots(k)}]));
     const selected=readTrialDesign();
     if(!selected) {status.textContent='変更した設計の太陽光容量・年間発電量を確認してください。';return;}
