@@ -7,6 +7,12 @@
   const state = byId('interview-main-status');
   const output = byId('interview-main-values');
   const erase = byId('interview-main-clear');
+  const currentInterview=byId('htgl-hasBill-y')?.closest('.section-card');
+  const customerCard=byId('cn')?.closest('.section-card');
+  if(link&&currentInterview&&customerCard&&currentInterview.parentElement===link.parentElement&&
+     customerCard.parentElement===link.parentElement&&customerCard.nextElementSibling===link){
+    link.insertAdjacentElement('beforebegin',currentInterview);
+  }
   const lifestyleField=byId('ls-preset')?.closest('.field');
   if(link&&lifestyleField&&link.parentElement&&lifestyleField.parentElement?.parentElement===link.parentElement){
     const section=document.createElement('section');
