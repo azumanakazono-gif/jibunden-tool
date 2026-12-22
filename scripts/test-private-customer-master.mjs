@@ -9,7 +9,7 @@ const base=await sql('migration.sql');
 const migration=await sql('migration.customer-master.sql');
 const fake='991000000000000',other='991000000000001',owner='1000001',editor='1000002',viewer='1000003',
   otherUser='1000004',suspended='1000005',admin='1000006';
-const fixture={recipientName:'架空テスト',address:'架空市サンプル町1',revision:0};
+const fixture={recipientName:'架空テスト',revision:0};
 const env={VERCEL_ENV:'production',JIBUNDEN_HEARING_DATABASE:'enforce',JIBUNDEN_CUSTOMER_MASTER:'enforce',
  JIBUNDEN_HEARING_ORIGIN:'https://synthetic.example.invalid',JIBUNDEN_HEARING_SESSION_SECRET:'synthetic-test-not-an-actual-session-secret'};
 function requestWith(handler,{id=fake,sub,method='GET',body,view,headers={}}={}){
@@ -61,13 +61,14 @@ test('private master is isolated, preserves 50 hearing grants, and allows only i
   assert.equal((await call({sub:viewer,method:'PUT',body:fixture})).status,403);
   assert.equal((await put(fixture,{sub:otherUser})).status,403);
   assert.equal((await put(fixture,{id:other})).status,403);
-  assert.deepEqual((await call({sub:editor})).data,{ok:true,recipientName:null,address:null,revision:0,canWrite:true});
+  assert.deepEqual((await call({sub:editor})).data,{ok:true,recipientName:null,revision:0,canWrite:true});
   assert.equal((await put({...fixture,notes:'should not save'})).status,400);
+  assert.equal((await put({...fixture,address:'架空市'})).status,400);
   assert.equal((await put({...fixture,recipientName:'架空町1'})).status,400);
   assert.deepEqual((await put(fixture)).data,{ok:true,revision:1});
   assert.equal((await put(fixture)).status,409);
   const read=await call({sub:viewer});
-  assert.deepEqual(read.data,{ok:true,recipientName:fixture.recipientName,address:fixture.address,revision:1,canWrite:false});
+  assert.deepEqual(read.data,{ok:true,recipientName:fixture.recipientName,revision:1,canWrite:false});
   assert.match(read.headers['Cache-Control'],/no-store/);
   assert.deepEqual((await call({sub:viewer,view:'recipient-slide'})).data,{ok:true,recipientName:fixture.recipientName});
   assert.equal((await call({sub:editor,view:'recipient-slide'})).headers['X-Customer-Write-Context'],undefined);
@@ -78,6 +79,12 @@ test('private master is isolated, preserves 50 hearing grants, and allows only i
    await assert.rejects(db.query(query),/permission denied/i);
   }
   await db.exec('RESET ROLE');
+  await db.query('UPDATE jibunden_customer.master SET address=$1 WHERE proposal_id=$2',['架空の既存住所',fake]);
+  await db.exec('SET ROLE jibunden_hearing_runtime');
+  assert.deepEqual((await put({recipientName:'架空訂正',revision:1})).data,{ok:true,revision:2});
+  assert.deepEqual((await call({sub:editor})).data,{ok:true,recipientName:'架空訂正',revision:2,canWrite:true});
+  await db.exec('RESET ROLE');
+  assert.deepEqual((await db.query('SELECT address,updated_by FROM jibunden_customer.master WHERE proposal_id=$1',[fake])).rows[0],{address:'架空の既存住所',updated_by:editor});
   await db.query('UPDATE public.staff_registry SET status=\'suspended\' WHERE google_sub=$1',[editor]);
   await db.exec('SET ROLE jibunden_hearing_runtime');
   assert.equal((await call({sub:editor})).status,404);
