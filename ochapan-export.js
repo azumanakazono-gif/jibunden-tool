@@ -44,6 +44,7 @@
     const comments=noteLines(normalizedNote,expanded?60:40);
     const nameTag=model?'モデルケース':(name.trim()||'ご自宅');
     const years=c.warrantyYears, period=years+'年間', generation=kwh(f.generation), use=kwh(f.usage);
+    const equipmentWarranty='20年保証'; // 表示の既定。費用・発電量に使う試算期間とは別。
     const hasSub=f.subsidy>0 && !['none','unconfirmed','確認中','なし','対象外'].includes(String(subsidyStatus).trim());
     const a=yen(c.monthlyElectricBill), b=yen(m.remainBill);
     const month=Math.round(c.monthlyElectricBill)-Math.round(m.remainBill);
@@ -127,9 +128,10 @@
     {
       const p=slide({footer:'工事費と保証条件は、正式見積・契約書でご確認ください。'});
       p.title([ps(nameTag+'の「'),ps('じぶん電気',K.jade),ps('」プラン')]);p.desc('屋根でつくった電気を日中に使い、余った分は蓄電池にためて夜に使います。');
-      p.img('house');[['太陽光パネル',n(c.solarCapacityKW,2)+' kW'],['年間発電量','約'+generation],['蓄電池の容量',n(c.batteryCapacityKWh,2)+' kWh'],['機器の保証期間',model?period+'（例）':'契約前に確認']].forEach(([label,val],i)=>{
+      p.img('house');[['太陽光パネル',n(c.solarCapacityKW,2)+' kW'],['年間発電量','約'+generation],['蓄電池の容量',n(c.batteryCapacityKWh,2)+' kWh'],['機器の保証期間',equipmentWarranty+(model?'（例）':'')]].forEach(([label,val],i)=>{
         const y=97+i*48;p.tx(label,359,y,162,38,14,{color:K.muted});p.tx(val,522,y,162,38,19,{bold:true,color:i===3?K.jade:K.ink,align:'right'});if(i<3)p.rule(359,y+43,325);
       });
+      p.tx('※ 適用機器・保証条件は契約前に確認',359,284,325,16,10,{color:K.muted,align:'right'});
       p.band([ps(hasSub?'補助金を差し引く前の工事費（税込）　　':'工事費（税込）　　',K.white),ps('約'+man(f.gross,1),K.gold,24)],306,46);
     }
     {
