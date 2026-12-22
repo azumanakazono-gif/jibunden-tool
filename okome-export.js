@@ -18,7 +18,7 @@
     }
     return loaded;
   }
-  function render(pres,{c,m,f,model=false,name='',beforePlan='',afterPlan='',note='',subsidyStatus='',saleNote='',tariff=null},assets) {
+  function render(pres,{c,m,f,model=false,name='',coverRecipient='',beforePlan='',afterPlan='',note='',subsidyStatus='',saleNote='',tariff=null},assets) {
     const who=model?'モデルケース':(name.trim()||'ご自宅'), years=c.warrantyYears, period=years+'年間';
     const warranty='20年保証'+(model?'（例）':'');
     const pastLabel=c.beforeBillLabel||'入力条件による概算';
@@ -85,7 +85,7 @@
       const p=frame();p.img('cover',117.39,4,485.22,322);
       p.box(30,327,660,.7,L);
       p.img('logo',32,345,145,46);p.box(178,342,512,50,G);
-      p.tx(who+'　太陽光発電と蓄電池のご提案',189,342,490,50,22,{serif:true,color:W,align:'center'});
+      p.tx((!model&&typeof coverRecipient==='string'&&coverRecipient.trim()?coverRecipient.trim():who)+'　太陽光発電と蓄電池のご提案',189,342,490,50,22,{serif:true,color:W,align:'center'});
     }
     {
       const p=frame([who+'の電気の使い方と','料金プラン'],[c.familyComposition,c.lifestyleNote].filter(Boolean).join('。')||'電気の使い方と、導入前・導入後の料金プランを整理しました。',pastLabel+'に基づく表示です。実績が不足する場合、年間値は換算した目安です。');
