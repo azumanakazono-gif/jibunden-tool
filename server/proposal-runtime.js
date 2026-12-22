@@ -5,6 +5,8 @@ const required=['JIBUNDEN_PROPOSAL_HISTORY_INDEX','JIBUNDEN_PROPOSAL_CALCULATION
  'JIBUNDEN_PRIVATE_CREATION','JIBUNDEN_PROPOSAL_PAYMENT_WRITE','JIBUNDEN_CUSTOMER_MASTER'];
 // Do not display an apparently usable authenticated path for incomplete deployment settings.
 function connectionsConfigured(env){
+ // Owner-pull index trial is not sufficient to enable the new UI.
+ if(env.JIBUNDEN_LEDGER_TRANSPORT==='owner-pull')return false;
  try{
   const sheet=new URL(env.JIBUNDEN_HEARING_PROPOSAL_SHEET_URL), db=new URL(env.JIBUNDEN_HEARING_DATABASE_URL);
   return sheet.origin==='https://script.google.com' && !sheet.search && !sheet.hash && !sheet.username && !sheet.password &&

@@ -8,3 +8,10 @@ Before activation:
 2. Configure an isolated synthetic workbook and verify owner authorization, stale leases, retry/duplicate behavior and read/write roundtrip.
 3. Request authorization for an outbound Google trigger only, with no public Google deployment and no change to the existing legacy URLs. Verify worker delivery and rollback before enabling any production route. Keep JIBUNDEN_LEDGER_TRANSPORT unset until this is done.
 4. Add short queue retention and operator recovery checks before using real data. Never put customer name, address, or documents in the queue.
+
+Index-only synthetic trial: stage the migration and the bound trigger in a separate
+synthetic file, pin that exact file with JIBUNDEN_OWNER_TRIAL_WORKBOOK_ID, and
+keep the trial disabled outside this isolated verification. The trial route
+returns “pending” rather than reporting a save; this build deliberately does
+not make the new general UI ready under owner-pull. No calculator or payment
+writes are sent through this trial, and it does not change old deployments.

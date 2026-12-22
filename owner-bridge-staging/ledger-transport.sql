@@ -61,4 +61,35 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 $$;
 REVOKE ALL ON FUNCTION jibunden_hearing.queue_ledger_transport_job(text,uuid,jsonb),jibunden_hearing.claim_ledger_transport_job(),jibunden_hearing.complete_ledger_transport_job(uuid,uuid,jsonb),jibunden_hearing.read_ledger_transport_job(text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION jibunden_hearing.queue_ledger_transport_job(text,uuid,jsonb),jibunden_hearing.claim_ledger_transport_job(),jibunden_hearing.complete_ledger_transport_job(uuid,uuid,jsonb),jibunden_hearing.read_ledger_transport_job(text,uuid) TO jibunden_hearing_runtime;
+-- Narrow index-only trial functions. No customer JSON can be written by this path.
+CREATE OR REPLACE FUNCTION jibunden_hearing.queue_ledger_transport_index(p_sub text,p_key uuid,p_payload jsonb)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE queued uuid;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.staff_registry s WHERE s.google_sub=p_sub AND s.status='approved' AND s.role='admin')
+    OR p_payload->>'action' IS DISTINCT FROM 'verifiedProposalIndex'
+    OR (p_payload - ARRAY['action','signature','bridgeProof','time']) <> '{}'::jsonb THEN
+  RETURN NULL;
+ END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('jibunden-index:'||p_sub,0));
+ SELECT j.id INTO queued FROM jibunden_hearing.ledger_transport_jobs j
+ WHERE j.requested_by=p_sub AND j.payload->>'action'='verifiedProposalIndex'
+   AND j.finished_at IS NULL AND j.expires_at>clock_timestamp()
+ ORDER BY j.queued_at LIMIT 1;
+ RETURN COALESCE(queued,jibunden_hearing.queue_ledger_transport_job(p_sub,p_key,p_payload));
+END
+$$;
+CREATE OR REPLACE FUNCTION jibunden_hearing.read_ledger_transport_index(p_sub text,p_id uuid)
+RETURNS TABLE(finished boolean,result jsonb)
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+ SELECT r.finished,r.result FROM jibunden_hearing.read_ledger_transport_job(p_sub,p_id) r
+ JOIN jibunden_hearing.ledger_transport_jobs j ON j.id=p_id
+ WHERE j.payload->>'action'='verifiedProposalIndex'
+$$;
+CREATE OR REPLACE FUNCTION jibunden_hearing.clean_ledger_transport_jobs()
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+ DELETE FROM jibunden_hearing.ledger_transport_jobs WHERE expires_at<clock_timestamp()
+$$;
+REVOKE ALL ON FUNCTION jibunden_hearing.queue_ledger_transport_index(text,uuid,jsonb),jibunden_hearing.read_ledger_transport_index(text,uuid),jibunden_hearing.clean_ledger_transport_jobs() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION jibunden_hearing.queue_ledger_transport_index(text,uuid,jsonb),jibunden_hearing.read_ledger_transport_index(text,uuid),jibunden_hearing.clean_ledger_transport_jobs() TO jibunden_hearing_runtime;
 COMMIT;

@@ -13,6 +13,13 @@ const matches=(secret,value)=>{
  const m=typeof value==='string'?/^Bearer ([a-z0-9_-]{43,128})$/i.exec(value):null;
  return !!m&&m[1].length===secret.length&&timingSafeEqual(Buffer.from(m[1]),Buffer.from(secret));
 };
+export function sanitizeIndexResult(value){
+ if(value?.ok!==true||!Array.isArray(value.rows)||value.rows.length>5000)return {ok:false};
+ const validCategories=new Set(['pv','pv_battery','solar_only','battery','repower']);
+ return {ok:true,rows:value.rows.flatMap(row=>typeof row?.id==='string'&&/^[1-9][0-9]{0,15}$/.test(row.id)&&Number.isSafeInteger(Number(row.id))?
+  [{id:row.id,category:validCategories.has(row.category)?row.category:null,
+    updatedAt:typeof row.updatedAt==='string'&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(row.updatedAt)?row.updatedAt:null}]:[])};
+}
 export function makePrivateLedgerWorker({env=process.env,pool}={}){
  return async(req,res)=>{
   const reply=(status,body)=>{res.setHeader('Cache-Control','private, no-store');return res.status(status).json(body);};
@@ -24,13 +31,15 @@ export function makePrivateLedgerWorker({env=process.env,pool}={}){
   if(!body||typeof body!=='object'||Array.isArray(body))return reply(400,{ok:false});
   try{
    if(body.operation==='claim'&&Object.keys(body).length===1){
-    const db=await pool();const r=await db.query('SELECT * FROM jibunden_hearing.claim_ledger_transport_job()');
+    const db=await pool();
+    if(env.JIBUNDEN_OWNER_INDEX_TRIAL==='enforce')await db.query('SELECT jibunden_hearing.clean_ledger_transport_jobs()');
+    const r=await db.query('SELECT * FROM jibunden_hearing.claim_ledger_transport_job()');
     return reply(200,{ok:true,job:r.rows[0]||null});
    }
    if(body.operation==='complete'&&Object.keys(body).length===4&&uuid.test(body.id||'')&&uuid.test(body.lease||'')&&
       body.result&&typeof body.result==='object'&&!Array.isArray(body.result)&&JSON.stringify(body.result).length<=100000){
     const db=await pool();const r=await db.query('SELECT jibunden_hearing.complete_ledger_transport_job($1::uuid,$2::uuid,$3::jsonb) AS completed',
-     [body.id,body.lease,JSON.stringify(body.result)]);
+     [body.id,body.lease,JSON.stringify(env.JIBUNDEN_OWNER_INDEX_TRIAL==='enforce'?sanitizeIndexResult(body.result):body.result)]);
     return r.rows[0]?.completed===true?reply(200,{ok:true}):reply(409,{ok:false});
    }
    return reply(400,{ok:false});

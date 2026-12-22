@@ -5,6 +5,9 @@ function runOwnerLedgerWorker_() {
   if (properties.getProperty('JIBUNDEN_OWNER_PULL_ENABLED') !== 'enforce') return;
   const token = properties.getProperty('JIBUNDEN_LEDGER_WORKER_TOKEN') || '';
   if (!/^[a-zA-Z0-9_-]{43,128}$/.test(token)) return;
+  const expectedSheet = properties.getProperty('JIBUNDEN_OWNER_TRIAL_WORKBOOK_ID') || '';
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  if (!expectedSheet || !spreadsheet || spreadsheet.getId() !== expectedSheet) return;
   const url = 'https://jibunden-tool.vercel.app/api/private-ledger-worker';
   function workerPost_(data) {
     const r = UrlFetchApp.fetch(url, {
@@ -20,7 +23,7 @@ function runOwnerLedgerWorker_() {
   try {
     const claim = workerPost_({operation: 'claim'});
     const j = claim && claim.ok === true && claim.job;
-    if (!j || !j.payload || !/^[0-9a-f-]{36}$/i.test(j.id || '') || !/^[0-9a-f-]{36}$/i.test(j.lease || '')) return;
+    if (!j || !j.payload || j.payload.action !== 'verifiedProposalIndex' || !/^[0-9a-f-]{36}$/i.test(j.id || '') || !/^[0-9a-f-]{36}$/i.test(j.lease || '')) return;
     // Existing doPost checks admission/signature, exact action and ownership envelope.
     const handled = doPost({postData:{contents:JSON.stringify(j.payload)}});
     const resultRaw = handled.getContent();

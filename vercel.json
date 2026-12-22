@@ -52,6 +52,10 @@
     {
       "source": "/api/proposal-update",
       "destination": "/api/protected?__jibRoute=proposal-update"
+    },
+    {
+      "source": "/api/private-ledger-worker",
+      "destination": "/api/protected?__jibRoute=private-ledger-worker"
     }
   ]
 }

@@ -27,5 +27,15 @@ test('owner job stays private, conflicting retries do not overwrite it, only a l
   assert.equal(await complete(wrong),false);assert.equal(await complete(job.lease),true);assert.equal(await complete(job.lease),false);
   const read=async sub=>(await db.query('SELECT * FROM jibunden_hearing.read_ledger_transport_job($1,$2)',[sub,id])).rows;
   assert.deepEqual(await read('1000003'),[]);assert.deepEqual(await read('1000001'),[{finished:true,result:{ok:true}}]);
+  const index=async(sub,key,body=payload)=>(await db.query('SELECT jibunden_hearing.queue_ledger_transport_index($1,$2,$3) AS id',[sub,key,JSON.stringify(body)])).rows[0].id;
+  assert.equal(await index('1000002',wrong),null);
+  assert.equal(await index('1000001',wrong,{...payload,customerName:'must be refused'}),null);
+  assert.equal(await index('1000001',wrong,{...payload,action:'verifiedProposalCalculation'}),null);
+  const indexId=await index('1000001',wrong);
+  assert.ok(indexId);assert.notEqual(indexId,id);
+  assert.equal(await index('1000001','00000000-0000-4000-8000-000000000003',{...payload,time:'1797979000001'}),indexId);
+  const readIndex=async(sub)=>(await db.query('SELECT * FROM jibunden_hearing.read_ledger_transport_index($1,$2)',[sub,indexId])).rows;
+  assert.deepEqual(await readIndex('1000001'),[{finished:false,result:null}]);
+  assert.deepEqual(await readIndex('1000003'),[]);
  }finally{await db.close();}
 });

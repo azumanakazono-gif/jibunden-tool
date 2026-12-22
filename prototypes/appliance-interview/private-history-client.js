@@ -2,7 +2,14 @@
 (function(root){
  'use strict';
  const idOk=id=>typeof id==='string'&&/^[1-9][0-9]{0,15}$/.test(id)&&Number.isSafeInteger(Number(id));
- function createPrivateHistoryClient({fetcher, onClear=()=>{}}){
+ const validJob=id=>typeof id==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+ const pause=(ms,signal)=>new Promise(resolve=>{
+  if(signal.aborted)return resolve();
+  const done=()=>{clearTimeout(timer);signal.removeEventListener('abort',done);resolve();};
+  const timer=setTimeout(done,ms);
+  signal.addEventListener('abort',done,{once:true});
+ });
+ function createPrivateHistoryClient({fetcher, onClear=()=>{}, wait=pause}){
   let epoch=0, current=null;const pending=new Set();
   function invalidate(){
    epoch++;current=null;
@@ -14,11 +21,21 @@
    const generation=epoch,controller=new AbortController();
    pending.add(controller);
    try{
-    const r=await fetcher(path,{method:'GET',credentials:'same-origin',cache:'no-store',
-      redirect:'error',mode:'same-origin',referrerPolicy:'no-referrer',signal:controller.signal});
-    if(!r.ok||generation!==epoch||!currentRequest())return null;
-    const value=await r.json();
-    return generation===epoch&&currentRequest()?value:null;
+    let next=path,job=null;
+    for(let i=0;i<29;i++){
+     const r=await fetcher(next,{method:'GET',credentials:'same-origin',cache:'no-store',
+       redirect:'error',mode:'same-origin',referrerPolicy:'no-referrer',signal:controller.signal});
+     if(!r.ok||generation!==epoch||!currentRequest())return null;
+     const value=await r.json();
+     if(generation!==epoch||!currentRequest())return null;
+     if(r.status!==202)return value;
+     // Only the index currently supports owner-pull. Accept no URL from the response.
+     if(path!=='/api/proposal-history-index'||value?.pending!==true||!validJob(value.job)||(job!==null&&job!==value.job))return null;
+     job=value.job;next=path+'?job='+encodeURIComponent(job);
+     if(i===28)return null;
+     await wait(3000,controller.signal);
+     if(generation!==epoch||!currentRequest())return null;
+    }
    }catch{return null;}finally{pending.delete(controller);}
   }
   async function index(){
