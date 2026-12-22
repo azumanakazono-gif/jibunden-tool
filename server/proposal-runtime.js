@@ -1,5 +1,6 @@
 // A single switch controls UI routing so a partially configured rollout cannot mix read/write paths.
 import {DB_NAME,DB_ROLE,hearingDatabaseEnabled} from '../prototypes/appliance-interview/db/config.mjs';
+import {privateProposalCohortAllows} from './proposal-cohort.js';
 const required=['JIBUNDEN_PROPOSAL_HISTORY_INDEX','JIBUNDEN_PROPOSAL_CALCULATION','JIBUNDEN_PROPOSAL_UPDATE',
  'JIBUNDEN_PRIVATE_CREATION','JIBUNDEN_PROPOSAL_PAYMENT_WRITE','JIBUNDEN_CUSTOMER_MASTER'];
 // Do not display an apparently usable authenticated path for incomplete deployment settings.
@@ -20,7 +21,7 @@ export function makeRuntimeConfigHandler(env=process.env){
   res.setHeader('Content-Type','application/javascript; charset=utf-8');
   res.setHeader('X-Content-Type-Options','nosniff');
   if(req.method!=='GET')return res.status(405).end();
-  const requested=env.VERCEL_ENV==='production'&&env.JIBUNDEN_PRIVATE_PROPOSALS==='enforce';
+  const requested=privateProposalCohortAllows(req,env);
   let originOK=false;
   try{const o=new URL(env.JIBUNDEN_HEARING_ORIGIN);originOK=o.protocol==='https:'&&o.origin===env.JIBUNDEN_HEARING_ORIGIN&&o.host===req.headers.host;}catch{}
   const ready=requested&&originOK&&hearingDatabaseEnabled(env)&&required.every(k=>env[k]==='enforce')&&connectionsConfigured(env);
