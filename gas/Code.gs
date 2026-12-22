@@ -164,7 +164,11 @@ function doPost(e) {
   try {
     lock.waitLock(10000);
     const data = JSON.parse((e.postData && e.postData.contents) || '{}');
+    if (data.action === 'verifiedProposalIndex') return _proposalIndexForTool(data);
     if (!_tokenOk(data.token)) return _json({ ok: false, status: 'error', error: 'unauthorized' });
+    if (PropertiesService.getScriptProperties().getProperty('JIBUNDEN_LOCK_RAW_WRITES') === 'enforce' && !_verifiedUsageId(data))
+      return _json({ok:false,status:'error',error:'authenticated proposal save required'});
+
     if (!data.id) return _json({ ok: false, status: 'error', error: 'id required' });
 
     const verifiedUsageId = _verifiedUsageId(data);
@@ -245,6 +249,7 @@ function doGet(e) {
       const who = _resolveUser({ author: p.author });
       return _json({ ok: true, status: 'success', user: who.user, source: who.source });
     }
+    if (_rawHistoryGuard()) return _json({ok:false,status:'error',error:'authenticated proposal history required'});
     const sheet = _sheet();
     const lastRow = sheet.getLastRow();
     if (lastRow < 2) return _json({ ok: true, status: 'success', rows: [] });
@@ -272,4 +277,37 @@ function doGet(e) {
 function _json(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+function _rawHistoryGuard() {
+  return PropertiesService.getScriptProperties().getProperty('JIBUNDEN_LOCK_RAW_HISTORY') === 'enforce';
+}
+
+function _proposalIndexForTool(data) {
+  const props = PropertiesService.getScriptProperties();
+  const secret = props.getProperty('JIBUNDEN_HEARING_LOG_SECRET') || '';
+  const t = String(data.time || '');
+  const signature = String(data.signature || '');
+  if (secret.length < 32 || !/^[0-9]{13}$/.test(t) || Math.abs(Date.now()-Number(t))>90000 || !/^[0-9a-f]{64}$/.test(signature))
+    return _json({ok:false,status:'error',error:'unauthorized'});
+  const expected = Utilities.computeHmacSha256Signature('jibunden-proposal-index-v1\n'+t,secret,Utilities.Charset.UTF_8)
+    .map(v=>(v & 255).toString(16).padStart(2,'0')).join('');
+  let difference=0;
+  for(let i=0;i<64;i++) difference |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  if(difference!==0)return _json({ok:false,status:'error',error:'unauthorized'});
+  const sheet = _sheet();
+  const lastRow = sheet.getLastRow();
+  if(lastRow<2)return _json({ok:true,rows:[]});
+  const headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0].map(x=>x.trim());
+  const pick=names=>{
+    const hits=headers.flatMap((header,index)=>names.includes(header)?[index+1]:[]);
+    if(hits.length!==1)throw new Error('invalid proposal index columns');
+    return sheet.getRange(2,hits[0],lastRow-1,1).getDisplayValues().map(row=>row[0]);
+  };
+  const ids=pick(['id','proposal_id','提案ID']), dates=pick(['updated_at']), cats=pick(['category']);
+  const allowed=['pv','pv_battery','solar_only','battery','repower'];
+  const rows=ids.flatMap((id,i)=>/^[1-9][0-9]{0,15}$/.test(id)&&Number.isSafeInteger(Number(id))?
+   [{id,updatedAt:/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/.test(dates[i])?dates[i]:null,
+     category:allowed.includes(cats[i])?cats[i]:null}]:[]);
+  return _json({ok:true,rows});
 }
