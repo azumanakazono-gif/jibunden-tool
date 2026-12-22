@@ -39,3 +39,9 @@ test('reference page 5 uses exact shown typography, degraded generation and corr
  assert(expensive[4].join(' ').includes('過去12か月の実績'));
  assert(!render()[4].join(' ').includes('過去12か月の実績'));
 });
+test('private recipient is confined to the customer cover and omitted from model',()=>{
+ const p=render({name:'',coverRecipient:'架空の宛名 様'});
+ assert.match(p[0].join(' '),/架空の宛名/);
+ assert.doesNotMatch(p.slice(1).flat().join(' '),/架空の宛名/);
+ assert.doesNotMatch(render({model:true,coverRecipient:'架空の宛名 様'}).flat().join(' '),/架空の宛名/);
+});
