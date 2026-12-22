@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHmac} from 'node:crypto';
 import vm from 'node:vm';
-import {makeCalculationHandler} from '../api/proposal-calculation.js';
+import {makeCalculationHandler} from '../server/proposal-calculation.js';
 
 const secret='synthetic-test-signing-key-is-longer-than-32';
 const env={

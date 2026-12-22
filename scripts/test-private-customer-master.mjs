@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
-import {makeCustomerMasterHandler} from '../api/customer-master.js';
+import {makeCustomerMasterHandler} from '../server/customer-master.js';
 import {COOKIE_NAME,issueSession} from '../prototypes/appliance-interview/db/staff-session.mjs';
 const sql=name=>readFile(new URL('../prototypes/appliance-interview/db/'+name,import.meta.url),'utf8');
 const base=await sql('migration.sql');

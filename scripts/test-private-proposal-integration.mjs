@@ -4,10 +4,10 @@ import {readFileSync} from 'node:fs';
 import {createHmac} from 'node:crypto';
 import vm from 'node:vm';
 import {PGlite} from '@electric-sql/pglite';
-import {makePrivateCreateHandler} from '../api/proposal-create.js';
-import {makeCalculationHandler} from '../api/proposal-calculation.js';
-import {makeProposalUpdateHandler} from '../api/proposal-update.js';
-import {makeCustomerMasterHandler} from '../api/customer-master.js';
+import {makePrivateCreateHandler} from '../server/proposal-create.js';
+import {makeCalculationHandler} from '../server/proposal-calculation.js';
+import {makeProposalUpdateHandler} from '../server/proposal-update.js';
+import {makeCustomerMasterHandler} from '../server/customer-master.js';
 import {COOKIE_NAME,issueSession} from '../prototypes/appliance-interview/db/staff-session.mjs';
 const secret='synthetic-only-bridge-credential-12345678';
 const env={VERCEL_ENV:'production',JIBUNDEN_HEARING_DATABASE:'enforce',JIBUNDEN_PRIVATE_CREATION:'enforce',
