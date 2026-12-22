@@ -4,7 +4,7 @@
 [hidden]{display:none!important}.csvGraph{height:58px;display:grid;grid-template-columns:repeat(48,1fr);gap:1px;align-items:end;margin-top:8px;border-bottom:1px solid var(--line)}.csvGraph span{display:block;background:#4f8d70;border-radius:2px 2px 0 0}.csvTicks{display:flex;justify-content:space-between;font-size:11px}.csvCols{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.csvBox select,.csvBox input[type=file]{max-width:100%}.csvBox label{min-width:0}.csvBox p{margin-block:8px}.csvBox .row{margin-block:8px}
 #sampleNote{margin:12px 0 0;padding:10px 12px;background:#f4f8ed;border-left:3px solid var(--green);border-radius:4px}#sampleNote p{margin:2px 0}.sampleBadge{font-weight:bold;color:#275e49}
 #annualOut{border-top:1px solid var(--line);margin-top:17px;padding-top:10px}#annualOut h3{margin:0 0 8px}#annualOut .save{margin-block:8px}#annualOut .compare{margin-top:5px}
-#batterySettings{margin:10px 0}#batterySettings input[type=number]{width:94px}.batteryResult{border-left:3px solid #3a765a;padding-left:10px;margin:12px 0}
+#batterySettings{margin:10px 0}.battery-capacity-pair{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.battery-capacity-pair input{max-width:100%;box-sizing:border-box}#batterySettings input[type=number]{width:94px}.batteryResult{border-left:3px solid #3a765a;padding-left:10px;margin:12px 0}
 #pvStatus{margin-top:8px}.pvBreakdown{margin:13px 0;padding:10px 12px;background:#eef5ec;border-radius:7px}.pvBreakdown h4{margin:0 0 6px}.pvBreakdown dl{margin:0}.pvBreakdown dt{font-weight:700}.pvBreakdown dd{margin:0 0 6px}
 
 #seasonTabs{position:sticky;top:0;z-index:10;display:flex;flex-wrap:nowrap;gap:8px;padding:8px 10px;margin:0 0 12px;background:#f4f6f1;border:1px solid var(--line);border-radius:12px;box-shadow:0 3px 8px #20392f14}
@@ -32,7 +32,8 @@ html{scroll-padding-top:80px}
 <p id="pvStatus" class="dense" role="status"></p><p id="pvManualHint" class="dense muted">1,100はサンプルの仮定です。設計資料の年間発電量を入れるとそちらを優先。時間ごとの発電配分は季節別モデルで、屋根の方位・影・天候は個別には計算しません。</p></section>
 <section class="box csvBox"><div class="title"><span class="num">＋</span><h2>蓄電池で夕方・夜の買電を減らす</h2></div>
 <label class="check"><input id="batteryOn" type="checkbox" checked> 蓄電池ありも比較する</label>
-<div id="batterySettings" class="csvCols"><label>蓄電できる容量（kWh）<input id="batteryCap" type="number" min="0" max="100" step="any" value="7.7"></label><label>最大充放電出力（kW）<input id="batteryPower" type="number" min=".1" max="30" step="any" value="3"></label><label>往復効率（％）<input id="batteryEff" type="number" min="1" max="100" step="any" value="90"></label><label>放電開始<select id="batteryFrom"><option value="16">16時</option><option value="17" selected>17時</option><option value="18">18時</option><option value="19">19時</option><option value="20">20時</option><option value="21">21時</option></select></label></div>
+<div id="batterySettings" class="csvCols"><div class="battery-capacity-pair"><label>蓄電できる容量（kWh）<input id="batteryNominal" type="text" placeholder="未設定" readonly aria-describedby="batteryCapacityHint"></label><label>実際に使える容量（kWh）<input id="batteryCap" aria-describedby="batteryCapacityHint" type="number" min="0" max="100" step="any" value="7.7"></label></div><label>最大充放電出力（kW）<input id="batteryPower" type="number" min=".1" max="30" step="any" value="3"></label><label>往復効率（％）<input id="batteryEff" type="number" min="1" max="100" step="any" value="90"></label><label>放電開始<select id="batteryFrom"><option value="16">16時</option><option value="17" selected>17時</option><option value="18">18時</option><option value="19">19時</option><option value="20">20時</option><option value="21">21時</option></select></label></div>
+<p class="muted dense" id="batteryCapacityHint">左はカタログ上の容量、右は試算に使う実効容量です。</p>
 <p class="muted dense">昼の太陽光の余りで充電し、指定時刻から24時まで使うモデルです。数値は試算用の仮定で、特定機種の仕様ではありません。系統充電・料金差による節約は含みません。</p></section>
 <div id="interviewPanel">
 <section class="box"><div class="title"><span class="num">01</span><h2>電気明細の月間使用量</h2></div>
@@ -248,6 +249,8 @@ function setMainDesign(cfg){
  const candidates={pv:{label:'太陽光のみ',kw:cfg.pvKw,annual:cfg.pvGeneration},
    pack:{label:'太陽光＋蓄電池',kw:cfg.packKw,annual:cfg.packGeneration}};
  const positive=(value,max)=>typeof value==='number'&&Number.isFinite(value)&&value>0&&value<=max;
+ const nominal=positive(cfg.nominal,100)?cfg.nominal:null;
+ $('batteryNominal').value=nominal??'';
  const known=Object.fromEntries(Object.entries(candidates).filter(([,v])=>positive(v.kw,100)&&positive(v.annual,300000)));
  const select=$('mainDesignPick'),available=Object.keys(known);
  if(!available.length)return;
@@ -277,6 +280,7 @@ function setMainDesign(cfg){
   $('pvOverride').readOnly=!editable;
   $('pvYield').readOnly=true;
   $('batteryCap').readOnly=!editable&&originalBatteryCapacity!==null;
+  $('batteryCapacityHint').textContent=editable&&nominal!==null?'公称の蓄電容量は本体の値です。試算にはここで設定した実効容量を使います。':'左はカタログ上の容量、右は試算に使う実効容量です。';
   render();
  };
  select.onchange=()=>{saveVisibleDesign();apply();};
