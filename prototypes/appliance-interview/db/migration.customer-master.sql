@@ -26,7 +26,7 @@ RETURNS TABLE(recipient_name text,address text,revision int,can_write boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp
 AS $$
  SELECT m.recipient_name,
-        NULL::text,
+        CASE WHEN p_view = 'private' THEN m.address END,
         CASE WHEN p_view = 'private' THEN coalesce(m.revision,0) END,
         CASE WHEN p_view = 'private' THEN g.can_write END
  FROM jibunden_customer.access_grants g
@@ -45,11 +45,11 @@ AS $$
  ), written AS (
   INSERT INTO jibunden_customer.master AS m (proposal_id,recipient_name,address,updated_by)
   SELECT a.proposal_id,p_name,p_address,p_sub FROM authorized a
-  WHERE p_address IS NULL AND p_revision BETWEEN 0 AND 2147483646 AND (p_revision=0 OR EXISTS (
+  WHERE p_revision BETWEEN 0 AND 2147483646 AND (p_revision=0 OR EXISTS (
    SELECT 1 FROM jibunden_customer.master b WHERE b.proposal_id=a.proposal_id AND b.revision=p_revision
   ))
   ON CONFLICT(proposal_id) DO UPDATE SET
-   recipient_name=EXCLUDED.recipient_name,revision=m.revision+1,
+   recipient_name=EXCLUDED.recipient_name,address=EXCLUDED.address,revision=m.revision+1,
    updated_by=EXCLUDED.updated_by,updated_at=now()
    WHERE m.revision=p_revision
   RETURNING m.revision
