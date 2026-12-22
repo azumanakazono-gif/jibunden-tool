@@ -48,6 +48,12 @@ test('private master is isolated, preserves 50 hearing grants, and allows only i
   await db.exec('SET ROLE jibunden_hearing_runtime');
   const handler=makeCustomerMasterHandler({env,pool:async()=>db});
   const call=opts=>requestWith(handler,opts);
+  assert.deepEqual((await call({sub:editor,view:'access'})).data,{ok:true,canView:true,canWrite:true});
+  assert.deepEqual((await call({sub:viewer,view:'access'})).data,{ok:true,canView:true,canWrite:false});
+  const outsider=await call({sub:otherUser,view:'access'});
+  assert.deepEqual(outsider.data,{ok:true,canView:false,canWrite:false});
+  assert.equal(outsider.headers['X-Customer-Write-Context'],undefined);
+  assert.equal((await call({sub:suspended,view:'access'})).status,403);
   const scoped=await call({sub:editor});
   const scope=scoped.headers['X-Customer-Write-Context'];
   assert.match(scope,/^[a-zA-Z0-9_-]{43}$/);
