@@ -62,6 +62,13 @@ function resolvePower(preset,ref,raw,overrideUnit,seasonValue){
  const shared=raw!==''?Number(raw):ref?.value??preset.value;
  return {unit,shared,value:seasonValue?Number(seasonValue):shared};
 }
+const ecoCuteGuide={summer:1000,mid:1000,winter:1500};
+function resolveEcoCutePower(season,unit,measured,seasonMeasured,spec){
+ const first=[seasonMeasured,measured,spec].findIndex(input=>input&&input.value!=='');
+ if(first===-1)return {unit:'w',value:ecoCuteGuide[season],valid:true,source:season==='winter'?'冬期高温の目安':'通常期の目安'};
+ const input=[seasonMeasured,measured,spec][first],value=Number(input.value);
+ return {unit:first===2?'w':unit,value,valid:input.validity.valid&&Number.isFinite(value)&&value>0,source:['季節別の実測値','共通の実測値','機種の仕様値'][first]};
+}
 function slotEnergy(unit,value,duration,count=1){return count*(unit==='w'?value*duration/1000:value);}
 function activeSchedule(base,mode,seasonal){
  if(mode==='off')return null;
@@ -164,6 +171,13 @@ function add(id, sample, place=''){
   area.querySelector('.addSlot').onclick=()=>{addSlot(area);render();};
  }
  if(id==='water'){
+  const details=d.querySelector('.details:not(.seasonal)');
+  details.querySelector('summary').firstChild.textContent='消費電力の根拠・個別入力 ';
+  details.querySelector('.override').parentNode.firstChild.textContent='実測値（全季節共通）';
+  details.querySelector('.override').placeholder='不明なら空欄';
+  details.insertAdjacentHTML('beforeend','<div class="row"><label>機種の仕様値：夏・春秋（W）<input class="ecoSpecNormal" type="number" min=".01" step="any" inputmode="decimal" placeholder="目安 1,000"></label><label>機種の仕様値：冬（W）<input class="ecoSpecWinter" type="number" min=".01" step="any" inputmode="decimal" placeholder="目安 1,500"></label></div><p class="muted">型番が分かればメーカー仕様表の消費電力を入力します。加熱能力ではありません。季節別の実測値 → 共通の実測値 → 機種の仕様値 → 目安の順で使用します。冬の1,500 Wは冬期高温の定格例で、実際の平均値ではありません。 <a href="https://panasonic.jp/ecocute/products/HE-JPU37NQS/spec.html" target="_blank" rel="noopener noreferrer">仕様例（370 L）</a></p>');
+  for(const input of d.querySelectorAll('.seasonOverride')){input.parentNode.firstChild.textContent='この季節の実測値';input.placeholder='不明なら空欄';}
+  d.querySelector('.seasonal > p').textContent='季節別に時刻・時間・実測値を変更できます。特に分からない季節は「通年と同じ」のままで、消費電力だけ季節の目安や仕様値が適用されます。個別の実測値を入力するときは、時刻・時間・回数も設定してください。';
   for(const label of d.querySelectorAll('.grid .hour,.seasonFields .hour'))label.parentNode.firstChild.textContent='沸き上げ開始';
   d.insertAdjacentHTML('beforeend','<p class="muted dense">入浴時刻ではなく、沸き上げの設定時刻を入力します。</p>');
  }
@@ -186,27 +200,28 @@ function collectSlots(season,paint=false){
  for(const d of els.values()){
   const id=d.dataset.id,p=presets[id],get=s=>d.querySelector('.'+s),raw=get('override').value,supplied=raw!=='',size=get('tatami')?.value,ref=id==='ac'?acReference(size,season):null;
   const {shared:common,unit:u}=resolvePower(p,ref,raw,get('unit').value);
+  const panel=d.querySelector('.seasonPanel[data-season="'+season+'"]'),mode=panel.querySelector('.mode').value;
+  const seasonalValue=mode==='own'?panel.querySelector('.seasonOverride'):null;
+  const eco=id==='water'?resolveEcoCutePower(season,get('unit').value,get('override'),seasonalValue,get(season==='winter'?'ecoSpecWinter':'ecoSpecNormal')):null;
   if(paint&&id==='ac')get('acRef').textContent=ref?'定格目安：冷房 '+acRated[size][0].toLocaleString('ja-JP')+' W ／ 暖房 '+acRated[size][1].toLocaleString('ja-JP')+' W。実際の平均消費電力ではありません。':'畳数が不明な場合は試作仮値の600 W。実測値があれば変更できます。';
   const counts=get('counts'),count=Number(counts.value);
-  if(paint)get('source').textContent='｜1台あたり '+(supplied?'個別入力':ref?ref.label+'の目安':'試作標準')+' '+common+(u==='w'?' W':' kWh／回');
+  if(paint)get('source').textContent=eco?'｜'+seasons[season].name+'：'+(mode==='off'?'使わない':eco.valid?eco.source+' '+eco.value.toLocaleString('ja-JP')+(eco.unit==='w'?' W':' kWh／回'):'入力を確認'):'｜1台あたり '+(supplied?'個別入力':ref?ref.label+'の目安':'試作標準')+' '+common+(u==='w'?' W':' kWh／回');
   if(paint)for(const panel of d.querySelectorAll('.seasonPanel')){
    const own=panel.querySelector('.mode').value==='own';
    panel.querySelector('.seasonFields').hidden=!own;
    panel.querySelector('.seasonUnit').hidden=!own;
    panel.querySelector('.seasonalMove').hidden=!own;
    panel.querySelector('.seasonExtra').hidden=!own;
-   panel.querySelector('.seasonUnit').textContent='季節の個別値の単位：'+(u==='w'?'平均 W':'kWh／回');
+   panel.querySelector('.seasonUnit').textContent='季節の個別値の単位：'+((eco?get('unit').value:u)==='w'?'平均 W':'kWh／回');
   }
-  const panel=d.querySelector('.seasonPanel[data-season="'+season+'"]'),mode=panel.querySelector('.mode').value;
-  const seasonalValue=mode==='own'?panel.querySelector('.seasonOverride'):null;
-  const v=resolvePower(p,ref,raw,get('unit').value,seasonalValue?.value).value;
+  const v=eco?.value??resolvePower(p,ref,raw,get('unit').value,seasonalValue?.value).value;
   const holder=activeSchedule(d,mode,panel);
   if(!holder)continue;
   if(!counts.validity.valid||!Number.isInteger(count)||count<1){invalid=true;continue;}
   const first=mode==='own'?panel.querySelector('.seasonFields'):d.querySelector('.grid');
   const mainMove=mode==='own'?panel.querySelector('.seasonalMove input'):d.querySelector('.cardtop .move');
   const extras=holder.querySelectorAll(mode==='own'?'.seasonExtra .extraRow':'.commonExtra .extraRow');
-  if(!(seasonalValue?.value?seasonalValue.validity.valid:get('override').validity.valid)||!(v>0)){invalid=true;continue;}
+  if(!(eco?eco.valid:(seasonalValue?.value?seasonalValue.validity.valid:get('override').validity.valid))||!(v>0)){invalid=true;continue;}
   let applianceHours=0;
   for(const [block,move] of [[first,mainMove],...[...extras].map(e=>[e,e.querySelector('.move')])]){
    const f=sel=>block.querySelector('.'+sel);
@@ -214,7 +229,7 @@ function collectSlots(season,paint=false){
    if(['hours','freq'].some(k=>!f(k).validity.valid)){invalid=true;continue;}
    if(h===''||!dur||!freq){incomplete++;continue;}
    applianceHours+=freq*dur;
-   rows.push({device:id,hour:Number(h),duration:dur,freq,move:move.checked,energy:slotEnergy(u,v,dur,count)});
+   rows.push({device:id,hour:Number(h),duration:dur,freq,move:move.checked,energy:slotEnergy(eco?.unit??u,v,dur,count)});
   }
   if(applianceHours>168)invalid=true;
  }
@@ -400,7 +415,7 @@ function loadHouseholdSample(){
  setSeason('ac','winter','own',6,3,7);
  setSeason('ac','mid','off');
  for(const k of ['winter','mid'])bedroom.querySelector('.seasonPanel[data-season="'+k+'"] .mode').value='off';
- setSeason('water','winter','own',2,4,7,1250);
+ setSeason('water','winter','own',2,4,7);
  showSeason('summer');
 }
 $('demo').onclick=loadHouseholdSample;
