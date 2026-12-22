@@ -31,7 +31,7 @@ function validatedPayload(raw) {
  }catch{return null;}
 }
 
-export async function registerProposal({query,send,sub,payload,newId=()=>randomInt(7000000000000000,8000000000000000)}){
+export async function registerProposal({query,send,sub,payload,newId=()=>randomInt(7000000000000000,7100000000000000)}){
  const sheet=validatedPayload(payload);
  if(!sheet)return {status:400};
  const requestId=String(payload.id);
