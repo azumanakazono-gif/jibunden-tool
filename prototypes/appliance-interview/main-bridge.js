@@ -75,7 +75,9 @@
       if(found.length) seasonal[key]={kwh:found.reduce((sum,m)=>sum+values[m-1],0)/found.length,months:found};
     }
     const count=values.filter(n=>n!==null).length;
+    const activePlan=byId('kyuden-plan')?.value;
     const timeBands=Array.from({length:12},(_,i)=>{
+      if(!/^(?:kyushu_denka_night|kyushu_kiji|kyushu_ohisama)$/.test(activePlan)||grid[i]?.touPlan!==activePlan)return null;
       const fields=['tou0','tou1','tou2'].map(k=>grid[i]?.[k]);
       if(fields.some(v=>v==null||String(v).trim()==='')||values[i]===null)return null;
       const amounts=fields.map(Number),sum=amounts.reduce((x,y)=>x+y,0);

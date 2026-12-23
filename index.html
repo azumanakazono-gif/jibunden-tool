@@ -3507,6 +3507,8 @@ function _buildMonthlyGrid() {
       </div>
       <div id="m-tou-wrap-${i}" style="border-top:1px dashed #cbd5e1;margin-top:4px;padding-top:4px;display:none">
         <div style="font-size:9px;color:var(--muted);margin-bottom:3px">⏱ 時間帯別（kWh）</div>
+        <div id="m-tou-source-${i}" class="muted" aria-live="polite"></div>
+        <button type="button" id="m-tou-confirm-${i}" onclick="_confirmMonthlyTouPlan(${i})" hidden>明細が現在の料金プランと一致することを確認</button>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px">
           <div class="m-field" style="margin:0"><label id="m-tou0-label-${i}">-</label>
             <input type="number" id="m-tou0-${i}" min="0" step="1" placeholder="0" oninput="onMonthlyTouInput(${i})">
@@ -3524,31 +3526,78 @@ function _buildMonthlyGrid() {
   _updateMonthlyTouLabels();
 }
 
-function _updateMonthlyTouLabels() {
-  const kp    = document.getElementById('kyuden-plan')?.value || '';
-  const zones = _MONTHLY_TOU_ZONES[kp];
-  const show  = !!zones;
-  for (let i = 0; i < 12; i++) {
-    const wrap = document.getElementById(`m-tou-wrap-${i}`);
-    if (!wrap) continue;
-    wrap.style.display = show ? '' : 'none';
-    if (!show) continue;
-    [0, 1, 2].forEach(z => {
-      const lbl = document.getElementById(`m-tou${z}-label-${i}`);
-      if (lbl) lbl.textContent = zones[z];
-    });
+function _monthlyTouPlan(value) {
+  return typeof value==='string' && Object.hasOwn(_MONTHLY_TOU_ZONES,value) ? value : '';
+}
+function _monthlyTouInputFields(i) {
+  return [0,1,2].map(z=>document.getElementById(`m-tou${z}-${i}`));
+}
+function _writeMonthlyTouSource(i,source='') {
+  const wrap=document.getElementById(`m-tou-wrap-${i}`);
+  if(wrap) {
+    if(_monthlyTouPlan(source)) wrap.dataset.sourcePlan=source;
+    else delete wrap.dataset.sourcePlan;
   }
+}
+function _readConfirmedMonthlyTou(i,plan) {
+  const wrap=document.getElementById(`m-tou-wrap-${i}`);
+  if(!_monthlyTouPlan(plan)||wrap?.dataset.sourcePlan!==plan) return null;
+  const fields=_monthlyTouInputFields(i);
+  if(fields.some(f=>!f||f.value.trim()==='')) return null;
+  const values=fields.map(f=>Number(f.value));
+  if(values.some(n=>!Number.isFinite(n)||n<0||n>5000)) return null;
+  return values;
+}
+function _updateMonthlyTouLabels() {
+  const kp = _monthlyTouPlan(document.getElementById('kyuden-plan')?.value);
+  for(let i=0;i<12;i++){
+    const wrap=document.getElementById(`m-tou-wrap-${i}`);
+    if(!wrap) continue;
+    const fields=_monthlyTouInputFields(i);
+    const hasReadings=fields.some(f=>f&&f.value.trim()!=='');
+    const source=_monthlyTouPlan(wrap.dataset.sourcePlan);
+    const validForPlan=!!kp&&(!hasReadings||source===kp);
+    wrap.style.display=(kp||hasReadings)?'':'none';
+    const labels=_MONTHLY_TOU_ZONES[source||(!hasReadings?kp:'')]||['区分1','区分2','区分3'];
+    fields.forEach((input,z)=>{
+      if(input) input.readOnly=!validForPlan;
+      const label=document.getElementById(`m-tou${z}-label-${i}`);
+      if(label) label.textContent=labels[z];
+    });
+    const note=document.getElementById(`m-tou-source-${i}`);
+    if(note) note.textContent=!hasReadings||validForPlan?'':source?'別の料金プランの明細。現在の比率には使用しません。':'料金プラン未確認の明細。現在の比率には使用しません。';
+    const confirm=document.getElementById(`m-tou-confirm-${i}`);
+    if(confirm) confirm.hidden=!(kp&&hasReadings&&!source&&fields.every(f=>f&&f.value.trim()!==''));
+  }
+}
+function _confirmMonthlyTouPlan(i) {
+  const plan=_monthlyTouPlan(document.getElementById('kyuden-plan')?.value);
+  const wrap=document.getElementById(`m-tou-wrap-${i}`);
+  const fields=_monthlyTouInputFields(i);
+  if(!plan||!wrap||wrap.dataset.sourcePlan||fields.some(f=>!f||f.value.trim()==='')) return;
+  const readings=fields.map(f=>Number(f.value)), usage=document.getElementById(`m-kwh-${i}`)?.value;
+  if(readings.some(v=>!Number.isFinite(v)||v<0||v>5000)||(usage!==''&&usage!=null&&Math.abs(readings.reduce((a,b)=>a+b,0)-Number(usage))>1)){
+    document.getElementById(`m-tou-source-${i}`).textContent='明細の時間帯別使用量と月間使用量の合計を確認してください。';return;
+  }
+  _writeMonthlyTouSource(i,plan);
+  _updateMonthlyTouLabels();
+  onMonthlyTouInput(i);
 }
 
 function onMonthlyTouInput(i) {
-  const z0 = parseFloat(document.getElementById(`m-tou0-${i}`)?.value) || 0;
-  const z1 = parseFloat(document.getElementById(`m-tou1-${i}`)?.value) || 0;
-  const z2 = parseFloat(document.getElementById(`m-tou2-${i}`)?.value) || 0;
-  const sum = z0 + z1 + z2;
+  const plan=_monthlyTouPlan(document.getElementById('kyuden-plan')?.value);
+  const wrap=document.getElementById(`m-tou-wrap-${i}`);
+  const fields=_monthlyTouInputFields(i);
+  if(!plan||!wrap||fields.some(f=>!f||f.readOnly)) return;
+  if(!wrap.dataset.sourcePlan&&fields.some(f=>f.value.trim()!=='')) _writeMonthlyTouSource(i,plan);
+  if(fields.every(f=>f.value.trim()==='')) _writeMonthlyTouSource(i);
+  const values=_readConfirmedMonthlyTou(i,plan);
+  const sum=values?values.reduce((a,b)=>a+b,0):0;
   if (sum > 0) {
     const kwhEl = document.getElementById(`m-kwh-${i}`);
     if (kwhEl) kwhEl.value = Math.round(sum);
   }
+  _updateMonthlyTouLabels();
   _applyMonthlyTouRatios();
   onMonthlyInput();
 }
@@ -3558,9 +3607,11 @@ function _applyMonthlyTouRatios() {
   if (!_MONTHLY_TOU_ZONES[kp]) return;
   let t0 = 0, t1 = 0, t2 = 0, hasTou = false;
   for (let i = 0; i < 12; i++) {
-    const z0 = parseFloat(document.getElementById(`m-tou0-${i}`)?.value) || 0;
-    const z1 = parseFloat(document.getElementById(`m-tou1-${i}`)?.value) || 0;
-    const z2 = parseFloat(document.getElementById(`m-tou2-${i}`)?.value) || 0;
+    const row=_readConfirmedMonthlyTou(i,kp);
+    if(!row) continue;
+    const [z0,z1,z2]=row;
+    const monthUsage=Number(document.getElementById(`m-kwh-${i}`)?.value);
+    if(!Number.isFinite(monthUsage)||Math.abs(z0+z1+z2-monthUsage)>1) continue;
     if (z0 + z1 + z2 > 0) { t0 += z0; t1 += z1; t2 += z2; hasTou = true; }
   }
   if (!hasTou) return;
@@ -3589,7 +3640,7 @@ function _applyMonthlyTouRatios() {
     updateBeforeRatioStyleStatus();
   }
 
-  const afterRatios = _buildRatios(postKp);
+  const afterRatios = postKp===kp ? _buildRatios(postKp) : null;
   if (afterRatios && !isAfterSlidersDirty) {
     customRatios  = afterRatios;
     isCustomRatio = true;
@@ -3746,8 +3797,9 @@ function applyAIResult(data) {
         if (t0 && m.tou0 != null) t0.value = Math.round(m.tou0);
         if (t1 && m.tou1 != null) t1.value = Math.round(m.tou1);
         if (t2 && m.tou2 != null) t2.value = Math.round(m.tou2);
-        // TOU 合計で kwh を上書き・比率を再計算
-        onMonthlyTouInput(i);
+        // Imported readings have no verified tariff unless the user confirms them.
+        _writeMonthlyTouSource(i);
+        _updateMonthlyTouLabels();
       }
     });
     // mb/mkwh を平均値で直接更新（onMonthlyInput 経由だけでは hasBill=true 時に calc が走らないケース対策）
@@ -5977,6 +6029,7 @@ function _updateMonthlyDetailVisibility(hasBill) {
   if (!hasBill) {
     // 詳細入力値をリセット
     for (let i = 0; i < 12; i++) {
+      _writeMonthlyTouSource(i);
       ['m-bill-','m-kwh-','m-tou0-','m-tou1-','m-tou2-'].forEach(pfx => {
         const el = document.getElementById(pfx + i);
         if (el) el.value = '';
@@ -8950,6 +9003,7 @@ function _readMonthlyGrid() {
       tou0: document.getElementById(`m-tou0-${i}`)?.value || '',
       tou1: document.getElementById(`m-tou1-${i}`)?.value || '',
       tou2: document.getElementById(`m-tou2-${i}`)?.value || '',
+      touPlan: _monthlyTouPlan(document.getElementById(`m-tou-wrap-${i}`)?.dataset.sourcePlan),
     });
   }
   return monthly;
@@ -8961,6 +9015,8 @@ function _applyMonthlyData(monthly, afterRestore, stillCurrent = () => true) {
     // 別データ読込時に前の月別値が残らないようクリア（グリッド構築済みの場合のみ）
     if (document.getElementById('m-bill-0')) {
       document.querySelectorAll('#monthly-grid input').forEach(el => { el.value = ''; });
+      for(let i=0;i<12;i++) _writeMonthlyTouSource(i);
+      _updateMonthlyTouLabels();
       onMonthlyInput();
     }
     afterRestore?.();
@@ -8970,6 +9026,7 @@ function _applyMonthlyData(monthly, afterRestore, stillCurrent = () => true) {
   setTimeout(() => {
     if (!stillCurrent()) return;
     document.querySelectorAll('#monthly-grid input').forEach(el => { el.value = ''; });
+    for(let i=0;i<12;i++) _writeMonthlyTouSource(i);
     monthly.forEach((m, i) => {
       const bEl  = document.getElementById(`m-bill-${i}`);
       const kEl  = document.getElementById(`m-kwh-${i}`);
@@ -8981,8 +9038,9 @@ function _applyMonthlyData(monthly, afterRestore, stillCurrent = () => true) {
       if (t0El) t0El.value = m.tou0 || '';
       if (t1El) t1El.value = m.tou1 || '';
       if (t2El) t2El.value = m.tou2 || '';
-      if (m.tou0 || m.tou1 || m.tou2) onMonthlyTouInput(i);
+      _writeMonthlyTouSource(i,m.touPlan);
     });
+    _updateMonthlyTouLabels();
     onMonthlyInput();
     afterRestore?.();
   }, 0);
