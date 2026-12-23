@@ -149,7 +149,7 @@
     autoTou.hidden=false;
     const title=document.createElement('p');
     title.textContent='ヒアリング反映中｜時間帯別の買電割合（編集不可）';
-    const label=document.createElement('label');label.textContent='比較条件 ';
+    const label=document.createElement('label');label.textContent='表示する比較条件 ';
     const select=document.createElement('select');
     for(const [i,n] of ['今の使い方','選んだ家電を昼へ'].entries()){
       const o=document.createElement('option');o.value=String(i);o.textContent=n;select.add(o);
@@ -163,12 +163,17 @@
       autoTou.append(note);
       return note.textContent;
     }
+    const zones=document.createElement('dl');
+    zones.className='interview-tou-values';
+    zones.setAttribute('aria-label','時間帯ごとの買電割合と年間買電量');
     for(const z of q.zones){
-      const line=document.createElement('label');line.className='interview-tou-zone';
-      line.textContent=z.label+' '+(z.pct===null?'割合なし':z.pct+'%')+'・'+nf.format(z.kwh)+' kWh/年';
-      const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(z.pct??0);slider.disabled=true;
-      line.append(slider);autoTou.append(line);
+      const line=document.createElement('div');line.className='interview-tou-zone';
+      const period=document.createElement('dt');period.textContent=z.label;
+      const summary=document.createElement('dd');
+      summary.textContent=(z.pct===null?'割合なし':z.pct+'%')+'・'+nf.format(z.kwh)+' kWh/年';
+      line.append(period,summary);zones.append(line);
     }
+    autoTou.append(zones);
     const note=document.createElement('p');note.className='interview-main-note';
     note.textContent=(result.sample?'架空サンプル｜':'')+'買電 '+nf.format(q.kwh)+' kWh/年。'
       +(q.kwh?'時間帯別の電力量料金 約'+Math.round(q.yen/12).toLocaleString('ja-JP')+' 円/月。':'買電量がゼロのため、割合は算出しません。')
