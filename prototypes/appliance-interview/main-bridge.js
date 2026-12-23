@@ -351,6 +351,8 @@
   link.addEventListener('click',event=>{
     if (!window.crypto?.randomUUID) {link.href=page.href;return;}
     const cfg=mainConfig();
+    const weatherCaseId=window.JibundenInterviewCase?.current()?.id;
+    const weatherStationHint=window.jibundenGetConfirmedWeatherStation?.();
     const canCompare=cfg.pvGeneration>0 && cfg.packGeneration>0 && cfg.pvKw>0 && cfg.packKw>0 && cfg.capacity>0;
     const params=new URL(page); const token=crypto.randomUUID(); params.hash='trial='+token;
     link.href=params.href; panel.hidden=false;
@@ -371,7 +373,7 @@
         if(scope!==customerScope() || billContext.stamp!==mainBill().stamp || !equal(context,mainConfig())) {
           channel.postMessage({kind:'rejected'});return;
         }
-        channel.postMessage({kind:'context',config:context,seasonalBill:billContext.seasonal,canCompare,saved:readApplianceInterview(),proposalName});return;
+        channel.postMessage({kind:'context',config:context,seasonalBill:billContext.seasonal,canCompare,saved:readApplianceInterview(),proposalName,weatherStationHint:weatherCaseId&&weatherCaseId===window.JibundenInterviewCase?.current()?.id&&/^(?:82182|82306|82317)$/.test(weatherStationHint)?weatherStationHint:null});return;
       }
       if(p?.kind==='stage'){
         const valid=scope===customerScope()&&equal(context,mainConfig())&&billContext.stamp===mainBill().stamp;
@@ -406,3 +408,4 @@
     };
   });
 })();
+

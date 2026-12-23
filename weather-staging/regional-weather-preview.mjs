@@ -1,24 +1,17 @@
-import {summarizeLowSunDays} from './low-sun-days.mjs';
 import {parseMetpv20Year} from './parse-metpv20-average.mjs';
 import {annualGridPurchase} from './hourly-grid-purchase.mjs';
 
-export const stations=Object.freeze({'82182':'福岡','82306':'久留米','82317':'黒木'});
-// Use only the installation address already authorized for this operator;
-// keep this local. Unlisted municipalities and incomplete addresses stay unset.
-export function stationFromInstallationAddress(value){
- if(typeof value!=='string'||value.length>300)return '';
- const address=value.normalize('NFKC').replace(/^\s*(?:〒?\s*\d{3}-?\d{4}\s*)?/u,'');
- return /^福岡県\s*福岡市/u.test(address)?'82182':
-  /^福岡県\s*久留米市/u.test(address)?'82306':
-  /^福岡県\s*八女市\s*黒木町/u.test(address)?'82317':'';
-}
+import {stations} from './weather-stations.mjs';
+import {summarizeLowSunDays} from './low-sun-days.mjs';
+export {stationFromInstallationAddress} from './weather-stations.mjs';
+
 const zoneAt=({hour})=>hour<6||hour>=22?'night':hour<10?'morning':hour<17?'day':'evening';
 export function regionalEstimate(weather,{annualPvKwh,monthlyUsage,loadProfiles,battery}){
  const config={year:weather.year,irradiance:weather.irradiance,annualPvKwh,monthlyUsage,loadProfiles,zoneAt};
  const pv=annualGridPurchase(config),storage=battery?annualGridPurchase({...config,battery:{...battery,dischargeThroughDawn:false}}):null;
  return {pv,storage};
 }
-export function mountRegionalWeather({onChange,getInputs}){
+export function mountRegionalWeather({onChange,getInputs,onStationHint}){
  const pick=document.getElementById('regionalWeatherStation'),file=document.getElementById('regionalWeatherFile');
  const out=document.getElementById('regionalWeatherResult'),status=document.getElementById('regionalWeatherStatus');
  let generation=0,weather=null;
@@ -67,6 +60,12 @@ export function mountRegionalWeather({onChange,getInputs}){
    if(tag!==generation)return;
    status.textContent='地点が一致するNEDOの時刻別CSV（平均年・12か月分）を選んでください。';
   }
+ });
+ onStationHint(code=>{
+  if(code===null){generation++;weather=null;file.value='';pick.value='';status.textContent='案件を開き直して参照地点を確認してください。';refresh();return;}
+  if(!Object.hasOwn(stations,code)||pick.value||weather||file.files.length)return;
+  pick.value=code;
+  status.textContent='確認済みの設置先から「'+stations[code]+'」を選びました。地点を確認し、平均年CSVを読み込んでください。';
  });
  onChange(refresh);
 }

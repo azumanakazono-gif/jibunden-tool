@@ -92,6 +92,7 @@
   channel.onmessage=e=>{
     const p=e.data;
     if(p?.kind==='context-invalidated'){
+      window.jibundenRegionalWeather?.invalidateStationHint();
       stale=true; send.disabled=true;stage.disabled=true;
       if(heading){
         heading.textContent=linkedName ? '前の提案：'+linkedName+'（本体から開き直してください）' : '案件が切り替わりました。本体から開き直してください。';
@@ -115,6 +116,7 @@
       cfg=p.config; send.disabled=!p.canCompare;
       if(showSampleBadge)el('blankSample').click();
       setMainBill(p.seasonalBill);
+      window.jibundenRegionalWeather?.setStationHint(p.weatherStationHint);
       setMainDesign(cfg);
       if (p.canCompare) {
         chooseBatteryModel();
@@ -172,3 +174,4 @@
   document.addEventListener('change',markEdited);
   channel.postMessage({kind:'hello'});
 })();
+

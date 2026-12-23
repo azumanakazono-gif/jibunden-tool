@@ -368,8 +368,11 @@ function batteryBlock(r,b,period){
  +'<p class="dense">家電の使い方を変えずに蓄電池だけ追加：<b>'+fmt(storageDelta)+' kWh／'+period+'削減</b>。'+b.from+'〜24時の買電 '+fmt(r.peakBefore)+' → '+fmt(r.peakStorage)+' kWh／'+period+'。</p></div>';
 }
 const annualMonths={summer:4,winter:4,mid:4};
-let refreshRegionalWeather=()=>{},regionalWeatherEnabled=false;
+let refreshRegionalWeather=()=>{},regionalWeatherEnabled=false,regionalWeatherHint=null,notifyRegionalWeatherHint=()=>{};
 window.jibundenRegionalWeather={
+ onStationHint(fn){notifyRegionalWeatherHint=fn;if(regionalWeatherHint)fn(regionalWeatherHint);},
+ invalidateStationHint(){regionalWeatherHint=null;notifyRegionalWeatherHint(null);},
+ setStationHint(code){if(typeof code!=='string'||!/^\d{5}$/.test(code))return;regionalWeatherHint=code;notifyRegionalWeatherHint(code);},
  onChange(fn){regionalWeatherEnabled=true;refreshRegionalWeather=fn;$('regionalWeatherPanel').hidden=$('csvMode').value==='csv';},
  getInputs(){
   if($('csvMode').value==='csv')return null;

@@ -1,6 +1,7 @@
 /* Dormant, same-origin assigned-case profile. Never use legacy proposal or storage. */
 (() => {
  'use strict';
+ const stationModule=new URL('../../weather-staging/weather-stations.mjs',document.currentScript.src);
  function mount(){
   const anchor=document.querySelector('[data-jibunden-customer-master]');
   if(!anchor||location.protocol!=='https:')return;
@@ -20,6 +21,14 @@
   }
   const label=(text,input)=>{const el=element('label',text);el.append(input);return el;};
   fields.append(label('宛名',recipientName),label('住所（任意・提案資料には出ません）',address));
+  const confirmSite=element('input');confirmSite.type='checkbox';confirmSite.disabled=true;confirmSite.autocomplete='off';
+  fields.append(label('この登録住所を太陽光の設置先として日射の地点選びに使う',confirmSite));
+  let checkedAddressStation='', resolveSite=null;
+  import(stationModule.href).then(module=>{
+   resolveSite=module.stationFromInstallationAddress;
+   confirmSite.disabled=!snapshot?.savedStationSource;
+  }).catch(()=>{});
+
   const save=element('button','顧客情報を保存');save.type='button';save.hidden=true;
   const reload=element('button','最新の顧客情報を読み直す');reload.type='button';
   panel.append(title,explain,status,fields,save,reload);
@@ -41,10 +50,19 @@
   const clear=()=>{
    ++generation;controller?.abort();controller=null;snapshot=null;eligibleCase=null;
    banner.hidden=true;banner.disabled=true;bannerStatus.textContent='';banner.setAttribute('aria-expanded','false');
-   recipientName.value='';address.value='';status.textContent='';
+   recipientName.value='';address.value='';status.textContent='';confirmSite.checked=false;confirmSite.disabled=true;checkedAddressStation='';
    fields.hidden=true;fields.disabled=true;save.hidden=true;save.disabled=true;reload.disabled=true;panel.hidden=true;
   };
   clear();
+  window.jibundenGetConfirmedWeatherStation=()=>{
+   if(!active||staffChanging||document.hidden||!snapshot||snapshot.caseId!==id()||panel.hidden||!confirmSite.checked)return '';
+   return checkedAddressStation;
+  };
+  confirmSite.addEventListener('change',()=>{
+   checkedAddressStation=confirmSite.checked&&resolveSite?resolveSite(address.value):'';
+   if(confirmSite.checked&&!checkedAddressStation)status.textContent='この設置先は自動選択の対象外です。ヒアリング画面で地点を選んでください。';
+  });
+  address.addEventListener('input',()=>{confirmSite.checked=false;confirmSite.disabled=true;checkedAddressStation='';});
   const current=(seq,caseId)=>active&&!staffChanging&&!document.hidden&&seq===generation&&caseId===id();
   async function request(caseId,signal,options={},accessOnly=false){
    const res=await window.fetch('/api/customer-master?id='+encodeURIComponent(caseId)+(accessOnly?'&view=access':''),{
@@ -58,7 +76,8 @@
       (value.recipientName!==null&&typeof value.recipientName!=='string')||
       (value.address!==null&&typeof value.address!=='string')||typeof value.canWrite!=='boolean'||
       (value.canWrite&&!/^[a-zA-Z0-9_-]{43}$/.test(r.scope??'')))return false;
-   snapshot={caseId,revision:value.revision,scope:value.canWrite?r.scope:null};
+   snapshot={caseId,revision:value.revision,scope:value.canWrite?r.scope:null,savedStationSource:typeof value.address==='string'&&!!value.address};
+   confirmSite.disabled=!snapshot.savedStationSource||!resolveSite;confirmSite.checked=false;checkedAddressStation='';
    recipientName.value=value.recipientName??'';address.value=value.address??'';
    recipientName.readOnly=!value.canWrite;address.readOnly=!value.canWrite;
    fields.disabled=false;fields.hidden=false;save.hidden=!value.canWrite;save.disabled=!value.canWrite;
@@ -151,3 +170,4 @@
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
  else mount();
 })();
+
