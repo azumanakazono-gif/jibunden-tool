@@ -9,3 +9,5 @@
  .main-header .jibunden-brand-logo{--brand-width:96px}
  .interview-brand-title .jibunden-brand-logo{--brand-width:113px}
 }
+
+.interview-brand-title b::before{content:none;display:none}
