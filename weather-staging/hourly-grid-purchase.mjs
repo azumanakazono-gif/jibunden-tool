@@ -48,7 +48,7 @@ export function annualGridPurchase({year,irradiance,monthlyUsage,annualPvKwh,loa
    // SOC carries through midnight and consecutive low-output days.
    const charge=Math.max(0,Math.min(surplus,battery.maxKw,(battery.capacityKwh-soc)/scale));
    soc+=charge*scale;surplus-=charge;totals.charged+=charge;totals.losses+=charge*(1-scale);
-   if(hour>=battery.dischargeFrom||hour<5){
+   if(hour>=battery.dischargeFrom||(battery.dischargeThroughDawn!==false&&hour<5)){
     const release=Math.max(0,Math.min(grid,battery.maxKw,soc*scale));
     soc-=release/scale;grid-=release;totals.delivered+=release;totals.losses+=release/scale-release;
    }

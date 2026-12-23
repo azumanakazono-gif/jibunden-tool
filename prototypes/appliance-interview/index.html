@@ -45,7 +45,13 @@ html{scroll-padding-top:80px}
 </div></div>
 <aside class="answer" aria-labelledby="rh"><div class="title"><span class="num">03</span><h2 id="rh">買う電気を比べる</h2></div>
 <p class="dense muted">太陽光のみと、太陽光＋蓄電池のモデルケース</p><div class="row"><button class="primary" id="demo" type="button">記入例を読み込む</button></div>
-<div id="sampleNote"><p class="sampleBadge">入力済みサンプル｜架空の4人世帯</p><p class="dense">リビング12畳用・寝室6畳用のエアコン、エコキュート、食洗機の例。夜の沸き上げと夕食後の食洗機を昼に移す想定です。沸き上げの変更は対応機器・設定が前提です。</p><button id="blankSample" type="button">空欄のヒアリングに戻す</button></div><section class="box" id="trialBridge" hidden aria-label="本体へ試算結果を反映"><h2>本体の比較に反映</h2><p id="trialStatus" class="dense" role="status">本体の試算条件を読み込んでいます。</p><button class="primary" type="button" id="trialSend" disabled>本体の比較に反映</button><button type="button" id="trialStage" disabled>入力内容を本体に渡す</button><p id="trialStageStatus" class="dense" role="status">本体で保存すると、この端末の案件履歴から再開できます。別端末で再開するには社内DBへ保存してください。30分値CSV・場所メモは保存しません。</p></section><div id="out" aria-live="polite"></div><div id="annualOut" aria-live="polite"></div><p id="interviewNote" class="dense muted">発電は季節別の仮データを使い、代表月を30日として計算。その他の使用量は均等配分しています。年間は季節別の代表月による概算です。実際の見積や保証には使いません。</p></aside>
+<div id="sampleNote"><p class="sampleBadge">入力済みサンプル｜架空の4人世帯</p><p class="dense">リビング12畳用・寝室6畳用のエアコン、エコキュート、食洗機の例。夜の沸き上げと夕食後の食洗機を昼に移す想定です。沸き上げの変更は対応機器・設定が前提です。</p><button id="blankSample" type="button">空欄のヒアリングに戻す</button></div><section class="box" id="trialBridge" hidden aria-label="本体へ試算結果を反映"><h2>本体の比較に反映</h2><p id="trialStatus" class="dense" role="status">本体の試算条件を読み込んでいます。</p><button class="primary" type="button" id="trialSend" disabled>本体の比較に反映</button><button type="button" id="trialStage" disabled>入力内容を本体に渡す</button><p id="trialStageStatus" class="dense" role="status">本体で保存すると、この端末の案件履歴から再開できます。別端末で再開するには社内DBへ保存してください。30分値CSV・場所メモは保存しません。</p></section><div id="out" aria-live="polite"></div><div id="annualOut" aria-live="polite"></div><details class="box" id="regionalWeatherPanel" hidden><summary>設置地域の天候を反映した年間買電量（参考）</summary>
+<p>設置場所に近い参照地点を選び、NEDOの時刻別・平均年CSVを指定します。住所やCSVは送信・保存しません。</p>
+<label for="regionalWeatherStation">参照地点</label><select id="regionalWeatherStation"><option value="">選択してください</option><option value="82182">福岡</option><option value="82306">久留米</option><option value="82317">黒木</option></select>
+<label for="regionalWeatherFile">日射量CSV</label><input type="file" id="regionalWeatherFile" accept=".csv,text/csv" autocomplete="off">
+<p><a href="https://www.nedo.go.jp/seika_hyoka/ZZFF_100041.html" target="_blank" rel="noopener noreferrer">NEDO 日射量データベース</a></p>
+<p id="regionalWeatherStatus" role="status"></p><div id="regionalWeatherResult" aria-live="polite"></div>
+<p class="dense muted">代表年の時間ごとの日射を設計の年間発電量に合わせた参考試算です。屋根の向き・影、個々の悪天候、料金プランの時間区分は再現しません。「試算上 0」は買電しない保証ではありません。この参考値は本体の料金・提案・保存には反映されません。</p></details><p id="interviewNote" class="dense muted">発電は季節別の仮データを使い、代表月を30日として計算。その他の使用量は均等配分しています。年間は季節別の代表月による概算です。実際の見積や保証には使いません。</p></aside>
 </div><footer>確認版：本体へ渡した家電設定は、本体の「データ保存」で案件履歴に保存できます。CSV原本は保存しません。</footer></main>
 <script>
 const presets={ac:{name:'エアコン',unit:'w',value:600},water:{name:'エコキュート',unit:'w',value:1000},dry:{name:'洗濯乾燥機',unit:'k',value:1.8},dish:{name:'食器洗い乾燥機',unit:'k',value:.8},ev:{name:'EV充電',unit:'w',value:3000},other:{name:'その他の家電',unit:'w',value:300}};
@@ -362,6 +368,20 @@ function batteryBlock(r,b,period){
  +'<p class="dense">家電の使い方を変えずに蓄電池だけ追加：<b>'+fmt(storageDelta)+' kWh／'+period+'削減</b>。'+b.from+'〜24時の買電 '+fmt(r.peakBefore)+' → '+fmt(r.peakStorage)+' kWh／'+period+'。</p></div>';
 }
 const annualMonths={summer:4,winter:4,mid:4};
+let refreshRegionalWeather=()=>{},regionalWeatherEnabled=false;
+window.jibundenRegionalWeather={
+ onChange(fn){regionalWeatherEnabled=true;refreshRegionalWeather=fn;$('regionalWeatherPanel').hidden=$('csvMode').value==='csv';},
+ getInputs(){
+  if($('csvMode').value==='csv')return null;
+  const annual=pvConfig(),{b,error}=batteryConfig();
+  if(annual===null||error)return null;
+  const results=Object.fromEntries(Object.keys(seasons).map(k=>[k,{...monthly[k],...collectSlots(k)}]));
+  const model=yearly(results,null,annual);
+  if(!model.ready)return null;
+  const monthOrder=['winter','winter','winter','mid','mid','summer','summer','summer','summer','mid','mid','winter'];
+  return {annualPvKwh:annual,monthlyUsage:monthOrder.map(k=>Number(mainBill[k]?.kwh??results[k].value)),loadProfiles:monthOrder.map(k=>model.demandBySeason[k].reduce((sum,n)=>sum+n,0)>0?model.demandBySeason[k]:Array(24).fill(1)),battery:b?{capacityKwh:b.cap,maxKw:b.power,roundTrip:b.eff,dischargeFrom:b.from}:null};
+ }
+};
 function yearly(inputs,b=null,annual=null){
  const result={without:0,before:0,after:0,moving:0,withMoveVsNoPV:0,ready:true,missing:[],generation:0,storage:0,both:0,peakBefore:0,peakStorage:0,gridBySeason:[{},{}],demandBySeason:{}};
  for(const [k,months] of Object.entries(annualMonths)){
@@ -401,6 +421,8 @@ function render(){
  const usingCsv=$('csvMode').value==='csv';
  $('csvPanel').hidden=!usingCsv;$('interviewPanel').hidden=usingCsv;$('seasonTabs').hidden=usingCsv;$('demo').hidden=usingCsv||hasMainBill();$('interviewNote').hidden=usingCsv;$('sampleNote').hidden=usingCsv||!showSampleBadge;
  $('annualOut').hidden=usingCsv;
+ $('regionalWeatherPanel').hidden=usingCsv||!regionalWeatherEnabled;
+ refreshRegionalWeather();
  const annual=pvConfig();
  if(usingCsv){batteryConfig();renderCsv(annual);return;}
  if(annual===null){$('out').textContent='太陽光の入力が正しくなると試算を表示します。';$('annualOut').replaceChildren();return;}
@@ -632,4 +654,7 @@ for(const k of ['pvCap','pvYield','pvOverride','batteryOn','batteryCap','battery
 $('csvSettings').onchange=()=>render();
 
 resetHearingDefaults();
-</script><script src="./interview-data.js"></script><script src="./child-bridge.js"></script></body></html>
+</script><script src="./interview-data.js"></script><script src="./child-bridge.js"></script><script type="module">
+import {mountRegionalWeather} from '../../weather-staging/regional-weather-preview.mjs';
+mountRegionalWeather(window.jibundenRegionalWeather);
+</script></body></html>
