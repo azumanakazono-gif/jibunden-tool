@@ -1,3 +1,4 @@
+import {summarizeLowSunDays} from './low-sun-days.mjs';
 import {parseMetpv20Year} from './parse-metpv20-average.mjs';
 import {annualGridPurchase} from './hourly-grid-purchase.mjs';
 
@@ -30,6 +31,13 @@ export function mountRegionalWeather({onChange,getInputs}){
   let result;
   try{result=regionalEstimate(weather,inputs);}catch{status.textContent='使用量・発電量・蓄電池の条件を確認してください。';return;}
   status.textContent='出典：NEDO METPV-20／'+(stations[weather.stationId]||weather.stationName)+'（読み込んだ代表年・水平面日射）';
+  const metrics=summarizeLowSunDays(weather.days);
+  const detail=document.createElement('p');
+  const summary=document.createElement('strong');
+  summary.textContent='日射が少ない日：'+fmt.format(metrics.percent)+'%（'+metrics.lowDays+'日／'+metrics.days+'日）';
+  detail.append(summary,document.createElement('br'),
+   '基準：その月の1日平均日射量の50%未満。読み込んだ代表年の集計で、雨天日数や将来の確率ではありません。');
+  out.append(detail);
   const card=document.createElement('table'),caption=card.createCaption();
   caption.textContent='天候を反映した年間買電量（kWh・参考）';
   const labels=[['','時間帯'],['pv','太陽光のみ'],...(result.storage?[['storage','太陽光＋蓄電池']]:[])];
