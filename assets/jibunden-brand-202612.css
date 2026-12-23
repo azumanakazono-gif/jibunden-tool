@@ -11,3 +11,6 @@
 }
 
 .interview-brand-title b::before{content:none;display:none}
+
+/* Mask only the white margin; the original artwork remains unchanged. */
+.jibunden-brand-logo{clip-path:inset(13% 2.34% 9% 3% round 4.67% / 14%)}
