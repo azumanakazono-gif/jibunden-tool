@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>導入手段 (Payment Options) — じぶん電気 提案書作成ツール</title>
+<link rel="icon" type="image/png" href="./assets/jibunden-logo-202612.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="./assets/jibunden-tab-202612.svg">
+<link rel="stylesheet" href="./assets/jibunden-brand-202612.css">
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <style>
@@ -98,6 +101,7 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 
 <div id="customer-header" style="background:linear-gradient(135deg,#1B4332,#2D6A4F);color:#fff;padding:14px 32px;font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;position:sticky;top:0;z-index:1000;box-shadow:0 2px 8px rgba(0,0,0,.25)">
   <div style="max-width:860px;margin:0 auto;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap">
+    <img class="jibunden-brand-logo payment-brand-logo" src="./assets/jibunden-logo-202612.png" width="300" height="100" alt="じぶん電気">
     <span id="hdr-name" style="font-size:20px;font-weight:700"></span>
     <span id="hdr-detail" style="font-size:13px;opacity:.85"></span>
   </div>
@@ -1306,9 +1310,10 @@ function _paymentSaveMessage(msg, success){
  if(button)button.disabled=false;
 }
 // このページ単独でも共有顧客DBを読み書きする。元画面のwindow.openerには依存しない。
-const PAYMENT_CUSTOMER_DB_URL='https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec';
+const PAYMENT_CUSTOMER_DB_URL=location.origin==='https://jibunden-tool.vercel.app' ? 'https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec' : '';
 let _paymentFieldsEdited=false;
 async function fetchPaymentCustomerRow(){
+ if(!PAYMENT_CUSTOMER_DB_URL)throw Error('確認版では既存の顧客DBを利用できません。');
  const id=_urlParams.get('proposalId');
  if(!id)throw Error('顧客IDがありません。元のじぶん電気ツールで対象の顧客データを保存し直してください。');
  const res=await fetch(PAYMENT_CUSTOMER_DB_URL,{method:'GET',redirect:'follow',cache:'no-store'});
