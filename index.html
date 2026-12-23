@@ -7,6 +7,9 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>じぶん電気 提案書作成ツール</title>
+<link rel="icon" type="image/png" href="./assets/jibunden-logo-202612.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="./assets/jibunden-tab-202612.svg">
+<link rel="stylesheet" href="./assets/jibunden-brand-202612.css">
 <script src="/api/proposal-runtime"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="./ochapan-export.js"></script>
@@ -573,7 +576,7 @@ canvas#mini-chart { height: 220px !important; }
 <!-- ── サイドバー ── -->
 <aside class="sidebar">
   <div class="sidebar-logo">
-    <div class="brand">じぶん電気</div>
+    <img class="jibunden-brand-logo" src="./assets/jibunden-logo-202612.png" width="300" height="100" alt="じぶん電気">
     <div class="sub">提案書作成ツール</div>
   </div>
   <div class="sidebar-nav">
@@ -611,6 +614,7 @@ canvas#mini-chart { height: 220px !important; }
 <main class="main">
   <div class="main-header">
     <div>
+      <img class="jibunden-brand-logo" src="./assets/jibunden-logo-202612.png" width="300" height="100" alt="じぶん電気">
       <div style="display: flex; align-items: center; gap: 10px;">
         <h1 id="main-title">お客様情報を入力してください</h1>
         <button id="current-user-badge" type="button" onclick="editCurrentUser()" title="現在の使用者（クリックで担当者名を設定）" style="padding: 4px 10px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 999px; cursor: pointer; font-size: 0.8rem; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis;">👤 使用者を確認中…</button>

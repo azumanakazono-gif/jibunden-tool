@@ -1,0 +1,11 @@
+/* Shared original logo; the tab has a separately framed emblem. */
+.jibunden-brand-logo{display:block;width:min(var(--brand-width,150px),100%);height:auto;flex:none;object-fit:contain}
+.sidebar-logo .jibunden-brand-logo{--brand-width:156px}
+.main-header .jibunden-brand-logo{--brand-width:108px;margin-bottom:6px}
+.payment-brand-logo,.warranty-brand-logo{--brand-width:123px;margin-bottom:5px}
+.interview-brand-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.interview-brand-title .jibunden-brand-logo{--brand-width:128px}
+@media(max-width:540px){
+ .main-header .jibunden-brand-logo{--brand-width:96px}
+ .interview-brand-title .jibunden-brand-logo{--brand-width:113px}
+}
