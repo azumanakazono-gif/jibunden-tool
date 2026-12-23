@@ -32,6 +32,7 @@ export async function verifyStaffGoogleIdentity({idToken,clientId,oauthClient}) 
     email_verified:true,
     // email is informative only; it must never be used for authorization
     email:typeof payload.email==='string'?payload.email:'',
+    displayName:typeof payload.name==='string'?payload.name.trim().slice(0,120):null,
     hostedDomain:typeof payload.hd==='string'?payload.hd:null
   });
 }

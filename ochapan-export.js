@@ -38,7 +38,7 @@
     }
     return bundledAssets;
   }
-  function render(pres,{c,m,f,model=false,name='',beforePlan='',afterPlan='',note='',subsidyStatus='',saleNote=''},images) {
+  function render(pres,{c,m,f,model=false,name='',coverRecipient='',beforePlan='',afterPlan='',note='',subsidyStatus='',saleNote=''},images) {
     const normalizedNote=model?'':note.replace(/\s+/g,' ').trim();
     const expanded=Array.from(normalizedNote).length>120;
     const comments=noteLines(normalizedNote,expanded?60:40);
@@ -93,7 +93,7 @@
       const p=slide({cover:true});p.img('cover');p.shape(30,327,660,.7,K.line);
       p.sl.addImage({data:images.logo,x:sz(33),y:sz(339),w:sz(144),h:sz(48)});
       p.shape(198,334,492,60,K.green);
-      p.tx(nameTag+'　太陽光発電と蓄電池のご提案',205,335,478,58,22,{min:true,color:K.white,align:'center'});
+      p.tx((!model&&typeof coverRecipient==='string'&&coverRecipient.trim()?coverRecipient.trim():nameTag)+'　太陽光発電と蓄電池のご提案',205,335,478,58,22,{min:true,color:K.white,align:'center'});
     }
     {
       const p=slide({logo:true,footer:'買電単価は料金プラン・契約条件・使用量により変わります。'});

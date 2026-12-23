@@ -9,8 +9,53 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "no-store, must-revalidate" }
+        {
+          "key": "Cache-Control",
+          "value": "no-store, must-revalidate"
+        }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/customer-master",
+      "destination": "/api/protected?__jibRoute=customer-master"
+    },
+    {
+      "source": "/api/interview-register-proposal",
+      "destination": "/api/protected?__jibRoute=interview-register-proposal"
+    },
+    {
+      "source": "/api/interview-staff-master",
+      "destination": "/api/protected?__jibRoute=interview-staff-master"
+    },
+    {
+      "source": "/api/proposal-calculation",
+      "destination": "/api/protected?__jibRoute=proposal-calculation"
+    },
+    {
+      "source": "/api/proposal-create",
+      "destination": "/api/protected?__jibRoute=proposal-create"
+    },
+    {
+      "source": "/api/proposal-history-index",
+      "destination": "/api/protected?__jibRoute=proposal-history-index"
+    },
+    {
+      "source": "/api/proposal-payment",
+      "destination": "/api/protected?__jibRoute=proposal-payment"
+    },
+    {
+      "source": "/api/proposal-runtime",
+      "destination": "/api/protected?__jibRoute=proposal-runtime"
+    },
+    {
+      "source": "/api/proposal-update",
+      "destination": "/api/protected?__jibRoute=proposal-update"
+    },
+    {
+      "source": "/api/private-ledger-worker",
+      "destination": "/api/protected?__jibRoute=private-ledger-worker"
     }
   ]
 }

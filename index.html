@@ -7,6 +7,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>じぶん電気 提案書作成ツール</title>
+<script src="/api/proposal-runtime"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="./ochapan-export.js"></script>
 <script src="./okome-export.js?rev=reference-20261222"></script>
@@ -66,8 +67,12 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 .appliance-interview-card .interview-action { color:var(--mg); font-size:13px; font-weight:700; }
 #interview-main-result[hidden], #interview-main-clear[hidden], #interview-auto-tou[hidden] { display:none; }
 #price-breakdown[data-interview-legacy-breakdown] { display:none!important; }
-#ratio-panel[data-interview-auto] :is(#interview-manual-ratios,#btn-auto-night,#btn-reset-ratio,#ratio-sum-warn,#ratio-style-status,#slider-savings-indicator){display:none!important;}
-#interview-auto-tou .interview-tou-zone{display:block;margin-top:8px;font-size:12px} #interview-auto-tou input[type=range]{display:block;width:100%;}
+#ratio-panel[data-interview-auto] :is(#legacy-after-tou-title,#interview-manual-ratios,#btn-auto-night,#btn-reset-ratio,#ratio-sum-warn,#ratio-style-status,#slider-savings-indicator){display:none!important;}
+#before-ratio-panel[data-interview-auto]{display:none!important;}
+:is(#interview-auto-tou,#interview-before-auto-tou) .interview-tou-values{margin:10px 0;}
+:is(#interview-auto-tou,#interview-before-auto-tou) .interview-tou-zone{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-bottom:1px solid #dbe3ee;font-size:12px;}
+:is(#interview-auto-tou,#interview-before-auto-tou) .interview-tou-zone dd{margin:0;text-align:right;font-weight:700;white-space:nowrap;}
+#interview-before-auto-tou{margin-top:8px;padding:10px 12px;background:#f5faff;border:1px solid #cbd5e1;border-radius:6px;}
 #interview-main-result table { width:100%; min-width:620px; border-collapse:collapse; font-size:13px; }
 #interview-main-result td,#interview-main-result th { padding:7px 9px; border-bottom:1px solid #d8e5db; text-align:left; }
 .interview-main-note { margin:8px 0; color:var(--muted); font-size:12px; }
@@ -555,6 +560,12 @@ canvas#mini-chart { height: 220px !important; }
 .rate-candidate-btn{color:#154735;background:white;border:1px solid #528b72;border-radius:7px;padding:6px 10px;font:inherit;font-weight:700;cursor:pointer;margin-top:4px}
 #rate-use-bill{background:#176747;color:white}
 </style>
+<style>
+.customer-master-banner:not([hidden]){display:flex;width:100%;text-align:left;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.8rem 1rem;margin:.65rem 0;background:#e9f5ec;border:1px solid #9ac1a5;color:#174629;border-radius:.65rem;cursor:pointer;font:inherit}
+.customer-master-banner span{font-size:.82rem}
+.customer-master-banner:disabled{background:#f0f1f0;border-color:#c9cdca;color:#535b55;cursor:not-allowed}
+.customer-master-banner:focus-visible{outline:2px solid #287343;outline-offset:2px}
+</style>
 </head>
 <body>
 <div class="app">
@@ -761,6 +772,8 @@ canvas#mini-chart { height: 220px !important; }
       </div>
     </div>
 
+    <div data-jibunden-customer-master></div>
+
     <a class="section-card appliance-interview-card" href="./prototypes/appliance-interview/index.html" target="_blank" rel="noopener noreferrer" aria-labelledby="appliance-interview-title" aria-describedby="appliance-interview-summary appliance-interview-action">
       <span>
         <strong id="appliance-interview-title">電化製品使用ヒアリング</strong>
@@ -768,6 +781,7 @@ canvas#mini-chart { height: 220px !important; }
       </span>
       <span class="interview-action" id="appliance-interview-action">別タブで開く <span aria-hidden="true">↗</span></span>
     </a>
+
 
     <section class="section-card" id="interview-main-result" style="margin-top:10px" hidden aria-labelledby="interview-main-heading">
       <div class="section-title" id="interview-main-heading">家電ヒアリングを反映した比較</div>
@@ -1095,7 +1109,7 @@ canvas#mini-chart { height: 220px !important; }
           <!-- 時間帯別使用比率パネル（導入後TOUプラン選択時のみ表示） -->
           <div id="ratio-panel" style="display:none;margin-bottom:8px;padding:10px 12px;background:rgba(255,255,255,0.7);border-radius:6px;border:1px solid #93c5fd">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <span style="font-size:12px;font-weight:700;color:#1e40af">⏱ 時間帯別使用比率 【導入後】（合計100%）</span>
+              <span id="legacy-after-tou-title" style="font-size:12px;font-weight:700;color:#1e40af">⏱ 時間帯別使用比率 【導入後】（合計100%）</span>
               <div style="display:flex;gap:4px">
                 <button id="btn-auto-night" onclick="autoAdjustNight()" style="font-size:11px;padding:3px 8px;border:1px solid #93c5fd;border-radius:6px;background:#fff;color:#1e40af;cursor:pointer">夜間で自動調整</button>
                 <button id="btn-reset-ratio" onclick="resetToPresetRatio()" style="display:none;font-size:11px;padding:3px 8px;border:1px solid #93c5fd;border-radius:6px;background:#fff;color:var(--muted);cursor:pointer">標準比率に戻す</button>
@@ -4615,11 +4629,13 @@ function updateRealPptxBtnState() {
   const customerTabIssue = activeTab === 'hypothesis' ? '実データ版は「お客様ヒアリング入力」から出力してください' : '';
   const ochaValid = !!window.JibundenOcha?.canUse(proposalMode,formatCfg,true);
   const okomeValid = !!window.JibundenOkome?.canUse(proposalMode,formatCfg,true);
-  const reason = customerTabIssue || realPptxCommentIssue(textEl.value,status,ochaValid);
+  const privateOutput=window.JibundenPrivateOutput===true;
+  const privateNotice='顧客情報保護版は太陽光＋蓄電池の現金案（容量入力済み）が対象です';
+  const reason = customerTabIssue || (privateOutput ? (ochaValid?'':privateNotice) : realPptxCommentIssue(textEl.value,status,ochaValid));
   btn.disabled = pptxExportBusy || !!reason;
   btn.title = reason;
   if (okome) {
-    const okomeReason = customerTabIssue || (okomeValid ? realPptxCommentIssue(textEl.value,status,true) : 'お米篇は太陽光＋蓄電池の現金案（容量入力済み）が対象です');
+    const okomeReason = customerTabIssue || (okomeValid ? (privateOutput?'':realPptxCommentIssue(textEl.value,status,true)) : 'お米篇は太陽光＋蓄電池の現金案（容量入力済み）が対象です');
     okome.disabled = pptxExportBusy || !!okomeReason;
     okome.title = okomeReason;
   }
@@ -4988,7 +5004,7 @@ function saveFormToData(data) {
 // 自動保存: 両モードの全データをLocalStorageに一括保存
 let _autoSaveTimer = null;
 function autoSaveToCurrent() {
-  if (RETAILER_TRIAL) return;
+  if (RETAILER_TRIAL || _privateProposalIndexMode) return;
   if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
   _autoSaveTimer = setTimeout(() => {
     try {
@@ -4998,7 +5014,7 @@ function autoSaveToCurrent() {
   }, 300);
 }
 function autoSaveImmediate() {
-  if (RETAILER_TRIAL) return;
+  if (RETAILER_TRIAL || _privateProposalIndexMode) return;
   if (_autoSaveTimer) clearTimeout(_autoSaveTimer);
   try {
     saveFormToData(custData);
@@ -7481,8 +7497,8 @@ function updateSelfSummary(dc, bc, ag, mb, up, remainKWh, remainBill, bk) {
       monthlyBill:           v('mb') || 0,
       currentBuyUnitPrice:   Number.isFinite(Number(up)) && Number(up) > 0 ? Number(up) : '',
       monthlyRemainingCost:  remainBill || 0,
-      customerName:          _cleanCn,
     });
+    if(!_privateProposalIndexMode)_poParams.set('customerName',_cleanCn);
     // 現在選択中の提案モードの年間発電量を20年間の総発電量に換算
     const _poAnnualGeneration = proposalMode === 'pv_only'
       ? Number(document.getElementById('ag-so')?.value)
@@ -7492,9 +7508,9 @@ function updateSelfSummary(dc, bc, ag, mb, up, remainKWh, remainBill, bk) {
     }
     // 保存済み顧客レコードがあればIDを渡し、詳細資料の将来設計設定を同じDBレコードへ戻す
     const _cleanProposalKey = x => String(x || '').replace('（内容変更版）', '').replaceAll(' ', '').replaceAll('　', '').trim();
-    const _savedProposal = getMergedHistory().find(x => _cleanProposalKey(x.cn || x.customerName) === _cleanProposalKey(_cleanCn));
+    const _savedProposal = _privateProposalIndexMode ? null : getMergedHistory().find(x => _cleanProposalKey(x.cn || x.customerName) === _cleanProposalKey(_cleanCn));
     if (_savedProposal && _savedProposal.id) _poParams.set('proposalId', String(_savedProposal.id));
-    const _pendingLifecycle = (() => {
+    const _pendingLifecycle = _privateProposalIndexMode ? null : (() => {
       try {
         const pending = JSON.parse(localStorage.getItem('jibunden_lifecycle_pending') || '{}');
         return pending[_cleanProposalKey(_cleanCn)] || null;
@@ -8559,6 +8575,7 @@ function renderMiniChart() {
 // ── フォーム初期値（「フォームをリセット」時の復元先）──
 const FORM_DEFAULT_KEY = 'jibunden_form_default';
 function _getFormDefault() {
+  if (_privateProposalIndexMode) return null;
   try { const s = localStorage.getItem(FORM_DEFAULT_KEY); return s ? JSON.parse(s) : null; } catch(e) { return null; }
 }
 function _updateFormDefaultBtn() {
@@ -8566,7 +8583,7 @@ function _updateFormDefaultBtn() {
   if (el) el.style.display = _getFormDefault() ? '' : 'none';
 }
 function saveFormAsDefault() {
-  if (RETAILER_TRIAL) return;
+  if (RETAILER_TRIAL || _privateProposalIndexMode) return;
   if (!confirm('現在の入力内容・設定を初期値として保存しますか？\n（以後「フォームをリセット」でこの内容に戻ります）')) return;
   const d = {};
   saveFormToData(d);
@@ -8581,6 +8598,15 @@ function clearFormDefault() {
 }
 
 function clearForm() {
+  if (_privateProposalIndexMode) {
+    if(!confirm('未保存の入力をクリアして、新しい提案を開きますか？'))return;
+    _privateOpenGeneration++;
+    _privateLoadedProposal=null;_privateCreationPending=null;
+    if(activeTab!=='customer')switchTab('customer');
+    custData=_blankProtectedProposal();
+    setFormData(custData);
+    return;
+  }
   const _def = _getFormDefault();
   if (_def) {
     if (!confirm('フォームを保存した初期値にリセットしますか？')) return;
@@ -8656,7 +8682,54 @@ function getHistory() { if(RETAILER_TRIAL) return []; try{ return JSON.parse(loc
 function saveHistory(h) { localStorage.setItem('jibunden_history', JSON.stringify(h)); }
 
 // ── クラウド履歴（スプレッドシート）読込 ──
-let _cloudHistory = RETAILER_TRIAL ? [] : (() => { try { return JSON.parse(localStorage.getItem('jibunden_cloud_cache') || '[]'); } catch (e) { return []; } })();
+const _privateProposalIndexMode = window.JibundenPrivateProposalIndex === true;
+let _privateProposalIndexClient = null;
+let _privateOpenGeneration=0;
+let _privateLoadedProposal=null;
+let _privateCreationPending=null;
+function _blankProtectedProposal(){
+  const blank={...CUSTOMER_DEFAULTS};
+  for(const field of TAB_FIELDS)blank[field]='';
+  return {...blank,cn:'',fm:'',ls:'',monthly:[],tariffCards:null,tepcoSettings:null,systemDesignSolarOnly:null,
+    systemDesignSolarAndBattery:null,applianceInterview:null,paymentPlan:null,aiClosingComment:'',id:null};
+}
+function _wipeProtectedProposal(){
+  _privateOpenGeneration++;
+  _privateCreationPending=null;
+  if(!_privateLoadedProposal)return;
+  _privateLoadedProposal=null;
+  custData=_blankProtectedProposal();
+  if(activeTab==='customer')setFormData(custData);
+}
+async function _openProtectedProposal(rawId){
+  const id=String(rawId);
+  if(!/^[1-9][0-9]{0,15}$/.test(id)||!Number.isSafeInteger(Number(id))||
+     !_cloudHistory.some(row=>String(row.id)===id))return;
+  const seq=++_privateOpenGeneration;
+  const selected=await _privateIndexClient()?.openSnapshot(id);
+  if(seq!==_privateOpenGeneration)return;
+  if(!selected||String(selected.calculation?.id)!==id){
+    toast('社内DBの提案を読み込めません。権限や接続を確認してください。');return;
+  }
+  if(activeTab!=='customer')switchTab('customer');
+  const row=_cloudHistory.find(r=>String(r.id)===id);
+  if(!row||seq!==_privateOpenGeneration)return;
+  const projected={..._blankProtectedProposal(),...selected.calculation,id:Number(id),cn:row.cn,
+    customerName:'',fm:'',fmCustom:'',ls:'',author:'',pkgExtraNote:'',pkgExtraPvNote:'',aiClosingComment:'',applianceInterview:null};
+  custData=_blankProtectedProposal();
+  _privateCreationPending=null;
+  _privateLoadedProposal={id,revision:selected.revision};
+  loanAmountEdited=false;
+  setFormData(projected);
+  showSection('form');
+  toast('社内DBから提案を読み込みました。未登録の項目はご確認ください。');
+}
+function _privateIndexClient() {
+  return _privateProposalIndexClient ??= window.JibundenPrivateHistory?.createPrivateHistoryClient({
+    fetcher:fetch.bind(window), onClear:()=>{ _cloudHistory=[]; _cloudFetchedAt=0; }
+  });
+}
+let _cloudHistory = RETAILER_TRIAL || _privateProposalIndexMode ? [] : (() => { try { return JSON.parse(localStorage.getItem('jibunden_cloud_cache') || '[]'); } catch (e) { return []; } })();
 let _cloudFetchedAt = 0;
 let _cloudFetching = null;
 function _escHtml(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -8720,6 +8793,23 @@ function clearPaymentSaveRequired() {
 }
 // 導入手段は保存済み提案だけを開く。保存直後も再読込不要でIDを反映。
 function openPaymentOptionsIfSaved(event,link) {
+  if (_privateProposalIndexMode) {
+    const id=_privateLoadedProposal?.id;
+    if(RETAILER_TRIAL||window.JibundenPrivateRoutingReady!==true||!id||
+       String(custData.id)!==id||activeTab!=='customer'||document.body.classList.contains('master-buy-blocked')){
+      event?.preventDefault();showPaymentSaveRequired('社内の保存済み提案を開いてから進んでください。');return false;
+    }
+    const target=new URL(link.href,location.href);
+    if(target.origin!==location.origin||!target.pathname.endsWith('/payment-options.html')){
+      event?.preventDefault();return false;
+    }
+    const allowed=new Set(['totalCost','subsidy','downPayment','interestRate','loanCount','monthlyBill','currentBuyUnitPrice',
+      'monthlyRemainingCost','generationKwh20','saleIncome','surplusKwhYear','fitPeriodId','fitCapacity','saleMode','postFitUnit','startingSaleUnit']);
+    for(const key of [...target.searchParams.keys()])if(!allowed.has(key))target.searchParams.delete(key);
+    target.searchParams.set('proposalId',id);
+    link.href=target.toString();
+    return true;
+  }
   if (RETAILER_TRIAL) { event?.preventDefault(); return false; }
   if (document.body.classList.contains('master-buy-blocked')) { event?.preventDefault(); return false; }
   const p=new URL(link.href,location.href);
@@ -8747,6 +8837,7 @@ function openPaymentOptionsIfSaved(event,link) {
 }
 
 function getMergedHistory() {
+  if (_privateProposalIndexMode) return [..._cloudHistory].sort((a,b)=>b.updatedAt-a.updatedAt||b.id-a.id);
   const hidden = new Set(_getHiddenIds().map(Number));
   const map = new Map();
   _cloudHistory.forEach(c => { if (c && !hidden.has(Number(c.id))) map.set(Number(c.id), c); });
@@ -8764,6 +8855,7 @@ function getMergedHistory() {
 // クラウド案件があればバッジを点灯する
 function _getCloudSeenAt() { try { return Number(localStorage.getItem('jibunden_cloud_seen_at')) || 0; } catch (e) { return 0; } }
 function _countNewCloudEntries() {
+  if (_privateProposalIndexMode) return 0;
   const seenAt = _getCloudSeenAt();
   const hidden = new Set(_getHiddenIds().map(Number));
   const local = new Map(getHistory().map(l => [Number(l.id), Number(l.updatedAt) || Number(l.id) || 0]));
@@ -8796,8 +8888,24 @@ function _setCloudStatus(msg, color) {
   if (el) { el.textContent = msg; el.style.color = color || 'var(--muted)'; }
 }
 
+async function _fetchPrivateProposalIndex() {
+  if(window.JibundenPrivateRoutingReady!==true){_setCloudStatus('社内DBは利用準備中です。','#b45309');return;}
+  const generation=++_privateIndexGeneration;
+  const rows=await _privateIndexClient()?.index();
+  if(generation!==_privateIndexGeneration)return;
+  _cloudHistory=(rows??[]).map(r=>({
+    id:Number(r.id), cn:r.label, customerName:r.label, date:r.updatedAt??'',
+    updatedAt:_parseJst(r.updatedAt), _cloud:true
+  }));
+  renderSidebarHistory();
+  if (document.getElementById('section-history')?.style.display!=='none') renderHistoryFull();
+  updateCloudNewBadge();
+  _setCloudStatus(rows?`社内の提案履歴：${rows.length}件`:'社内の提案履歴を取得できません。', rows?'var(--mg)':'#b45309');
+}
+let _privateIndexGeneration=0;
 function fetchCloudHistory(force) {
   if (RETAILER_TRIAL) return Promise.resolve();
+  if (_privateProposalIndexMode) return _fetchPrivateProposalIndex();
   if (!GAS_SHEET_ENDPOINT) { _setCloudStatus('☁ クラウド連携は未設定です'); return Promise.resolve(); }
   if (_cloudFetching) return _cloudFetching;
   if (!force && Date.now() - _cloudFetchedAt < 30000) return Promise.resolve();
@@ -8882,7 +8990,8 @@ function _applyMonthlyData(monthly, afterRestore, stillCurrent = () => true) {
 
 // ── Googleスプレッドシート連携（GAS Upsert） ──
 // GASウェブアプリのデプロイURLを設定（未設定の場合は送信スキップ）
-const GAS_SHEET_ENDPOINT = window.JIBUNDEN_GAS_URL || 'https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec';
+// Preview hosts never connect to the live ledger.
+const GAS_SHEET_ENDPOINT = location.origin==='https://jibunden-tool.vercel.app' ? (window.JIBUNDEN_GAS_URL || 'https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec') : '';
 
 // ── 現在の使用者（ヘッダー表示） ──
 // GASの Session.getActiveUser() → 端末に設定した担当者名 → ゲストユーザー の順で決定（保存ログと同じ規則）
@@ -8985,12 +9094,55 @@ function _remapHistoryId(oldId, newId) {
   renderSidebarHistory();
 }
 
-function syncCustomerToSheet(entry) {
+const _hearingRegistrationInFlight=new Map();
+let _latestProposalSave=0;
+async function _registerNewHearingProposal(entry,payload) {
+  const id=String(entry.id);
+  const pending=entry._hearingRegistrationPending===true;
+  const history=getHistory();
+  const mark=history.find(e=>String(e.id)===id);
+  if(!mark)return {handled:true,ok:false};
+  mark._hearingRegistrationPending=true;
+  try{saveHistory(history);}catch{return {handled:true,ok:false};}
+  if(!_hearingRegistrationInFlight.has(id)){
+    const task=fetch('/api/interview-register-proposal',{
+      method:'POST',credentials:'same-origin',cache:'no-store',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+    }).then(async res=>{
+      const data=await res.json().catch(()=>null);
+      if(!pending&&((res.status===404&&data?.fallback==='disabled')||
+                    (res.status===401&&data?.fallback==='not_signed_in'))){
+        const h=getHistory();
+        const row=h.find(e=>String(e.id)===id);
+        if(row){delete row._hearingRegistrationPending;saveHistory(h);}
+        return {handled:false};
+      }
+      if(res.ok&&data?.ok===true&&/^7[0-9]{15}$/.test(String(data.id))){
+        const h=getHistory();
+        const row=h.find(e=>String(e.id)===id);
+        if(row){
+          row.id=Number(data.id);
+          delete row._hearingRegistrationPending;
+          saveHistory(h);
+        }
+        entry.id=Number(data.id);
+        delete entry._hearingRegistrationPending;
+        renderSidebarHistory();renderHistoryFull();
+        return {handled:true,ok:true,id:String(data.id)};
+      }
+      return {handled:true,ok:false};
+    }).catch(()=>({handled:true,ok:false})).finally(()=>_hearingRegistrationInFlight.delete(id));
+    _hearingRegistrationInFlight.set(id,task);
+  }
+  return _hearingRegistrationInFlight.get(id);
+}
+function syncCustomerToSheet(entry,registration=null) {
+  if (_privateProposalIndexMode) return Promise.resolve(false);
   if (RETAILER_TRIAL) return Promise.resolve(false);
   if (!GAS_SHEET_ENDPOINT || !entry) return Promise.resolve(false);
   // Appliance schedules use the approved staff database only, not the shared proposal sheet.
   // Do not stop synchronization of the original quote fields when hearing data is present.
-  const {applianceInterview: _privateInterview, ...sharedEntry} = entry;
+  const {applianceInterview: _privateInterview, _hearingRegistrationPending: _privatePending, ...sharedEntry} = entry;
   try {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       console.warn('[Sheet同期] オフラインのため送信をスキップ');
@@ -9012,7 +9164,7 @@ function syncCustomerToSheet(entry) {
     };
     const body = JSON.stringify(payload);
     // text/plain でプリフライト（OPTIONS）を回避し、GASの302リダイレクトにも追従
-    return fetch(GAS_SHEET_ENDPOINT, {
+    const legacySend=()=>fetch(GAS_SHEET_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: body,
@@ -9033,6 +9185,16 @@ function syncCustomerToSheet(entry) {
         return ok;
       })
       .catch(err => { console.warn('[Sheet同期] 送信失敗（ローカル保存は完了済み）:', err); return false; });
+    if(!registration||location.protocol!=='https:'||window.JIBUNDEN_GAS_URL)return legacySend();
+    return _registerNewHearingProposal(entry,payload).then(result=>{
+      if(!result.handled)return legacySend();
+      if(result.ok&&registration.generation===_latestProposalSave&&
+          applianceLoadedId===registration.previousId&&applianceName()===registration.name){
+        resetApplianceInterview(readApplianceInterview(),result.id);
+      }
+      if(!result.ok)toast('端末に保存済みです。社内DB連携を確認できませんでした。同じ提案を開いて再度保存してください。','warning');
+      return result.ok;
+    });
   } catch (e) {
     console.warn('[Sheet同期] 送信準備エラー:', e);
     return Promise.resolve(false);
@@ -9040,6 +9202,7 @@ function syncCustomerToSheet(entry) {
 }
 
 function saveCustomer(paymentPlanOverride = null) {
+    if (_privateProposalIndexMode) return null;
     if (RETAILER_TRIAL) return null;
     if (hasMissingLockedQuotePrice()) { alert('保存時の税込額が未記録のため、金額を確認してください。'); return null; }
     if (!ensureCurrentUser(() => saveCustomer(paymentPlanOverride))) return null; // 担当者未設定・ゲストは保存ブロック
@@ -9176,7 +9339,14 @@ function saveCustomer(paymentPlanOverride = null) {
     custData.applianceInterview=interview;
     autoSaveImmediate(); // 現在の入力内容（jibunden_current）も即時保存
     // スプレッドシートへ非同期Upsert（失敗しても操作は継続）
-    Object.defineProperty(entry, '_sheetSync', { value: syncCustomerToSheet(entry), enumerable: false });
+    const generation=++_latestProposalSave;
+    const samePending=overwriteId&&existing?._hearingRegistrationPending===true;
+    if(samePending){
+      entry._hearingRegistrationPending=true;
+      try{saveHistory(h);}catch{}
+    }
+    const registration=!overwriteId||samePending?{generation,previousId:applianceLoadedId,name:applianceName()}:null;
+    Object.defineProperty(entry, '_sheetSync', { value: syncCustomerToSheet(entry,registration), enumerable: false });
 
     // 左サイドバー「最近の履歴」と履歴一覧を即時再描画
     renderSidebarHistory();
@@ -9190,6 +9360,89 @@ function saveCustomer(paymentPlanOverride = null) {
 
 // AIクロージングコメント欄の「💾 データ保存」ボタン：履歴保存＋スプレッドシートへ即時Upsert
 let _aiSaveStatusTimer = null;
+let _protectedSaveInProgress=false;
+async function _createProtectedProposal(show,btn){
+  if(window.JibundenPrivateRoutingReady!==true){show('社内DBは利用準備中です。','#b45309');return;}
+  if(_protectedSaveInProgress||activeTab!=='customer'||custData.id!=null)return;
+  const generation=_privateOpenGeneration;
+  const stillSame=()=>generation===_privateOpenGeneration&&activeTab==='customer'&&custData.id==null;
+  _protectedSaveInProgress=true;if(btn)btn.disabled=true;
+  show('社内DBへ新規提案を保存しています…');
+  try{
+    const {projectCalculationRecord}=await import('./privacy-staging/proposal-calculation.mjs');
+    if(!stillSame())return;
+    const requestId=_privateCreationPending?.requestId??String(1000000000000+Number(
+      crypto.getRandomValues(new BigUint64Array(1))[0]%9000000000000n));
+    const record=projectCalculationRecord(getFormData(),requestId);
+    if(!record||!(Number(record.ck)>0)||!(Number(record.sk)>0)){
+      show('新規保存前に、太陽光容量と税込額を確認してください。','#b45309');return;
+    }
+    const {id:local,cn,paymentPlan,paymentOptions,...calculation}=record;
+    const body=JSON.stringify({requestId,calculation});
+    if(_privateCreationPending&&_privateCreationPending.body!==body){
+      show('送信結果が未確認です。二重登録を避けるため、先に社内履歴を確認してください。','#b45309');return;
+    }
+    _privateCreationPending={requestId,body};
+    const response=await fetch('/api/proposal-create',{method:'POST',credentials:'same-origin',mode:'same-origin',
+      redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
+      headers:{'Content-Type':'application/json','X-Jibunden-Action':'proposal-create'},body});
+    if(!stillSame())return;
+    if([401,403,404,422].includes(response.status)){
+      _privateCreationPending=null;show('新規保存できません。ログイン状態・入力を確認してください。','#b45309');return;
+    }
+    if(!response.ok)throw Error();
+    const saved=await response.json();
+    if(!stillSame())return;
+    if(saved?.ok!==true||typeof saved.id!=='string'||!/^7[0-9]{15}$/.test(saved.id))throw Error();
+    await _fetchPrivateProposalIndex();
+    if(!stillSame())return;
+    if(!_cloudHistory.some(row=>String(row.id)===saved.id))throw Error();
+    await _openProtectedProposal(saved.id);
+    if(String(custData.id)!==saved.id||_privateLoadedProposal?.id!==saved.id)throw Error();
+    show('新規提案を作成し、社内DBから開き直しました。');
+  }catch{
+    if(stillSame())show('新規保存の結果を確認できません。同じ内容で再確認するか、先に社内履歴を確認してください。','#b45309');
+  }finally{_protectedSaveInProgress=false;if(btn)btn.disabled=false;}
+}
+async function _saveProtectedProposalRevision(show,btn){
+  if(window.JibundenPrivateRoutingReady!==true){show('社内DBは利用準備中です。','#b45309');return;}
+  if(_protectedSaveInProgress)return;
+  const base=_privateLoadedProposal, generation=_privateOpenGeneration;
+  if(activeTab!=='customer'||!base?.revision||String(custData.id)!==base.id){
+    show('保存済みの提案を読み直してください。新規登録は未有効です。','#b45309');return;
+  }
+  if(hasMissingLockedQuotePrice()){show('税込額を確認してから保存してください。','#b45309');return;}
+  const stillSame=()=>generation===_privateOpenGeneration&&_privateLoadedProposal===base&&String(custData.id)===base.id&&activeTab==='customer';
+  _protectedSaveInProgress=true;if(btn)btn.disabled=true;
+  show('社内DBへ保存しています…');
+  try{
+    const {projectCalculationRecord}=await import('./privacy-staging/proposal-calculation.mjs');
+    if(!stillSame())return;
+    const projected=projectCalculationRecord(getFormData(),base.id);
+    if(!projected)throw Error();
+    const {id,cn,paymentPlan,paymentOptions,...calculation}=projected;
+    if(Object.keys(calculation).length===0)throw Error();
+    const reply=await fetch('/api/proposal-update',{method:'POST',credentials:'same-origin',mode:'same-origin',
+      redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
+      headers:{'Content-Type':'application/json','X-Jibunden-Action':'proposal-update'},
+      body:JSON.stringify({id:base.id,revision:base.revision,calculation})});
+    if(!stillSame())return;
+    if(reply.status===409){base.revision=null;show('別の画面で更新されました。履歴から開き直してください。','#b45309');return;}
+    if([401,403,404].includes(reply.status)){base.revision=null;show('担当案件の保存権限を確認できません。','#b45309');return;}
+    if(!reply.ok)throw Error();
+    const saved=await reply.json();
+    if(!stillSame())return;
+    if(saved?.ok!==true||typeof saved.revision!=='string'||!/^[a-f0-9]{64}$/.test(saved.revision))throw Error();
+    const observed=await _privateIndexClient()?.openSnapshot(base.id);
+    if(!stillSame())return;
+    if(observed?.revision!==saved.revision||!Object.entries(calculation).every(([key,value])=>
+       JSON.stringify(observed.calculation?.[key])===JSON.stringify(value)))throw Error();
+    base.revision=saved.revision;
+    show('試算条件を社内DBへ保存し、読み直して確認しました。');
+  }catch{
+    if(stillSame()){base.revision=null;show('保存結果を確認できません。再送せず、履歴から開き直してください。','#b45309');}
+  }finally{_protectedSaveInProgress=false;if(btn)btn.disabled=false;}
+}
 function saveFromAIComment() {
   if(RETAILER_TRIAL) return;
   const btn = document.getElementById('ai-comment-save-btn');
@@ -9200,6 +9453,11 @@ function saveFromAIComment() {
     st.textContent = msg; st.style.color = color || 'var(--mg)';
     _aiSaveStatusTimer = setTimeout(() => { st.textContent = ''; }, 6000);
   };
+  if (_privateProposalIndexMode) {
+    if(custData.id==null)void _createProtectedProposal(show,btn);
+    else void _saveProtectedProposalRevision(show,btn);
+    return;
+  }
   if (!ensureCurrentUser(saveFromAIComment)) { show('担当者名が未設定のため保存を中止しました', '#dc2626'); return; }
   if (btn) btn.disabled = true;
   const entry = saveCustomer(); // localStorage保存＋syncCustomerToSheet（内部で実行）
@@ -9211,6 +9469,7 @@ function saveFromAIComment() {
 }
 
 function loadCustomer(id) {
+  if (_privateProposalIndexMode) { void _openProtectedProposal(id); return; }
   const entry = getMergedHistory().find(e=>Number(e.id)===Number(id));
   if(!entry) return;
   loanAmountEdited = false;
@@ -9225,6 +9484,7 @@ function loadCustomer(id) {
 }
 
 function deleteHistory(id, e) {
+  if (_privateProposalIndexMode) { e?.stopPropagation(); return; }
   e.stopPropagation();
   if(!confirm('この履歴を削除しますか？')) return;
   const h = getHistory().filter(e=>Number(e.id)!==Number(id));
@@ -9548,10 +9808,12 @@ async function generatePPTX(mode, theme='ocha') {
   if (hasMissingLockedQuotePrice()) { alert('保存時の税込額が未記録のため、金額を確認してください。'); return; }
   const outModel = mode === 'model';
   const outReal  = mode === 'real';
+  const privateOutput=window.JibundenPrivateOutput===true;
+  if (privateOutput && !outModel && !outReal) return;
   if (outReal && activeTab === 'hypothesis') { alert('実データ版は「お客様ヒアリング入力」から出力してください。'); return; }
   saveFormToData(activeTab === 'hypothesis' ? hypData : custData);
   const cfg = buildCfg(custData, custData.lp, custData.ly,true);
-  const proposalName = String(custData.cn ?? '');
+  const proposalName = privateOutput ? '' : String(custData.cn ?? '');
   const proposalHeading = heading => proposalName ? `${proposalName}　${heading}` : heading;
   const exportData = outModel ? hypData : custData;
   if (![exportData.kyudenPlan,exportData.postKyudenPlan].every(code=>buyerPlanApproved(code) &&
@@ -9592,7 +9854,7 @@ async function generatePPTX(mode, theme='ocha') {
   }
 
   const safeName = n => (n||'お客様').replace(/[\\/:*?"<>|]/g,'_');
-  const aiClosingCommentRaw = (document.getElementById('ai-comment-text')?.value || '').trim();
+  const aiClosingCommentRaw = privateOutput ? '' : (document.getElementById('ai-comment-text')?.value || '').trim();
   const aiClosingComment = aiClosingCommentRaw || 'じぶん電気について、お気軽にご相談ください 🌿';
 
   const selectedMetrics=outModel?hM:m;
@@ -9602,7 +9864,11 @@ async function generatePPTX(mode, theme='ocha') {
     alert('お米篇は太陽光＋蓄電池の現金案（容量入力済み）が対象です。通常の出力ボタンをご利用ください。');
     return;
   }
-  if (outReal) {
+  if(privateOutput && !(theme==='okome'?useOkome:useOcha)){
+    alert('顧客情報保護版の出力は太陽光＋蓄電池の現金案（容量入力済み）が対象です。従来帳票への切り替えは行いません。');
+    return;
+  }
+  if (outReal && !privateOutput) {
     const issue=realPptxCommentIssue(aiClosingCommentRaw,document.getElementById('ai-comment-status')?.textContent||'',useOcha||useOkome);
     if (issue) { alert(issue); return; }
   }
@@ -9612,6 +9878,42 @@ async function generatePPTX(mode, theme='ocha') {
   updateRealPptxBtnState();
 
   try {
+    const preCode=exportData.kyudenPlan,postCode=exportData.postKyudenPlan;
+    const privateNumbers=(source,keys)=>Object.fromEntries(keys.split(' ').flatMap(k=>{
+      const v=source[k];
+      if(v===null||Number.isFinite(v))return [[k,v]];
+      if(typeof v==='string'&&/^-?\d+(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v)))return [[k,Number(v)]];
+      return [];
+    }));
+    const planLabel=code=>privateOutput
+      ? (typeof OFFICIAL_PLAN_NAMES!=='undefined' && Object.hasOwn(OFFICIAL_PLAN_NAMES,code)
+         ? getOfficialPlanName(code,'') : '設定された料金プラン')
+      : getOfficialPlanName(code,exportData.utilityCompany);
+    const named=privateOutput&&outReal;
+    const cover=named?await window.JibundenExportRecipient?.forCustomerSlide():null;
+    const checkScope=()=>{
+      if(!named||cover?.stillCurrent?.()===true)return true;
+      alert('宛名未確認、または案件・ログイン状態が変更されたため出力しません。対象案件を開き直してください。');
+      return false;
+    };
+    if(!checkScope())return;
+    const rawFigures=outModel?figsH:figs;
+    const slideFields={
+      c:privateOutput?{
+        ...privateNumbers(selectedCfg,'batteryCapacityKWh batteryConsumptionKWh currentUnitPrice directConsumptionKWh escalationRate monthlyElectricBill monthlyLoanPayment solarCapacityKW warrantyYears'),
+        beforeBillLabel:selectedCfg.beforeBillLabel==='請求実績（12か月）'?'請求実績（12か月）':'入力条件による概算',
+      }:selectedCfg,
+      m:privateOutput?privateNumbers(selectedMetrics,'annualBill remainBill remainKWh'):selectedMetrics,
+      f:privateOutput?privateNumbers(rawFigures,'baseline electricityAfter electricitySavings generation generationShare gross net savingsWith savingsWithout self sellRevenue sold subsidy totalWith totalWithout unitWith unitWithout usage useShare'):rawFigures,
+      model:outModel,name:proposalName,coverRecipient:cover?.coverRecipient||'',
+      beforePlan:planLabel(preCode),afterPlan:planLabel(postCode),
+      note:outReal&&!privateOutput&&!/^[⚠]/u.test(aiClosingCommentRaw)?aiClosingCommentRaw:'',
+      subsidyStatus:privateOutput?(['none','unconfirmed','確認中','なし','対象外'].includes(exportData.subsidyStatus)?'unconfirmed':''):exportData.subsidyStatus,
+    };
+    const saleNoteForSlides=card=>privateOutput
+      ? (_ppSaleP>0?'入力売電単価：'+_ppSaleP+' 円/kWh':'')
+      : [card.label,card.value,card.sub,card.note].filter(Boolean).join('　').replace(/\s+/g,' ');
+    const filenamePrefix=safeName(outModel?'モデルケース':proposalName||'ご提案');
     await new Promise(r=>setTimeout(r,50));
 
     if (theme==='okome'){
@@ -9622,22 +9924,17 @@ async function generatePPTX(mode, theme='ocha') {
       const assets=await window.JibundenOkome.assetData(document.baseURI);
       const card=fitPeriodSaleCard(selectedCfg.warrantyYears);
       // Only show time-of-use comparisons from the currently configured plan, not the sample PDF.
-      const tariff=exportData.kyudenPlan==='kyushu_denka_night'?(()=>{
+      const tariff=preCode==='kyushu_denka_night'?(()=>{
         const t=KYUSHU_DENKA_NIGHT.tariff;
-        const adjustment=SAIENE_LEVY+fuelForPlan(exportData.kyudenPlan);
+        const adjustment=SAIENE_LEVY+fuelForPlan(preCode);
         const lo=Math.min(t.weekdaySummerWinter,t.weekdaySpringFall,t.weekendSummerWinter,t.weekendSpringFall)+adjustment;
         const hi=Math.max(t.weekdaySummerWinter,t.weekdaySpringFall,t.weekendSummerWinter,t.weekendSpringFall)+adjustment;
         const night=t.night+adjustment;
         return {rows:[['昼間 8時〜22時',lo.toFixed(2)+'〜'+hi.toFixed(2)+'円/kWh'],['夜間 22時〜翌8時',night.toFixed(2)+'円/kWh']],lowest:Number(Math.min(lo,night).toFixed(2)),lowestLabel:night<=lo?'最も安い夜間の購入単価':'最も安い昼間の購入単価'};
       })():null;
-      window.JibundenOkome.render(pres,{
-        c:selectedCfg,m:selectedMetrics,f:outModel?figsH:figs,model:outModel,name:proposalName,tariff,
-        beforePlan:getOfficialPlanName(exportData.kyudenPlan,exportData.utilityCompany),
-        afterPlan:getOfficialPlanName(exportData.postKyudenPlan,exportData.utilityCompany),
-        note:outReal&&!/^[⚠]/u.test(aiClosingCommentRaw)?aiClosingCommentRaw:'',
-        subsidyStatus:exportData.subsidyStatus,saleNote:[card.label,card.value,card.sub,card.note].filter(Boolean).join('　').replace(/\s+/g,' '),
-      },assets);
-      await pres.writeFile({fileName:safeName(outModel?'モデルケース':proposalName||'ご提案')+'_じぶん電気_お米篇.pptx'});
+      if(!checkScope())return;
+      window.JibundenOkome.render(pres,{...slideFields,tariff,saleNote:saleNoteForSlides(card)},assets);
+      await pres.writeFile({fileName:filenamePrefix+'_じぶん電気_お米篇.pptx'});
     } else if (useOcha) {
       setProgress('お茶篇：提案書を作成中…');
       const pres=new PptxGenJS();
@@ -9645,15 +9942,9 @@ async function generatePPTX(mode, theme='ocha') {
       pres.title='じぶん電気のご提案｜お茶篇';
       const assets=await window.JibundenOcha.assetData(document.baseURI);
       const saleCard=fitPeriodSaleCard(selectedCfg.warrantyYears);
-      const saleNote=[saleCard.label,saleCard.value,saleCard.sub,saleCard.note].filter(Boolean).join('　').replace(/\s+/g,' ');
-      window.JibundenOcha.render(pres,{
-        c:selectedCfg,m:selectedMetrics,f:outModel?figsH:figs,model:outModel,name:proposalName,
-        beforePlan:getOfficialPlanName(exportData.kyudenPlan,exportData.utilityCompany),
-        afterPlan:getOfficialPlanName(exportData.postKyudenPlan,exportData.utilityCompany),
-        note:outReal&&!/^[⚠]/u.test(aiClosingCommentRaw)?aiClosingCommentRaw:'',
-        subsidyStatus:exportData.subsidyStatus,saleNote,
-      },assets);
-      await pres.writeFile({fileName:safeName(outModel?'モデルケース':proposalName||'ご提案')+'_じぶん電気_お茶篇.pptx'});
+      if(!checkScope())return;
+      window.JibundenOcha.render(pres,{...slideFields,saleNote:saleNoteForSlides(saleCard)},assets);
+      await pres.writeFile({fileName:filenamePrefix+'_じぶん電気_お茶篇.pptx'});
     } else {
     // ── 既存の提案書（ローン・太陽光のみ・蓄電池のみ） ─────────
     let presM, presR;
@@ -10246,7 +10537,7 @@ async function generatePPTX(mode, theme='ocha') {
     } // end legacy templates
 
     // お米篇の確認用出力は見積履歴を変更しない。
-    if(theme!=='okome'){
+    if(theme!=='okome'&&!privateOutput){
       saveCustomer(cfg);
       renderSidebarHistory();
     }
@@ -10255,8 +10546,8 @@ async function generatePPTX(mode, theme='ocha') {
     toast(`${proposalHeading('提案書')}（${outNames}）を生成しました！`);
 
   } catch(err) {
-    console.error(err);
-    toast('エラーが発生しました: '+err.message, 'error');
+    if(!privateOutput)console.error(err);
+    toast(privateOutput?'提案書を出力できませんでした。':'エラーが発生しました: '+err.message, 'error');
   } finally {
     pptxExportBusy = false;
     document.getElementById('progress').classList.remove('show');
@@ -10315,7 +10606,7 @@ function scrollToTopHandler(e) {
 window.addEventListener('DOMContentLoaded', () => {
     // 自動保存データがあれば復元
     try {
-      const saved = RETAILER_TRIAL ? null : localStorage.getItem('jibunden_current');
+      const saved = RETAILER_TRIAL || _privateProposalIndexMode ? null : localStorage.getItem('jibunden_current');
       if (saved) { Object.assign(custData, JSON.parse(saved)); }
     } catch(e) {}
     setLoanMethod('zansai');
@@ -10324,7 +10615,11 @@ window.addEventListener('DOMContentLoaded', () => {
     _updateFormDefaultBtn();      // 保存済み初期値があれば「標準に戻す」ボタンを表示
     if (!RETAILER_TRIAL) loadPackagesFromSheet();      // システムパッケージ表をスプレッドシートから取得（失敗時は組込み値）
     // ヘッダーに現在の使用者を表示。未設定・ゲストなら担当者設定モーダルを自動表示
-    if (!RETAILER_TRIAL) fetchCurrentUser().then(() => { if (!_isValidUser(_currentUser)) openAuthorModal('はじめにあなたの名前を入力してください。保存データと使用者ログに記録されます。'); });
+    if (_privateProposalIndexMode) {
+      const signin=document.getElementById('current-user-badge');
+      if(signin){signin.textContent='社内Googleログイン';signin.title='社内DBのGoogleログインを開く';
+        signin.onclick=()=>{location.href='./prototypes/appliance-interview/index.html';};}
+    } else if (!RETAILER_TRIAL) fetchCurrentUser().then(() => { if (!_isValidUser(_currentUser)) openAuthorModal('はじめにあなたの名前を入力してください。保存データと使用者ログに記録されます。'); });
     _styleKyudenSelect('kyushu_juuryo_b');
     _applyWipLock();
     updateJuuryoPanel();          // 従量電灯B 段階料金パネルを初期表示
@@ -10402,7 +10697,7 @@ function getFormData() {
 }
 
 function _syncPaymentOptionsLS(d) {
-  if (RETAILER_TRIAL) return;
+  if (RETAILER_TRIAL || _privateProposalIndexMode) return;
   localStorage.setItem('jibunden_po', JSON.stringify({
     selectedPayment: d.selectedPlan || 'cash',
     mode:   (d.loanInputMode === 'manual') ? 'manual' : 'preset',
@@ -10452,6 +10747,7 @@ function setFormData(data) {
   // 読込中の入力イベントで clearAIComment が走るため、AIコメントを最後に再セット
   if (data.aiClosingComment !== undefined) {
     const _restoreAI = () => {
+      if(restoreSeq!==_tariffRestoreSeq)return;
       const el = document.getElementById('ai-comment-text');
       if (el) {
         el.value=data.aiClosingComment||'';
@@ -10488,6 +10784,7 @@ function exportFormData() {
 }
 
 function importFormData() {
+  if(_privateProposalIndexMode){toast('社内提案の履歴から開いてください。');return;}
   // On mobile, open the OS file chooser directly under the originating tap.
   if (window.matchMedia?.('(max-width: 900px)').matches) {
     document.getElementById('import-file-input').click();
@@ -10502,6 +10799,7 @@ function closeJsonDropZone() {
 }
 
 function _loadJsonFile(file) {
+  if(_privateProposalIndexMode)return;
   closeJsonDropZone();
   if (!file || !file.name.endsWith('.json')) {
     toast('JSONファイルを選択してください', 'error');
@@ -10692,6 +10990,7 @@ window.addEventListener('message',event=>{
 
 // ── 詳細資料の将来設計設定を顧客DBへ同期 ──
 function _applyLifecyclePlanUpdate(payload) {
+  if (_privateProposalIndexMode) return;
   if (!payload || payload.type !== 'jibunden-lifecycle-plan' || !payload.lifecyclePlan) return;
   const clean = x => String(x || '').replace('（内容変更版）', '').replaceAll(' ', '').replaceAll('　', '').trim();
   const history = getHistory();
@@ -10736,5 +11035,28 @@ window.addEventListener('storage', e => {
 <script src="./prototypes/appliance-interview/interview-tou.js"></script>
 <script src="./prototypes/appliance-interview/main-bridge.js"></script>
 <script src="./prototypes/appliance-interview/cloud.js"></script>
+<script defer src="./prototypes/appliance-interview/customer-master-client.js"></script>
+<script defer src="./prototypes/appliance-interview/private-export-recipient.js"></script>
+<script src="./prototypes/appliance-interview/private-history-client.js"></script>
+<script>
+if (_privateProposalIndexMode) {
+  const clear=()=>{
+    _privateIndexGeneration++;
+    _privateIndexClient()?.invalidate();
+    _wipeProtectedProposal();
+    renderSidebarHistory();
+    if(document.getElementById('section-history')?.style.display!=='none')renderHistoryFull();
+    updateCloudNewBadge();
+    _setCloudStatus('社内の提案履歴を再取得してください。');
+  };
+  window.addEventListener('pagehide',clear);
+  window.addEventListener('pageshow',event=>{if(event.persisted)clear();});
+  document.addEventListener('jibunden:staff-session-clearing',clear);
+  document.addEventListener('jibunden:staff-session-changed',clear);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')clear();});
+  const bus=typeof window.BroadcastChannel==='function'?new window.BroadcastChannel('jibunden-customer-session-v1'):null;
+  bus?.addEventListener('message',event=>{if(event.data==='clear'||event.data==='reload')clear();});
+}
+</script>
 </body>
 </html>

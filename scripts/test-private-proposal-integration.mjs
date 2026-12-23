@@ -1,0 +1,124 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHmac} from 'node:crypto';
+import vm from 'node:vm';
+import {PGlite} from '@electric-sql/pglite';
+import {makePrivateCreateHandler} from '../server/proposal-create.js';
+import {makeCalculationHandler} from '../server/proposal-calculation.js';
+import {makeProposalUpdateHandler} from '../server/proposal-update.js';
+import {makeCustomerMasterHandler} from '../server/customer-master.js';
+import {COOKIE_NAME,issueSession} from '../prototypes/appliance-interview/db/staff-session.mjs';
+const secret='synthetic-only-bridge-credential-12345678';
+const env={VERCEL_ENV:'production',JIBUNDEN_HEARING_DATABASE:'enforce',JIBUNDEN_PRIVATE_CREATION:'enforce',
+ JIBUNDEN_CUSTOMER_MASTER:'enforce',JIBUNDEN_PROPOSAL_CALCULATION:'enforce',JIBUNDEN_PROPOSAL_UPDATE:'enforce',
+ JIBUNDEN_HEARING_ORIGIN:'https://fixture.example',JIBUNDEN_HEARING_PROPOSAL_SHEET_URL:'https://script.google.com/macros/s/FIXTURE/exec',
+ JIBUNDEN_HEARING_LOG_SECRET:secret,JIBUNDEN_HEARING_SESSION_SECRET:'synthetic-only-cookie-credential-123456'};
+const basedir=new URL('../prototypes/appliance-interview/db/',import.meta.url);
+const user='1000001',other='1000002',suspended='1000003';
+function syntheticSheet(header){
+ const rows=[header];
+ const store=(i,j,v)=>{rows[i]??=[];rows[i][j]=typeof v==='string'&&v.startsWith("'")?v.slice(1):v;};
+ const read=(i,j)=>rows[i]?.[j]??'';
+ return {rows,getLastRow:()=>rows.length,getLastColumn:()=>header.length,appendRow:x=>rows.push(x.map(v=>typeof v==='string'&&v.startsWith("'")?v.slice(1):v)),
+  getRange(row,col,h=1,w=1){
+   const vals=()=>Array.from({length:h},(_,i)=>Array.from({length:w},(_,j)=>read(row+i-1,col+j-1)));
+   return {getValues:vals,getDisplayValues:()=>vals().map(r=>r.map(String)),getFormula:()=>'',
+    getValue:()=>read(row-1,col-1),getDisplayValue:()=>String(read(row-1,col-1)),
+    setValue:v=>store(row-1,col-1,v),setValues:x=>x.forEach((r,i)=>r.forEach((v,j)=>store(row+i-1,col+j-1,v)))};
+  }};
+}
+function fakeLedger(){
+ const sheet=syntheticSheet(['提案ID','updated_at','author','proposal_name','customer_name','category','monthly_bill','monthly_usage','json_data','aiClosingComment']);
+ const log=syntheticSheet(['タイムスタンプ','使用者ID','使用者','取得元','操作内容','提案名','顧客名','区分','提案ID','行番号']);
+ const vmState=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:n=>env[n]})},
+  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{flush(){}},console,
+  Utilities:{Charset:{UTF_8:'UTF_8'},formatDate:()=> '2026-12-23 07:10:00',
+   computeHmacSha256Signature:(m,s)=>Array.from(createHmac('sha256',s).update(m).digest())},
+  ContentService:{createTextOutput(text){return {text,setMimeType(){return this;}};},MimeType:{JSON:'JSON'}}});
+ vm.runInContext(readFileSync(new URL('../gas/Code.gs',import.meta.url),'utf8'),vmState);
+ vmState._sheet=()=>sheet;vmState._logSheet=()=>log;
+ return {sheet,log,fetcher:async(url,opts)=>({ok:true,json:async()=>JSON.parse(vmState.doPost({postData:{contents:opts.body}}).text)})};
+}
+const call=async(handler,{sub=user,method='GET',query={},body,action,extra={}}={})=>{
+ const headers={host:'fixture.example',origin:env.JIBUNDEN_HEARING_ORIGIN,'sec-fetch-site':'same-origin','content-type':'application/json',...extra};
+ if(sub)headers.cookie=COOKIE_NAME+'='+issueSession(sub,env.JIBUNDEN_HEARING_SESSION_SECRET);
+ if(action)headers['x-jibunden-action']=action;
+ const output={headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.code=n;return this;},json(b){this.body=b;}};
+ await handler({headers,method,query,body},output);return output;
+};
+test('authenticated synthetic create, retry, read/update, assigned-only profile, and no legacy personal fields',async()=>{
+ const empty=new PGlite();let clone;
+ try{await empty.exec('CREATE DATABASE jibunden_interview');clone=await empty.dumpDataDir();}finally{await empty.close();}
+ const db=new PGlite({database:'jibunden_interview',loadDataDir:clone});
+ try{
+  await db.exec('CREATE ROLE jibunden_hearing_runtime NOINHERIT');
+  for(const migration of ['migration.sql','migration.proposal-registration.sql','migration.customer-master.sql']){
+   await db.exec(readFileSync(new URL(migration,basedir),'utf8'));
+  }
+  await db.exec(`GRANT USAGE ON SCHEMA jibunden_hearing TO jibunden_hearing_runtime;
+   GRANT SELECT ON jibunden_hearing.proposals,jibunden_hearing.access_grants TO jibunden_hearing_runtime;
+   GRANT SELECT(google_sub,status,role) ON public.staff_registry TO jibunden_hearing_runtime;`);
+  for(const [sub,status,readAll] of [[user,'approved',false],[other,'approved',true],[suspended,'suspended',false]]){
+   await db.query('INSERT INTO public.staff_registry(google_sub,status,can_read_all_proposals) VALUES ($1,$2,$3)',[sub,status,readAll]);
+  }
+  await db.exec('SET ROLE jibunden_hearing_runtime');
+  const {sheet,log,fetcher}=fakeLedger(),pool=async()=>({query:async(...args)=>{const result=await db.query(...args);return {...result,rowCount:result.rows.length};}});
+  let seeded=7000000000000000;
+  const create=makePrivateCreateHandler({env,pool,fetcher,newId:()=>++seeded});
+  const read=makeCalculationHandler({env,pool,fetcher});
+  const update=makeProposalUpdateHandler({env,pool,fetcher});
+  const profile=makeCustomerMasterHandler({env,pool});
+  const data={method:'POST',action:'proposal-create',body:{requestId:'1000000000001',calculation:{sk:7.2,ck:280}}};
+  assert.equal((await call(create,{...data,sub:suspended})).code,403);
+  assert.equal(sheet.rows.length,1);
+  const made=await call(create,data);
+  assert.equal(made.code,200,JSON.stringify(made.body));const id=made.body.id;
+  assert.deepEqual((await call(create,data)).body,{ok:true,id});
+  const change={...data,body:{...data.body,calculation:{sk:7.2,ck:999}}};
+  assert.equal((await call(create,change)).code,409);
+  assert.equal(sheet.rows.length,2);assert.equal(log.rows.length,2);
+  assert.match(log.rows[1][1],/^[a-f0-9-]{36}$/);
+  assert.equal(sheet.rows[1][4],'');
+  const before=await call(read,{query:{id}});
+  assert.equal(before.code,200,JSON.stringify(before.body));assert.equal(before.body.calculation.ck,280);
+  assert.equal((await call(read,{sub:other,query:{id}})).code,200);
+  // Historical row: even an approved shared-viewer with an old grant cannot open it.
+  const older='900000000000123';
+  await db.exec('RESET ROLE');
+  await db.query('INSERT INTO jibunden_hearing.proposals VALUES ($1,$2)',[older,user]);
+  await db.query('INSERT INTO jibunden_hearing.access_grants VALUES ($1,$2,false)',[older,other]);
+  await db.exec('SET ROLE jibunden_hearing_runtime');
+  sheet.appendRow([older,'2026-12-01 12:00:00','架空担当','旧架空提案','','','','',JSON.stringify({id:Number(older),ck:267,sk:7.272,salePrice:0,proposalMode:'pv_only',saleMode:'post_fit'}),'']);
+  assert.equal((await call(read,{sub:other,query:{id:older}})).code,404);
+  const ownOlder=await call(read,{query:{id:older}});
+  assert.equal(ownOlder.code,200);
+  assert.equal(ownOlder.body.calculation.ck,267);
+  assert.equal(ownOlder.body.calculation.salePrice,0);
+  assert.equal(ownOlder.body.calculation.proposalMode,'pv_only');
+  const oldEdit={method:'POST',action:'proposal-update',body:{id:older,revision:ownOlder.body.revision,calculation:{sub:10}}};
+  assert.equal((await call(update,{...oldEdit,sub:other})).code,404);
+  assert.equal((await call(update,oldEdit)).code,200);
+  const oldRestored=(await call(read,{query:{id:older}})).body.calculation;
+  assert.equal(oldRestored.ck,267);
+  assert.equal(oldRestored.salePrice,0);
+  assert.equal(oldRestored.sub,10);
+  assert.equal((await db.query('SELECT jibunden_customer.can_read_proposal($1,$2) AS ok',[older,other])).rows[0].ok,false);
+
+  const edit={method:'POST',action:'proposal-update',body:{id,revision:before.body.revision,calculation:{ck:290}}};
+  assert.equal((await call(update,{...edit,sub:other})).code,404);
+  const saved=await call(update,edit);
+  assert.equal(saved.code,200,JSON.stringify(saved.body));
+  assert.equal((await call(update,edit)).code,409);
+  assert.equal((await call(read,{query:{id}})).body.calculation.ck,290);
+  const scope=(await call(profile,{query:{id}})).headers['X-Customer-Write-Context'];
+  assert.match(scope,/^[a-zA-Z0-9_-]{43}$/);
+  const customer={query:{id},method:'PUT',body:{revision:0,recipientName:'架空 試験',address:'架空県見本町'},extra:{'x-customer-write-context':scope}};
+  assert.equal((await call(profile,customer)).code,200);
+  assert.equal((await call(profile,{query:{id}})).body.address,'架空県見本町');
+  assert.deepEqual((await call(profile,{sub:other,query:{id,view:'access'}})).body,{ok:true,canView:false,canWrite:false});
+  assert.equal((await call(profile,{sub:other,query:{id}})).code,404);
+  assert.deepEqual((await call(profile,{query:{id,view:'recipient-slide'}})).body,{ok:true,recipientName:'架空 試験'});
+  assert.doesNotMatch(JSON.stringify(sheet.rows),/架空 試験|架空県見本町/);
+ }finally{await db.close();}
+});

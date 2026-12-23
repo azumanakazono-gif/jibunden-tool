@@ -1,0 +1,21 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const src=readFileSync(new URL('../prototypes/appliance-interview/private-export-recipient.js',import.meta.url),'utf8');
+let active='1797919504333', response={ok:true,recipientName:'架空 名前'}, status=true, change=false;
+const handlers={}, windows={JibundenInterviewCase:{current:()=>({id:active})},confirm:()=>true};
+vm.runInNewContext(src,{window:windows,document:{addEventListener:(n,f)=>handlers[n]=f},fetch:async(_,opts)=>{
+ assert.equal(opts.credentials,'same-origin');assert.equal(opts.cache,'no-store');
+ if(change)handlers['jibunden:context-changed']();
+ return {ok:status,json:async()=>response};
+},encodeURIComponent,Number,Object});
+const client=windows.JibundenExportRecipient;
+const chosen=await client.forCustomerSlide();
+assert.equal(chosen.coverRecipient,'架空 名前 様');assert.equal(chosen.stillCurrent(),true);
+handlers['jibunden:interview-case']();assert.equal(chosen.stillCurrent(),false);
+response={ok:true,recipientName:'架空 名前',address:'架空住所'};
+assert.equal(await client.forCustomerSlide(),null);
+response={ok:true,recipientName:'架空 名前'};
+status=false;assert.equal(await client.forCustomerSlide(),null);
+status=true;change=true;assert.equal(await client.forCustomerSlide(),null);
+console.log('PASS customer slide accepts only confirmed name, denies address, unsigned and stale contexts');

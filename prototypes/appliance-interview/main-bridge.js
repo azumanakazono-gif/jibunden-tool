@@ -75,7 +75,13 @@
       if(found.length) seasonal[key]={kwh:found.reduce((sum,m)=>sum+values[m-1],0)/found.length,months:found};
     }
     const count=values.filter(n=>n!==null).length;
-    return {seasonal,count,total:count===12?values.reduce((sum,n)=>sum+n,0):null,stamp:JSON.stringify(values)};
+    const timeBands=Array.from({length:12},(_,i)=>{
+      const fields=['tou0','tou1','tou2'].map(k=>grid[i]?.[k]);
+      if(fields.some(v=>v==null||String(v).trim()==='')||values[i]===null)return null;
+      const amounts=fields.map(Number),sum=amounts.reduce((x,y)=>x+y,0);
+      return amounts.every(x=>number(x,5000))&&sum>0&&Math.abs(sum-values[i])<=1?amounts:null;
+    });
+    return {seasonal,count,timeBands,total:count===12?values.reduce((sum,n)=>sum+n,0):null,stamp:JSON.stringify([values,timeBands])};
   }
   const customerScope = () => [typeof activeTab==='string'?activeTab:'',byId('cn')?.value || ''].join('\u001f');
 
@@ -124,6 +130,68 @@
   const ratioPanel=byId('ratio-panel');
   const manualRatios=byId('interview-manual-ratios');
   (manualRatios||byId('ratio-zones'))?.insertAdjacentElement('afterend',autoTou);
+  const beforeRatioPanel=byId('before-ratio-panel');
+  const beforeAutoTou=document.createElement('div');
+  beforeAutoTou.id='interview-before-auto-tou';beforeAutoTou.hidden=true;
+  beforeAutoTou.setAttribute('aria-label','導入前の時間帯別使用量');
+  beforeRatioPanel?.insertAdjacentElement('afterend',beforeAutoTou);
+  function renderTouValues(target,entries,unit,{representative=false}={}){
+    const zones=document.createElement('dl');
+    zones.className='interview-tou-values';
+    zones.setAttribute('aria-label','時間帯ごとの割合と使用量');
+    for(const z of entries){
+      const line=document.createElement('div');line.className='interview-tou-zone';
+      const period=document.createElement('dt');period.textContent=z.label;
+      const summary=document.createElement('dd');
+      const share=z.pct===null?'割合なし':z.pct===0&&z.kwh>0?'1%未満':z.pct+'%';
+      const quantity=z.kwh>1e-8&&z.kwh<0.05?'0.1 未満':nf.format(z.kwh);
+      summary.textContent=(representative&&z.kwh<=1e-8?'試算上 0 kWh/年':share+'・'+quantity+' '+unit);
+      line.append(period,summary);zones.append(line);
+    }
+    target.append(zones);
+  }
+  const measuredLabels={
+    kyushu_denka_night:['平日（昼間）','休日（昼間）','夜間'],
+    kyushu_kiji:['デイ','リビング','ナイト'],
+    kyushu_ohisama:['おひさま','シフト','だんらん']
+  };
+  function resetBeforeTou(){
+    beforeRatioPanel?.removeAttribute('data-interview-auto');
+    beforeAutoTou.hidden=true;beforeAutoTou.replaceChildren();
+  }
+  function renderBeforeTou(result,timeBands){
+    resetBeforeTou();
+    if(!beforeRatioPanel)return;
+    const plan=byId('kyuden-plan')?.value||'';
+    if(!Object.hasOwn(measuredLabels,plan))return;
+    const months=(timeBands||[]).filter(Boolean);
+    let entries,note,title,unit;
+    if(months.length){
+      const sums=[0,0,0];
+      for(const m of months)for(let i=0;i<3;i++)sums[i]+=m[i];
+      const sum=sums.reduce((x,y)=>x+y,0);
+      if(sum<=0)return;
+      const raw=sums.map(x=>x/sum*100),pct=raw.map(Math.floor);
+      raw.map((v,i)=>i).sort((a,b)=>(raw[b]-pct[b])-(raw[a]-pct[a])).slice(0,100-pct.reduce((x,y)=>x+y,0)).forEach(i=>pct[i]++);
+      entries=sums.map((kwh,i)=>({label:measuredLabels[plan][i],pct:pct[i],kwh}));
+      title='明細の実績を優先｜時間帯別の使用割合（編集不可）';
+      note='時間帯別の明細 '+months.length+'／12か月。未登録分は補っていません。';
+      unit=months.length===12?'kWh/年':'kWh（対象月の合計）';
+    }else{
+      const q=result&&JibundenInterviewTou.quote(plan,result.profiles?.demand);
+      if(!q)return;
+      entries=q.zones;
+      title='ヒアリング反映中｜時間帯別の使用割合（編集不可）';
+      note=(result.sample?'架空サンプル。':'')+'発電や蓄電池を差し引く前の家全体の使用量。ヒアリングの季節別代表日による概算です。';
+      unit='kWh/年';
+    }
+    beforeRatioPanel.setAttribute('data-interview-auto','');
+    beforeAutoTou.hidden=false;
+    const heading=document.createElement('p');heading.textContent=title;beforeAutoTou.append(heading);
+    renderTouValues(beforeAutoTou,entries,unit);
+    const details=document.createElement('p');details.className='interview-main-note';details.textContent=note;
+    beforeAutoTou.append(details);
+  }
   function setTouLock(locked){
     ratioPanel?.toggleAttribute('data-interview-auto',locked);
     byId('price-breakdown')?.toggleAttribute('data-interview-legacy-breakdown',locked);
@@ -148,8 +216,8 @@
     setTouLock(true);
     autoTou.hidden=false;
     const title=document.createElement('p');
-    title.textContent='ヒアリング反映中｜時間帯別の買電割合（編集不可）';
-    const label=document.createElement('label');label.textContent='比較条件 ';
+    title.textContent='ヒアリング反映中｜電力会社から買う電気の内訳（編集不可）';
+    const label=document.createElement('label');label.textContent='表示する比較条件 ';
     const select=document.createElement('select');
     for(const [i,n] of ['今の使い方','選んだ家電を昼へ'].entries()){
       const o=document.createElement('option');o.value=String(i);o.textContent=n;select.add(o);
@@ -163,12 +231,10 @@
       autoTou.append(note);
       return note.textContent;
     }
-    for(const z of q.zones){
-      const line=document.createElement('label');line.className='interview-tou-zone';
-      line.textContent=z.label+' '+(z.pct===null?'割合なし':z.pct+'%')+'・'+nf.format(z.kwh)+' kWh/年';
-      const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(z.pct??0);slider.disabled=true;
-      line.append(slider);autoTou.append(line);
-    }
+    const caution=document.createElement('p');caution.className='interview-main-note';
+    caution.textContent='季節別の代表日による概算です。日ごとの天候のばらつきは未反映。「試算上 0」でも、曇りや雨の日は買電が発生します。割合は家全体の使用量ではなく、導入後の買電量を分母としています。';
+    autoTou.append(caution);
+    renderTouValues(autoTou,q.zones,'kWh/年',{representative:true});
     const note=document.createElement('p');note.className='interview-main-note';
     note.textContent=(result.sample?'架空サンプル｜':'')+'買電 '+nf.format(q.kwh)+' kWh/年。'
       +(q.kwh?'時間帯別の電力量料金 約'+Math.round(q.yen/12).toLocaleString('ja-JP')+' 円/月。':'買電量がゼロのため、割合は算出しません。')
@@ -180,7 +246,7 @@
     return '';
   }
   function clear(message) {
-    resetTou();touScenario=0;
+    resetTou();resetBeforeTou();touScenario=0;
     accepted=null; output.replaceChildren(); erase.hidden=true;
     for(const box of [beforeResult,afterResult,lifestyleResult])if(box){box.hidden=true;box.replaceChildren();}
     state.textContent=message;
@@ -225,6 +291,7 @@
     note.textContent=(ratePlan?'円表示は従量電灯B/Cの年平均月による概算。時間帯別の料金精算・売電収入は含めません。':result.billCount>0&&result.billCount<12?'未登録月を含むため年間は概算です。円表示は行いません。':'円表示は架空例では出しません。従量電灯B/Cで、本体とヒアリングの年間使用量が月平均1 kWh以内で一致するときのみ、導入後の円表示を行います。')
       +' 蓄電池：実効 '+nf.format(result.config.capacity)+' kWh、'+nf.format(result.battery.power)+' kW、往復効率 '+nf.format(result.battery.eff*100)+'%、放電開始 '+nf.format(result.battery.from)+'時。';
     output.replaceChildren(title,design,scroll,note);
+    renderBeforeTou(result,billContext?.timeBands);
     const touFallback=renderTou(result);
     const amount=n=>nf.format(n)+' kWh/年';
     const money=n=>nf.format(Math.round(n))+' 円/年';
@@ -330,6 +397,7 @@
       for(const [key,g] of [['pv',comparison.pvGeneration],['pack',comparison.packGeneration]]){
         profiles[key]=p[key].map((row,i)=>JibundenInterviewTou.checked(p.profiles?.[key]?.[i],Math.max(0,p.load-Math.min(p.load,g,row.direct+row.discharge))));
       }
+      profiles.demand=JibundenInterviewTou.checked(p.profiles?.demand,p.load);
       touScenario=0;
       accepted={profiles,config:comparison,baseConfig:context,load:p.load,sample:p.sample,billCount:billContext.count,lifestyle:cleanLifestyle(p.lifestyle),battery,pv:p.pv,pack:p.pack};
       rows(accepted); erase.hidden=false;

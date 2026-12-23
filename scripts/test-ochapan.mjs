@@ -81,3 +81,9 @@ test('equipment warranty display is independent of the scenario calculation hori
     }
   }
 });
+test('private recipient, if supplied, appears only on the customer cover',()=>{
+ const named=render({model:false,name:'',coverRecipient:'架空の宛名 様'});
+ assert.match(line(named,1),/架空の宛名/);
+ assert.doesNotMatch(named.slides.slice(1).flatMap(s=>s.lines).join('\n'),/架空の宛名/);
+ assert.doesNotMatch(render({model:true,coverRecipient:'架空の宛名 様'}).slides.flatMap(s=>s.lines).join('\n'),/架空の宛名/);
+});

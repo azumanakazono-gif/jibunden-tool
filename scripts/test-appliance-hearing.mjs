@@ -104,7 +104,7 @@ test('only structured hearing fields travel to protected DB; requests carry iden
 });
 
 test('legacy proposal save remains active while explicitly stripping appliance schedules',async()=>{
- const decl=main.match(/^function syncCustomerToSheet\(entry\) \{[\s\S]*?^\}/m);
+ const decl=main.match(/^function syncCustomerToSheet\(entry,registration=null\) \{[\s\S]*?^\}/m);
  assert.ok(decl);
  let body;
  const scope={RETAILER_TRIAL:false,GAS_SHEET_ENDPOINT:'https://sheet.example.test',navigator:{onLine:true},

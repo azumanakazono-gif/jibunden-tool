@@ -26,7 +26,7 @@ export default async function handler(req,res){
   const pool=await getInterviewPool();
   if(!who?.sub||!who.email_verified)return reply(res,403,{ok:false});
   if(!await approved(pool,who.sub)){
-   if(enrollmentEnabled(env)&&await requestStaffEnrollment(pool.query.bind(pool),who,body?.enrollmentCode)){
+   if(enrollmentEnabled(env)&&await requestStaffEnrollment(pool.query.bind(pool),who,body?.enrollmentCode,{reviewNames:env.JIBUNDEN_HEARING_ENROLLMENT_REVIEW==='enforce'})){
     return reply(res,202,{ok:false,pending:true});
    }
    return reply(res,403,{ok:false});

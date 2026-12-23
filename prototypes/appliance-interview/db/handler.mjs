@@ -3,6 +3,7 @@ import {hearingDatabaseEnabled,trustedRequest} from './config.mjs';
 import {readCookieHeader,readSession} from './staff-session.mjs';
 import {hearingOperation} from './store.mjs';
 import {getInterviewPool} from './pool.mjs';
+import {newProposalEnabled} from './register-proposal.mjs';
 function reply(res,status,json){
  res.setHeader('Content-Type','application/json; charset=utf-8');
  res.setHeader('Cache-Control','private, no-store');
@@ -24,7 +25,7 @@ export default async function handler(req,res){
     if(!data||typeof data!=='object'||Array.isArray(data))return reply(res,400,{ok:false});
   }
   const db=await getInterviewPool();
-  const {status,...result}=await hearingOperation(db.query.bind(db),{method:req.method,id:req.query?.id,sub,revision:data.revision,settings:data.settings});
+  const {status,...result}=await hearingOperation(db.query.bind(db),{method:req.method,id:req.query?.id,sub,revision:data.revision,settings:data.settings,workspaceRead:newProposalEnabled(process.env)});
   return reply(res,status,{ok:status===200,...result});
  }catch{return reply(res,503,{ok:false});}
 }
