@@ -67,7 +67,7 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 .appliance-interview-card .interview-action { color:var(--mg); font-size:13px; font-weight:700; }
 #interview-main-result[hidden], #interview-main-clear[hidden], #interview-auto-tou[hidden] { display:none; }
 #price-breakdown[data-interview-legacy-breakdown] { display:none!important; }
-#ratio-panel[data-interview-auto] :is(#interview-manual-ratios,#btn-auto-night,#btn-reset-ratio,#ratio-sum-warn,#ratio-style-status,#slider-savings-indicator){display:none!important;}
+#ratio-panel[data-interview-auto] :is(#legacy-after-tou-title,#interview-manual-ratios,#btn-auto-night,#btn-reset-ratio,#ratio-sum-warn,#ratio-style-status,#slider-savings-indicator){display:none!important;}
 #before-ratio-panel[data-interview-auto]{display:none!important;}
 :is(#interview-auto-tou,#interview-before-auto-tou) .interview-tou-values{margin:10px 0;}
 :is(#interview-auto-tou,#interview-before-auto-tou) .interview-tou-zone{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-bottom:1px solid #dbe3ee;font-size:12px;}
@@ -1109,7 +1109,7 @@ canvas#mini-chart { height: 220px !important; }
           <!-- 時間帯別使用比率パネル（導入後TOUプラン選択時のみ表示） -->
           <div id="ratio-panel" style="display:none;margin-bottom:8px;padding:10px 12px;background:rgba(255,255,255,0.7);border-radius:6px;border:1px solid #93c5fd">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <span style="font-size:12px;font-weight:700;color:#1e40af">⏱ 時間帯別使用比率 【導入後】（合計100%）</span>
+              <span id="legacy-after-tou-title" style="font-size:12px;font-weight:700;color:#1e40af">⏱ 時間帯別使用比率 【導入後】（合計100%）</span>
               <div style="display:flex;gap:4px">
                 <button id="btn-auto-night" onclick="autoAdjustNight()" style="font-size:11px;padding:3px 8px;border:1px solid #93c5fd;border-radius:6px;background:#fff;color:#1e40af;cursor:pointer">夜間で自動調整</button>
                 <button id="btn-reset-ratio" onclick="resetToPresetRatio()" style="display:none;font-size:11px;padding:3px 8px;border:1px solid #93c5fd;border-radius:6px;background:#fff;color:var(--muted);cursor:pointer">標準比率に戻す</button>

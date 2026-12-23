@@ -69,3 +69,13 @@ test('both entry points disable legacy ledger before network use on every previe
  assert.match(main,/if \(!GAS_SHEET_ENDPOINT\).*return Promise.resolve\(\);/);
  assert.equal(pay.match(/if\(!PAYMENT_CUSTOMER_DB_URL\)throw/g)?.length,2);
 });
+
+test('only the representative-day purchase card uses zero warning and never rounds tiny positive purchases to zero',()=>{
+ const ui=setup(()=>({zones:[{label:'昼',pct:0,kwh:0},{label:'朝',pct:0,kwh:0.02}],kwh:.02,yen:0,source:'https://example.test'}));
+ ui.renderTou(model);
+ assert.match(ui.autoTou.textContent,/電力会社から買う電気の内訳/);
+ assert.match(ui.autoTou.textContent,/日ごとの天候のばらつきは未反映/);
+ assert.match(ui.autoTou.textContent,/曇りや雨の日は買電が発生/);
+ assert.match(ui.autoTou.textContent,/昼試算上 0 kWh\/年/);
+ assert.match(ui.autoTou.textContent,/朝1%未満・0.1 未満 kWh\/年/);
+});

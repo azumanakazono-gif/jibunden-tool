@@ -135,7 +135,7 @@
   beforeAutoTou.id='interview-before-auto-tou';beforeAutoTou.hidden=true;
   beforeAutoTou.setAttribute('aria-label','導入前の時間帯別使用量');
   beforeRatioPanel?.insertAdjacentElement('afterend',beforeAutoTou);
-  function renderTouValues(target,entries,unit){
+  function renderTouValues(target,entries,unit,{representative=false}={}){
     const zones=document.createElement('dl');
     zones.className='interview-tou-values';
     zones.setAttribute('aria-label','時間帯ごとの割合と使用量');
@@ -143,7 +143,9 @@
       const line=document.createElement('div');line.className='interview-tou-zone';
       const period=document.createElement('dt');period.textContent=z.label;
       const summary=document.createElement('dd');
-      summary.textContent=(z.pct===null?'割合なし':z.pct+'%')+'・'+nf.format(z.kwh)+' '+unit;
+      const share=z.pct===null?'割合なし':z.pct===0&&z.kwh>0?'1%未満':z.pct+'%';
+      const quantity=z.kwh>1e-8&&z.kwh<0.05?'0.1 未満':nf.format(z.kwh);
+      summary.textContent=(representative&&z.kwh<=1e-8?'試算上 0 kWh/年':share+'・'+quantity+' '+unit);
       line.append(period,summary);zones.append(line);
     }
     target.append(zones);
@@ -214,7 +216,7 @@
     setTouLock(true);
     autoTou.hidden=false;
     const title=document.createElement('p');
-    title.textContent='ヒアリング反映中｜時間帯別の買電割合（編集不可）';
+    title.textContent='ヒアリング反映中｜電力会社から買う電気の内訳（編集不可）';
     const label=document.createElement('label');label.textContent='表示する比較条件 ';
     const select=document.createElement('select');
     for(const [i,n] of ['今の使い方','選んだ家電を昼へ'].entries()){
@@ -229,7 +231,10 @@
       autoTou.append(note);
       return note.textContent;
     }
-    renderTouValues(autoTou,q.zones,'kWh/年');
+    const caution=document.createElement('p');caution.className='interview-main-note';
+    caution.textContent='季節別の代表日による概算です。日ごとの天候のばらつきは未反映。「試算上 0」でも、曇りや雨の日は買電が発生します。割合は家全体の使用量ではなく、導入後の買電量を分母としています。';
+    autoTou.append(caution);
+    renderTouValues(autoTou,q.zones,'kWh/年',{representative:true});
     const note=document.createElement('p');note.className='interview-main-note';
     note.textContent=(result.sample?'架空サンプル｜':'')+'買電 '+nf.format(q.kwh)+' kWh/年。'
       +(q.kwh?'時間帯別の電力量料金 約'+Math.round(q.yen/12).toLocaleString('ja-JP')+' 円/月。':'買電量がゼロのため、割合は算出しません。')
