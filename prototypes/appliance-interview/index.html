@@ -111,7 +111,7 @@ function calc(total,items,pv=dayPV,b=null){
  const normal=profile(false),moved=profile(true),before=use(normal),after=use(moved);
  const rep=b?representativeBattery(normal,pv,b):null,shift=b?representativeBattery(moved,pv,b):null;
  const monthlyGrid=hours=>hours.map((v,i)=>Math.max(0,v-pv[i])*30);
- return {used,before:total-before,after:total-after,saving:after-before,gridByHour:[monthlyGrid(normal),monthlyGrid(moved)],...(rep?{storage:rep.grid*30,peakBefore:rep.baselinePeak*30,peakStorage:rep.peakGrid*30,both:shift.grid*30,storageByHour:[rep.gridByHour.map(v=>v*30),shift.gridByHour.map(v=>v*30)]}:{})};
+ return {used,before:total-before,after:total-after,saving:after-before,demandByHour:normal.map(v=>v*30),gridByHour:[monthlyGrid(normal),monthlyGrid(moved)],...(rep?{storage:rep.grid*30,peakBefore:rep.baselinePeak*30,peakStorage:rep.peakGrid*30,both:shift.grid*30,storageByHour:[rep.gridByHour.map(v=>v*30),shift.gridByHour.map(v=>v*30)]}:{})};
 }
 const $=id=>document.getElementById(id), pick=$('pick'),cards=$('cards');
 const els=new Map();let sequence=0;
@@ -363,12 +363,13 @@ function batteryBlock(r,b,period){
 }
 const annualMonths={summer:4,winter:4,mid:4};
 function yearly(inputs,b=null,annual=null){
- const result={without:0,before:0,after:0,moving:0,withMoveVsNoPV:0,ready:true,missing:[],generation:0,storage:0,both:0,peakBefore:0,peakStorage:0,gridBySeason:[{},{}]};
+ const result={without:0,before:0,after:0,moving:0,withMoveVsNoPV:0,ready:true,missing:[],generation:0,storage:0,both:0,peakBefore:0,peakStorage:0,gridBySeason:[{},{}],demandBySeason:{}};
  for(const [k,months] of Object.entries(annualMonths)){
   const entry=inputs[k], actual=mainBill[k], value=actual?actual.kwh:entry?.value, n=Number(value);
   if(!entry||(!actual&&entry.unknown)||!String(value??'').trim()||!Number.isFinite(n)||n<0||n>5000||entry.invalid||entry.incomplete||!entry.rows.length){result.missing.push(k);continue;}
   const pv=profileFor(k,annual),r=calc(n,entry.rows,pv,b);
   if(r.over){result.missing.push(k);continue;}
+  result.demandBySeason[k]=r.demandByHour;
   (b?r.storageByHour:r.gridByHour).forEach((profile,i)=>{result.gridBySeason[i][k]=profile;});
   result.without+=n*months;result.before+=r.before*months;result.after+=r.after*months;result.generation+=pv.reduce((a,v)=>a+v,0)*30*months;
   if(b)for(const key of ["storage","both","peakBefore","peakStorage"])result[key]+=r[key]*months;

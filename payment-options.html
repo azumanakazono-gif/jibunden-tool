@@ -1326,12 +1326,14 @@ function _paymentSaveMessage(msg, success){
  if(button)button.disabled=false;
 }
 // このページ単独でも共有顧客DBを読み書きする。元画面のwindow.openerには依存しない。
-const PAYMENT_CUSTOMER_DB_URL='https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec';
+// Non-canonical builds must not contact the real ledger.
+const PAYMENT_CUSTOMER_DB_URL=location.origin==='https://jibunden-tool.vercel.app' ? 'https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec' : '';
 let _paymentFieldsEdited=false;
 async function fetchPaymentCustomerRow(){
  if(_privatePaymentRequested)throw Error('旧DBは使用できません。');
  const id=_urlParams.get('proposalId');
  if(!id)throw Error('顧客IDがありません。元のじぶん電気ツールで対象の顧客データを保存し直してください。');
+ if(!PAYMENT_CUSTOMER_DB_URL)throw Error('確認版では顧客DBに接続しません。');
  const res=await fetch(PAYMENT_CUSTOMER_DB_URL,{method:'GET',redirect:'follow',cache:'no-store'});
  if(!res.ok)throw Error('DBから顧客情報を取得できません（HTTP '+res.status+'）。');
  const json=await res.json();
@@ -1428,6 +1430,7 @@ async function savePaymentOptionsDirectly(){
   };
   _paymentSaveMessage('顧客DBへ書き込んでいます…');
   if(button)button.disabled=true;
+  if(!PAYMENT_CUSTOMER_DB_URL)throw Error('確認版では顧客DBに接続しません。');
   const res=await fetch(PAYMENT_CUSTOMER_DB_URL,{
    method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},
    body:JSON.stringify(payload)

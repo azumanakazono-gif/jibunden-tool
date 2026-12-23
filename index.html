@@ -68,7 +68,11 @@ body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; backgroun
 #interview-main-result[hidden], #interview-main-clear[hidden], #interview-auto-tou[hidden] { display:none; }
 #price-breakdown[data-interview-legacy-breakdown] { display:none!important; }
 #ratio-panel[data-interview-auto] :is(#interview-manual-ratios,#btn-auto-night,#btn-reset-ratio,#ratio-sum-warn,#ratio-style-status,#slider-savings-indicator){display:none!important;}
-#interview-auto-tou .interview-tou-zone{display:block;margin-top:8px;font-size:12px} #interview-auto-tou input[type=range]{display:block;width:100%;}
+#before-ratio-panel[data-interview-auto]{display:none!important;}
+:is(#interview-auto-tou,#interview-before-auto-tou) .interview-tou-values{margin:10px 0;}
+:is(#interview-auto-tou,#interview-before-auto-tou) .interview-tou-zone{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-bottom:1px solid #dbe3ee;font-size:12px;}
+:is(#interview-auto-tou,#interview-before-auto-tou) .interview-tou-zone dd{margin:0;text-align:right;font-weight:700;white-space:nowrap;}
+#interview-before-auto-tou{margin-top:8px;padding:10px 12px;background:#f5faff;border:1px solid #cbd5e1;border-radius:6px;}
 #interview-main-result table { width:100%; min-width:620px; border-collapse:collapse; font-size:13px; }
 #interview-main-result td,#interview-main-result th { padding:7px 9px; border-bottom:1px solid #d8e5db; text-align:left; }
 .interview-main-note { margin:8px 0; color:var(--muted); font-size:12px; }
@@ -8986,7 +8990,8 @@ function _applyMonthlyData(monthly, afterRestore, stillCurrent = () => true) {
 
 // ── Googleスプレッドシート連携（GAS Upsert） ──
 // GASウェブアプリのデプロイURLを設定（未設定の場合は送信スキップ）
-const GAS_SHEET_ENDPOINT = window.JIBUNDEN_GAS_URL || 'https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec';
+// Preview hosts never connect to the live ledger.
+const GAS_SHEET_ENDPOINT = location.origin==='https://jibunden-tool.vercel.app' ? (window.JIBUNDEN_GAS_URL || 'https://script.google.com/macros/s/AKfycbwmElEbni4PmrVUlfT-9mfkoSsRofCWvrqOQJpm2zqEVla7p11xqzi04v4hjXFOooo_Fw/exec') : '';
 
 // ── 現在の使用者（ヘッダー表示） ──
 // GASの Session.getActiveUser() → 端末に設定した担当者名 → ゲストユーザー の順で決定（保存ログと同じ規則）
