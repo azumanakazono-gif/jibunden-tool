@@ -23,12 +23,26 @@ function runOwnerLedgerWorker_() {
   try {
     const claim = workerPost_({operation: 'claim'});
     const j = claim && claim.ok === true && claim.job;
-    if (!j || !j.payload || j.payload.action !== 'verifiedProposalIndex' || !/^[0-9a-f-]{36}$/i.test(j.id || '') || !/^[0-9a-f-]{36}$/i.test(j.lease || '')) return;
+    if (!j || !j.payload || !['verifiedProposalIndex','verifiedProposalCalculation','verifiedProposalUpdate'].includes(j.payload.action) || !/^[0-9a-f-]{36}$/i.test(j.id || '') || !/^[0-9a-f-]{36}$/i.test(j.lease || '')) return;
+    const action=j.payload.action;
+    if(action!=='verifiedProposalIndex'){
+      // Never perform trial writes or reads outside the one synthetic proposal.
+      if(properties.getProperty('JIBUNDEN_OWNER_PROPOSAL_TRIAL')!=='enforce' ||
+         typeof j.payload.id!=='string' ||
+         j.payload.id!==properties.getProperty('JIBUNDEN_OWNER_TRIAL_PROPOSAL_ID') ||
+         !/^991[0-9]{12}$/.test(j.payload.id)) return;
+    }
     // Existing doPost checks admission/signature, exact action and ownership envelope.
     const handled = doPost({postData:{contents:JSON.stringify(j.payload)}});
     const resultRaw = handled.getContent();
     if (resultRaw.length > 100000) return;
-    workerPost_({operation:'complete',id:j.id,lease:j.lease,result:JSON.parse(resultRaw)});
+    let result=JSON.parse(resultRaw);
+    if(action==='verifiedProposalCalculation'&&result.ok===true){
+      const projected=_projectOwnerProposalCalculation_(JSON.parse(result.json_data),j.payload.id);
+      if(!projected || !/^[0-9a-f]{64}$/.test(result.revision||''))return;
+      result={ok:true,id:j.payload.id,json_data:JSON.stringify(projected),revision:result.revision};
+    }
+    workerPost_({operation:'complete',id:j.id,lease:j.lease,result});
   } catch (_) {
     // Do not include customer data, credentials or signed request content in logs.
     console.warn('Private ledger worker could not verify completion');

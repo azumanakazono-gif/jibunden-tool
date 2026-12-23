@@ -1,3 +1,4 @@
+import {ownerProposalEnabled,requestOwnerProposal} from '../owner-bridge-staging/owner-proposal.mjs';
 import {bridgeAdmission} from './bridge-admission.js';
 import {createHmac} from 'node:crypto';
 import {hearingDatabaseEnabled,trustedRequest} from '../prototypes/appliance-interview/db/config.mjs';
@@ -47,17 +48,28 @@ export function makeProposalUpdateHandler({
       JOIN public.staff_registry s ON s.google_sub=$1 AND s.status='approved'
       WHERE p.proposal_id=$2::bigint AND (s.role='admin' OR p.owner_sub=s.google_sub)`,[sub,id]);
    if(allowed.rowCount!==1)return reply(404);
-   const endpoint=new URL(env.JIBUNDEN_HEARING_PROPOSAL_SHEET_URL),secret=env.JIBUNDEN_HEARING_LOG_SECRET;
-   if(endpoint.origin!=='https://script.google.com'||endpoint.search||endpoint.hash||endpoint.username||endpoint.password||
-    !/^\/macros\/s\/[\w-]+\/exec$/.test(endpoint.pathname)||typeof secret!=='string'||secret.length<32)return reply(503);
+   const secret=env.JIBUNDEN_HEARING_LOG_SECRET;
+   if(typeof secret!=='string'||secret.length<32)return reply(503);
    const time=String(now()),patchJson=JSON.stringify(patch);
    if(patchJson.length>12000)return reply(413);
    const signature=createHmac('sha256',secret).update(JSON.stringify(['verified-proposal-update-v1',id,time,revision,patchJson])).digest('hex');
-   const result=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-     body:JSON.stringify({action:'verifiedProposalUpdate',id,time,revision,patchJson,signature,bridgeProof:bridgeAdmission(secret,'verifiedProposalUpdate',time)}),
-     redirect:'follow',signal:AbortSignal.timeout(12000)});
-   if(!result.ok)return reply(502,{status:'unverified'});
-   const answer=await result.json();
+   const payload={action:'verifiedProposalUpdate',id,time,revision,patchJson,signature,bridgeProof:bridgeAdmission(secret,'verifiedProposalUpdate',time)};
+   let answer;
+   if(ownerProposalEnabled(env)){
+    if(!/^991[0-9]{12}$/.test(id))return reply(404);
+    const result=await requestOwnerProposal({db,sub,job:req.query?.job,payload});
+    if(result.status!==200)return reply(result.status,result.status===202?{pending:true,job:result.job}:{status:'unverified'});
+    answer=result.data;
+   }else{
+    if(env.JIBUNDEN_LEDGER_TRANSPORT==='owner-pull'||req.query?.job!==undefined)return reply(404);
+    const endpoint=new URL(env.JIBUNDEN_HEARING_PROPOSAL_SHEET_URL);
+    if(endpoint.origin!=='https://script.google.com'||endpoint.search||endpoint.hash||endpoint.username||endpoint.password||
+       !/^\/macros\/s\/[\w-]+\/exec$/.test(endpoint.pathname))return reply(503);
+    const result=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify(payload),redirect:'follow',signal:AbortSignal.timeout(12000)});
+    if(!result.ok)return reply(502,{status:'unverified'});
+    answer=await result.json();
+   }
    if(answer?.error==='conflict')return reply(409,{status:'conflict'});
    if(answer?.ok!==true||answer.id!==id||!hex(answer.revision))return reply(502,{status:'unverified'});
    return reply(200,{ok:true,revision:answer.revision});

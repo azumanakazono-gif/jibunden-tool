@@ -3,6 +3,7 @@
  * The Google owner's time-triggered script calls the backend; the bound project
  * keeps the same ScriptLock as the existing legacy deployment.
  */
+import {projectCalculationRecord} from '../privacy-staging/proposal-calculation.mjs';
 import {timingSafeEqual} from 'node:crypto';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function configuredToken(env){
@@ -19,6 +20,18 @@ export function sanitizeIndexResult(value){
  return {ok:true,rows:value.rows.flatMap(row=>typeof row?.id==='string'&&/^[1-9][0-9]{0,15}$/.test(row.id)&&Number.isSafeInteger(Number(row.id))?
   [{id:row.id,category:validCategories.has(row.category)?row.category:null,
     updatedAt:typeof row.updatedAt==='string'&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(row.updatedAt)?row.updatedAt:null}]:[])};
+}
+function sanitizeTrialResult(result,env){
+ if(!env.JIBUNDEN_OWNER_PROPOSAL_TRIAL||env.JIBUNDEN_OWNER_PROPOSAL_TRIAL!=='enforce')return sanitizeIndexResult(result);
+ if(result?.ok!==true)return {ok:false,...(result?.error==='conflict'?{error:'conflict'}:{})};
+ if(Array.isArray(result.rows))return sanitizeIndexResult(result);
+ if(typeof result.id!=='string'||!/^991[0-9]{12}$/.test(result.id)||!/^[0-9a-f]{64}$/.test(result.revision||''))return {ok:false};
+ if(result.json_data===undefined)return {ok:true,id:result.id,revision:result.revision};
+ try{
+  const calculation=projectCalculationRecord(JSON.parse(result.json_data),result.id);
+  if(calculation)return {ok:true,id:result.id,revision:result.revision,json_data:JSON.stringify(calculation)};
+ }catch{}
+ return {ok:false};
 }
 export function makePrivateLedgerWorker({env=process.env,pool}={}){
  return async(req,res)=>{
@@ -39,7 +52,7 @@ export function makePrivateLedgerWorker({env=process.env,pool}={}){
    if(body.operation==='complete'&&Object.keys(body).length===4&&uuid.test(body.id||'')&&uuid.test(body.lease||'')&&
       body.result&&typeof body.result==='object'&&!Array.isArray(body.result)&&JSON.stringify(body.result).length<=100000){
     const db=await pool();const r=await db.query('SELECT jibunden_hearing.complete_ledger_transport_job($1::uuid,$2::uuid,$3::jsonb) AS completed',
-     [body.id,body.lease,JSON.stringify(env.JIBUNDEN_OWNER_INDEX_TRIAL==='enforce'?sanitizeIndexResult(body.result):body.result)]);
+     [body.id,body.lease,JSON.stringify(env.JIBUNDEN_OWNER_INDEX_TRIAL==='enforce'?sanitizeTrialResult(body.result,env):body.result)]);
     return r.rows[0]?.completed===true?reply(200,{ok:true}):reply(409,{ok:false});
    }
    return reply(400,{ok:false});

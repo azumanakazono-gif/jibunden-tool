@@ -29,9 +29,9 @@
      const value=await r.json();
      if(generation!==epoch||!currentRequest())return null;
      if(r.status!==202)return value;
-     // Only the index currently supports owner-pull. Accept no URL from the response.
-     if(path!=='/api/proposal-history-index'||value?.pending!==true||!validJob(value.job)||(job!==null&&job!==value.job))return null;
-     job=value.job;next=path+'?job='+encodeURIComponent(job);
+     // Only the index and the calculation read support owner-pull. Accept no URL from the response.
+     if((path!=='/api/proposal-history-index'&&!path.startsWith('/api/proposal-calculation?id='))||value?.pending!==true||!validJob(value.job)||(job!==null&&job!==value.job))return null;
+     job=value.job;next=path+(path.includes('?')?'&':'?')+'job='+encodeURIComponent(job);
      if(i===28)return null;
      await wait(3000,controller.signal);
      if(generation!==epoch||!currentRequest())return null;
@@ -63,7 +63,37 @@
    return {calculation:calc,revision};
   }
   async function open(id){return (await openSnapshot(id))?.calculation??null;}
-  return Object.freeze({index,open,openSnapshot,invalidate});
+  async function saveCalculation({id,revision,calculation,onPending=()=>{}}={}){
+   const unverified={ok:false,status:'unverified'};
+   if(!idOk(id)||!/^[0-9a-f]{64}$/.test(revision||'')||!calculation||typeof calculation!=='object'||Array.isArray(calculation))return unverified;
+   const generation=epoch,currentCase=current;
+   if(!currentCase||currentCase.id!==id)return unverified;
+   const active=()=>generation===epoch&&current===currentCase;
+   const controller=new AbortController();
+   pending.add(controller);
+   try{
+    const path='/api/proposal-update',body=JSON.stringify({id,revision,calculation});let job=null;
+    for(let i=0;i<29&&active();i++){
+     const r=await fetcher(job===null?path:path+'?job='+encodeURIComponent(job),{
+      method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',mode:'same-origin',
+      referrerPolicy:'no-referrer',signal:controller.signal,body,
+      headers:{'Content-Type':'application/json','X-Jibunden-Action':'proposal-update'}
+     });
+     if(!active())return unverified;
+     if(r.status===409)return {ok:false,status:'conflict'};
+     if(!r.ok)return unverified;
+     const result=await r.json();
+     if(!active())return unverified;
+     if(r.status!==202)return r.status===200&&result?.ok===true&&/^[0-9a-f]{64}$/.test(result.revision||'')?
+      {ok:true,revision:result.revision}:unverified;
+     if(result?.pending!==true||!validJob(result.job)||(job!==null&&job!==result.job))return unverified;
+     if(job===null){job=result.job;onPending();}
+     if(i<28)await wait(3000,controller.signal);
+    }
+    return unverified;
+   }catch{return unverified;}finally{pending.delete(controller);}
+  }
+  return Object.freeze({index,open,openSnapshot,saveCalculation,invalidate});
  }
  root.JibundenPrivateHistory=Object.freeze({createPrivateHistoryClient});
 })(typeof window!=='undefined'?window:globalThis);

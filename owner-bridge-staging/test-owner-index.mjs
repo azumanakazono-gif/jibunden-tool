@@ -54,3 +54,21 @@ test('GAS projection exactly matches the server allowlist and strips private leg
  assert.equal(fn(raw,'999999'),null);
  assert.doesNotMatch(JSON.stringify(fn(raw,'123456')),/試験|bankAccount|private/);
 });
+
+test('queued save reports pending only once and succeeds only on the verified final result',async()=>{
+ const code=await readFile(new URL('../prototypes/appliance-interview/private-history-client.js',import.meta.url),'utf8');
+ const scope={window:{}, AbortController}; vm.runInNewContext(code,scope);
+ const seen=[];let pendingCalls=0;
+ const revision='a'.repeat(64),after='b'.repeat(64);
+ const client=scope.window.JibundenPrivateHistory.createPrivateHistoryClient({wait:async()=>{},fetcher:async(path,init)=>{
+  seen.push([path,init.body]);
+  if(init.method==='GET')return {status:200,ok:true,json:async()=>({calculation:{id:123456},revision})};
+  return seen.length===2?{status:202,ok:true,json:async()=>({pending:true,job})}:
+   {status:200,ok:true,json:async()=>({ok:true,revision:after})};
+ }});
+ await client.openSnapshot('123456');
+ const result=await client.saveCalculation({id:'123456',revision,calculation:{ck:300},onPending:()=>pendingCalls++});
+ assert.equal(result.ok,true);assert.equal(result.revision,after);assert.equal(pendingCalls,1);
+ assert.equal(seen[2][0],'/api/proposal-update?job='+job);
+ assert.equal(seen[1][1],seen[2][1]);
+});

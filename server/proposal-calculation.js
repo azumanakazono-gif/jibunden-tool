@@ -1,3 +1,4 @@
+import {ownerProposalEnabled,requestOwnerProposal} from '../owner-bridge-staging/owner-proposal.mjs';
 import {bridgeAdmission} from './bridge-admission.js';
 import {createHmac} from 'node:crypto';
 import {hearingDatabaseEnabled,trustedRequest} from '../prototypes/appliance-interview/db/config.mjs';
@@ -28,16 +29,27 @@ export function makeCalculationHandler({
    const db=await pool();
    const allowed=await db.query('SELECT jibunden_customer.can_read_proposal($2::bigint,$1::varchar) AS allowed',[sub,id]);
    if(allowed.rows[0]?.allowed!==true)return reply(404);
-   const endpoint=new URL(env.JIBUNDEN_HEARING_PROPOSAL_SHEET_URL);
    const secret=env.JIBUNDEN_HEARING_LOG_SECRET;
-   if(endpoint.origin!=='https://script.google.com'||endpoint.search||endpoint.hash||endpoint.username||endpoint.password||
-    !/^\/macros\/s\/[\w-]+\/exec$/.test(endpoint.pathname)||typeof secret!=='string'||secret.length<32)return reply(503);
+   if(typeof secret!=='string'||secret.length<32)return reply(503);
    const time=String(now());
    const signature=createHmac('sha256',secret).update(['jibunden-proposal-calculation-v1',id,time].join('\n')).digest('hex');
-   const result=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({action:'verifiedProposalCalculation',id,time,signature,bridgeProof:bridgeAdmission(secret,'verifiedProposalCalculation',time)}),redirect:'follow',signal:AbortSignal.timeout(12000)});
-   if(!result.ok)return reply(502);
-   const data=await result.json();
+   const payload={action:'verifiedProposalCalculation',id,time,signature,bridgeProof:bridgeAdmission(secret,'verifiedProposalCalculation',time)};
+   let data;
+   if(ownerProposalEnabled(env)){
+    if(!/^991[0-9]{12}$/.test(id))return reply(404);
+    const result=await requestOwnerProposal({db,sub,job:req.query?.job,payload});
+    if(result.status!==200)return reply(result.status,result.status===202?{pending:true,job:result.job}:{});
+    data=result.data;
+   }else{
+    if(env.JIBUNDEN_LEDGER_TRANSPORT==='owner-pull'||req.query?.job!==undefined)return reply(404);
+    const endpoint=new URL(env.JIBUNDEN_HEARING_PROPOSAL_SHEET_URL);
+    if(endpoint.origin!=='https://script.google.com'||endpoint.search||endpoint.hash||endpoint.username||endpoint.password||
+       !/^\/macros\/s\/[\w-]+\/exec$/.test(endpoint.pathname))return reply(503);
+    const result=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify(payload),redirect:'follow',signal:AbortSignal.timeout(12000)});
+    if(!result.ok)return reply(502);
+    data=await result.json();
+   }
    if(data?.ok!==true||data.id!==id||typeof data.json_data!=='string'||data.json_data.length>100000)return reply(502);
    const calculation=projectCalculationRecord(JSON.parse(data.json_data),id);
    if(!calculation)return reply(502);

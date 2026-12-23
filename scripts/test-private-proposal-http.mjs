@@ -5,6 +5,7 @@ import {createHmac} from 'node:crypto';
 import vm from 'node:vm';
 import {createServer,request as httpRequest} from 'node:http';
 import {once} from 'node:events';
+import {makePrivateLedgerWorker} from '../owner-bridge-staging/private-ledger-worker.mjs';
 import {makePaymentHandler} from '../server/proposal-payment.js';
 import {PGlite} from '@electric-sql/pglite';
 import {makePrivateCreateHandler} from '../server/proposal-create.js';
@@ -31,17 +32,17 @@ function syntheticSheet(header){
     setValue:v=>store(row-1,col-1,v),setValues:x=>x.forEach((r,i)=>r.forEach((v,j)=>store(row+i-1,col+j-1,v)))};
   }};
 }
-function fakeLedger(){
+function fakeLedger(settings=env){
  const sheet=syntheticSheet(['提案ID','updated_at','author','proposal_name','customer_name','category','monthly_bill','monthly_usage','json_data','aiClosingComment']);
  const log=syntheticSheet(['タイムスタンプ','使用者ID','使用者','取得元','操作内容','提案名','顧客名','区分','提案ID','行番号']);
- const vmState=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:n=>env[n]})},
+ const vmState=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:n=>settings[n]})},
   LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},SpreadsheetApp:{flush(){}},console,
   Utilities:{Charset:{UTF_8:'UTF_8'},formatDate:()=> '2026-12-23 07:10:00',
    computeHmacSha256Signature:(m,s)=>Array.from(createHmac('sha256',s).update(m).digest())},
-  ContentService:{createTextOutput(text){return {text,setMimeType(){return this;}};},MimeType:{JSON:'JSON'}}});
+  ContentService:{createTextOutput(text){return {text,getContent:()=>text,setMimeType(){return this;}};},MimeType:{JSON:'JSON'}}});
  vm.runInContext(readFileSync(new URL('../gas/Code.gs',import.meta.url),'utf8'),vmState);
  vmState._sheet=()=>sheet;vmState._logSheet=()=>log;
- return {sheet,log,fetcher:async(url,opts)=>({ok:true,json:async()=>JSON.parse(vmState.doPost({postData:{contents:opts.body}}).text)})};
+ return {sheet,log,vmState,fetcher:async(url,opts)=>({ok:true,json:async()=>JSON.parse(vmState.doPost({postData:{contents:opts.body}}).text)})};
 }
 function httpCalls(routes){
  const server=createServer(async(req,res)=>{
@@ -164,5 +165,74 @@ test('isolated HTTP create/read/update/payment and assigned-only customer profil
   assert.equal((await call(profile,{sub:other,query:{id}})).code,404);
   assert.deepEqual((await call(profile,{query:{id,view:'recipient-slide'}})).body,{ok:true,recipientName:'架空 試験'});
   assert.doesNotMatch(JSON.stringify(sheet.rows),/架空 試験|架空県見本町/);
+ }finally{if(transport)await transport.close();await db.close();}
+});
+
+test('private owner workbook trial performs verified HTTP read, save, and fresh readback',async()=>{
+ const empty=new PGlite();let clone;
+ try{await empty.exec('CREATE DATABASE jibunden_interview');clone=await empty.dumpDataDir();}finally{await empty.close();}
+ const db=new PGlite({database:'jibunden_interview',loadDataDir:clone});
+ let transport;
+ try{
+  await db.exec('CREATE ROLE jibunden_hearing_runtime NOINHERIT');
+  for(const migration of ['migration.sql','migration.proposal-registration.sql','migration.customer-master.sql'])
+   await db.exec(readFileSync(new URL(migration,basedir),'utf8'));
+  await db.exec(readFileSync(new URL('../owner-bridge-staging/ledger-transport.sql',import.meta.url),'utf8'));
+  await db.exec(`GRANT USAGE ON SCHEMA jibunden_hearing TO jibunden_hearing_runtime;
+   GRANT SELECT ON jibunden_hearing.proposals,jibunden_hearing.access_grants TO jibunden_hearing_runtime;
+   GRANT SELECT(google_sub,status,role) ON public.staff_registry TO jibunden_hearing_runtime;`);
+  await db.query("INSERT INTO public.staff_registry(google_sub,status,role) VALUES ($1,'approved','admin'),($2,'approved','staff')",[user,other]);
+  const id='991000000000001';
+  await db.query('INSERT INTO jibunden_hearing.proposals VALUES ($1,$2)',[id,user]);
+  await db.exec('SET ROLE jibunden_hearing_runtime');
+  const token='s'.repeat(43);
+  const settings={...env,JIBUNDEN_HEARING_PROPOSAL_SHEET_URL:undefined,JIBUNDEN_LEDGER_TRANSPORT:'owner-pull',
+   JIBUNDEN_PRIVATE_ROLLOUT:'single-account',JIBUNDEN_OWNER_INDEX_TRIAL:'enforce',JIBUNDEN_OWNER_PROPOSAL_TRIAL:'enforce',
+   JIBUNDEN_OWNER_TRIAL_PROPOSAL_ID:id,JIBUNDEN_OWNER_TRIAL_WORKBOOK_ID:'synthetic-workbook',JIBUNDEN_OWNER_PULL_ENABLED:'enforce',
+   JIBUNDEN_LEDGER_WORKER_TOKEN:token};
+  const {sheet,vmState}=fakeLedger(settings);
+  sheet.appendRow([id,'2026-12-01 12:00:00','架空担当','架空提案','','','','',JSON.stringify({id:Number(id),ck:267,sk:7.272,salePrice:0,cn:'試験秘密',address:'試験住所'}),'']);
+  vmState.SpreadsheetApp.getActiveSpreadsheet=()=>({getId:()=> 'synthetic-workbook'});
+  for(const asset of ['OwnerCalculationProjection.gs','OwnerLedgerPull.gs'])
+   vm.runInContext(readFileSync(new URL('../owner-bridge-staging/'+asset,import.meta.url),'utf8'),vmState);
+  const pool=async()=>({query:async(...args)=>{const result=await db.query(...args);return {...result,rowCount:result.rows.length};}});
+  const refuseLegacy=()=>{assert.fail('must not call a public Google endpoint');};
+  const read=makeCalculationHandler({env:settings,pool,fetcher:refuseLegacy});
+  const update=makeProposalUpdateHandler({env:settings,pool,fetcher:refuseLegacy});
+  const worker=makePrivateLedgerWorker({env:settings,pool});
+  transport=httpCalls(new Map([['/api/proposal-calculation',read],['/api/proposal-update',update],['/api/private-ledger-worker',worker]]));
+  const {call}=transport;
+  const workerCall=(body)=>call(worker,{sub:null,method:'POST',body,extra:{authorization:'Bearer '+token}});
+  async function work(){
+   const claim=await workerCall({operation:'claim'});assert.ok(claim.body.job,JSON.stringify(claim.body));
+   let completion;
+   vmState.UrlFetchApp={fetch(_url,opts){
+    const req=JSON.parse(opts.payload);
+    if(req.operation==='complete')completion=req;
+    return {getResponseCode:()=>200,getContentText:()=>JSON.stringify(claim.body)};
+   }};
+   vmState.runOwnerLedgerWorker_();
+   assert.ok(completion);
+   assert.doesNotMatch(JSON.stringify(completion),/試験秘密|試験住所/);
+   assert.equal((await workerCall(completion)).code,200);
+   assert.equal((await workerCall(completion)).code,409);
+  }
+  const waiting=await call(read,{query:{id}});assert.equal(waiting.code,202);
+  const job=waiting.body.job;assert.equal((await call(read,{sub:other,query:{id,job}})).code,404);
+  assert.equal((await call(read,{query:{id,job}})).code,202);
+  await work();
+  const before=await call(read,{query:{id,job}});assert.equal(before.code,200);assert.equal(before.body.calculation.ck,267);
+  const save={method:'POST',action:'proposal-update',body:{id,revision:before.body.revision,calculation:{ck:278}}};
+  const pending=await call(update,save);assert.equal(pending.code,202);const saveJob=pending.body.job;
+  assert.notEqual(saveJob,job);
+  assert.equal(JSON.parse(sheet.rows[1][8]).ck,267);
+  assert.equal((await call(update,{...save,query:{job:saveJob},body:{...save.body,calculation:{ck:999}}})).code,404);
+  await work();
+  assert.equal((await call(update,{...save,query:{job:saveJob}})).code,200);
+  assert.equal((await call(update,save)).body.job,saveJob);
+  const fresh=await call(read,{query:{id}});assert.notEqual(fresh.body.job,job);await work();
+  const after=await call(read,{query:{id,job:fresh.body.job}});
+  assert.equal(after.body.calculation.ck,278);assert.equal(after.body.calculation.salePrice,0);
+  assert.equal(after.body.calculation.sk,7.272);assert.equal(JSON.parse(sheet.rows[1][8]).address,'試験住所');
  }finally{if(transport)await transport.close();await db.close();}
 });

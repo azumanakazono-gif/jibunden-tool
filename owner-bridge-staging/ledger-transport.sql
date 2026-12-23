@@ -92,4 +92,45 @@ RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS
 $$;
 REVOKE ALL ON FUNCTION jibunden_hearing.queue_ledger_transport_index(text,uuid,jsonb),jibunden_hearing.read_ledger_transport_index(text,uuid),jibunden_hearing.clean_ledger_transport_jobs() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION jibunden_hearing.queue_ledger_transport_index(text,uuid,jsonb),jibunden_hearing.read_ledger_transport_index(text,uuid),jibunden_hearing.clean_ledger_transport_jobs() TO jibunden_hearing_runtime;
+-- Isolated, administrator-owned synthetic workbook trial. Re-read uses the same
+-- authenticated identity, signed action, proposal ID, revision and payload.
+CREATE OR REPLACE FUNCTION jibunden_hearing.queue_owner_proposal_trial(p_sub text,p_key uuid,p_payload jsonb)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+DECLARE requested_action text := p_payload->>'action'; requested_id text := p_payload->>'id'; queued uuid;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.staff_registry s WHERE s.google_sub=p_sub AND s.status='approved' AND s.role='admin')
+   OR requested_id IS NULL OR requested_id !~ '^991[0-9]{12}$'
+   OR NOT EXISTS(SELECT 1 FROM jibunden_hearing.proposals p WHERE p.proposal_id::text=requested_id AND p.owner_sub=p_sub)
+ THEN RETURN NULL; END IF;
+ IF requested_action='verifiedProposalCalculation' THEN
+  IF (p_payload - ARRAY['action','id','signature','bridgeProof','time']) <> '{}'::jsonb THEN RETURN NULL; END IF;
+ ELSIF requested_action='verifiedProposalUpdate' THEN
+  IF (p_payload - ARRAY['action','id','signature','bridgeProof','time','revision','patchJson']) <> '{}'::jsonb
+    OR COALESCE(p_payload->>'revision','') !~ '^[0-9a-f]{64}$'
+    OR jsonb_typeof(p_payload->'patchJson') IS DISTINCT FROM 'string' THEN RETURN NULL; END IF;
+ ELSE RETURN NULL;
+ END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('jibunden-owner-proposal:'||p_sub||':'||requested_id,0));
+ SELECT j.id INTO queued FROM jibunden_hearing.ledger_transport_jobs j
+ WHERE j.requested_by=p_sub AND j.expires_at>clock_timestamp()
+   AND (requested_action='verifiedProposalUpdate' OR j.finished_at IS NULL)
+   AND (j.payload - ARRAY['signature','bridgeProof','time'])=(p_payload - ARRAY['signature','bridgeProof','time'])
+ ORDER BY j.queued_at LIMIT 1;
+ IF queued IS NOT NULL THEN RETURN queued; END IF;
+ IF EXISTS(SELECT 1 FROM jibunden_hearing.ledger_transport_jobs j WHERE j.requested_by=p_sub
+   AND j.payload->>'id'=requested_id AND j.payload->>'action'='verifiedProposalUpdate'
+   AND j.finished_at IS NULL AND j.expires_at>clock_timestamp()) THEN RETURN NULL; END IF;
+ RETURN jibunden_hearing.queue_ledger_transport_job(p_sub,p_key,p_payload);
+END
+$$;
+CREATE OR REPLACE FUNCTION jibunden_hearing.read_owner_proposal_trial(p_sub text,p_id uuid,p_payload jsonb)
+RETURNS TABLE(finished boolean,result jsonb) LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+ SELECT r.finished,r.result FROM jibunden_hearing.read_ledger_transport_job(p_sub,p_id) r
+ JOIN jibunden_hearing.ledger_transport_jobs j ON j.id=p_id
+ JOIN jibunden_hearing.proposals p ON p.proposal_id::text=j.payload->>'id' AND p.owner_sub=p_sub
+ WHERE j.payload->>'action' IN ('verifiedProposalCalculation','verifiedProposalUpdate')
+  AND (j.payload - ARRAY['signature','bridgeProof','time'])=(p_payload - ARRAY['signature','bridgeProof','time'])
+$$;
+REVOKE ALL ON FUNCTION jibunden_hearing.queue_owner_proposal_trial(text,uuid,jsonb),jibunden_hearing.read_owner_proposal_trial(text,uuid,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION jibunden_hearing.queue_owner_proposal_trial(text,uuid,jsonb),jibunden_hearing.read_owner_proposal_trial(text,uuid,jsonb) TO jibunden_hearing_runtime;
 COMMIT;
